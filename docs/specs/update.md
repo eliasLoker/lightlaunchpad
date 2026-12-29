@@ -44,14 +44,22 @@ release" endpoint.
 
 ## Copying the update command
 
-Pressing `u` in the dashboard while an update is available:
+Pressing `u` in the dashboard while an update is available appends
+`Update to vX.Y.Z:` and the install command on its own line to Output, so the
+command can always be selected manually.
 
-- sets the clipboard to the install command through Bubble Tea's OSC 52
-  clipboard support, so it works over SSH and inside terminal multiplexers that
-  allow clipboard access;
-- appends `Update to vX.Y.Z: <command>` and `Copied update command to
-  clipboard` to the Output panel, so the command can also be selected manually
-  when the terminal or terminal multiplexer blocks clipboard writes.
+The command is copied asynchronously through the first backend that succeeds:
+
+- macOS: `pbcopy`;
+- Linux/Wayland: `wl-copy`;
+- Linux/X11: `xclip` or `xsel`;
+- WSL: `clip.exe`;
+- inside tmux: the tmux paste buffer (`load-buffer`), after system backends.
+
+`Copied update command to clipboard` is shown only after a system backend
+succeeds; a tmux success names the tmux buffer and the paste shortcut. If no
+backend works, the app sends an OSC 52 request to the terminal and says so
+without claiming success, with a hint to copy the command from Output via `l`.
 
 The command is always:
 
@@ -71,6 +79,8 @@ Output. While a task is running, action keys including `u` are locked.
 
 - `internal/update` unit-tests semver comparison, release lookup parsing,
   availability decisions and error cases against a local HTTP server.
+- `internal/clipboard` unit-tests backend selection for macOS, Wayland, X11,
+  WSL and tmux, fallback on failure and stdin delivery.
 - `internal/ui` unit-tests the badge, footer hint placement and width limits,
-  the `u` key output and clipboard command, dev-build skipping and release-build
-  enabling.
+  the `u` key output, copy success, tmux and fallback messages, dev-build
+  skipping and release-build enabling.

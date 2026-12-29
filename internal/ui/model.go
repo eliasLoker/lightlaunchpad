@@ -198,6 +198,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.latest != "" {
 			m.updateLatest = msg.latest
 		}
+	case updateCopiedMsg:
+		return m.handleUpdateCopied(msg)
 	case taskStartedMsg:
 		return m.handleTaskStarted(msg)
 	case taskStartFailedMsg:

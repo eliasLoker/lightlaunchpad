@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
+	"lightlaunchpad/internal/clipboard"
 	"lightlaunchpad/internal/update"
 	"lightlaunchpad/internal/version"
 )
@@ -52,11 +54,53 @@ func TestCopyUpdateCommandShowsCommandAndCopies(t *testing.T) {
 	}
 	got := next.(Model)
 	joined := strings.Join(got.output, "\n")
-	if !strings.Contains(joined, update.InstallCommand) {
-		t.Errorf("output should show update command, got %q", joined)
+	if !strings.Contains(joined, "\n  "+update.InstallCommand) {
+		t.Errorf("output should show the command on its own line, got %q", joined)
 	}
 	if !strings.Contains(joined, "v0.0.2") {
 		t.Errorf("output should show the new version, got %q", joined)
+	}
+}
+
+func TestUpdateCopiedSuccessMessage(t *testing.T) {
+	m := dashboardModel()
+	m.updateLatest = "0.0.2"
+	next, cmd := m.Update(updateCopiedMsg{backend: "wl-copy"})
+	if cmd != nil {
+		t.Fatal("successful copy should not schedule another command")
+	}
+	joined := strings.Join(next.(Model).output, "\n")
+	if !strings.Contains(joined, "Copied update command to clipboard") {
+		t.Errorf("output should confirm copy, got %q", joined)
+	}
+}
+
+func TestUpdateCopiedTmuxMessage(t *testing.T) {
+	m := dashboardModel()
+	m.updateLatest = "0.0.2"
+	next, _ := m.Update(updateCopiedMsg{backend: clipboard.BackendTmux})
+	joined := strings.Join(next.(Model).output, "\n")
+	if !strings.Contains(joined, "tmux buffer") {
+		t.Errorf("output should mention the tmux buffer, got %q", joined)
+	}
+}
+
+func TestUpdateCopiedFailureFallsBackToTerminal(t *testing.T) {
+	m := dashboardModel()
+	m.updateLatest = "0.0.2"
+	next, cmd := m.Update(updateCopiedMsg{err: errors.New("copy failed")})
+	if cmd == nil {
+		t.Fatal("failed copy should still send the OSC 52 fallback")
+	}
+	joined := strings.Join(next.(Model).output, "\n")
+	if strings.Contains(joined, "Copied update command to clipboard") {
+		t.Errorf("failed copy should not claim success, got %q", joined)
+	}
+	if !strings.Contains(joined, "Clipboard tools unavailable") {
+		t.Errorf("output should explain the fallback, got %q", joined)
+	}
+	if !strings.Contains(joined, "copy the command from Output with l") {
+		t.Errorf("output should explain manual copying, got %q", joined)
 	}
 }
 
