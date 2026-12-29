@@ -1,0 +1,350 @@
+# UI Simplification Plan
+
+Transition plan from the three-panel dashboard to a single-frame, action-first
+TUI. Current behavior is defined by [specs/common.md](specs/common.md) and the
+feature specs. This document tracks the migration; the specs are updated when
+the new behavior is verified.
+
+## Goal
+
+Keep the same capabilities behind a smaller and more predictable screen:
+
+- only actions are permanently visible;
+- readiness, selection, environment details and Output appear when needed;
+- the log is full-width, absent while empty, and grows with the importance of
+  the current task;
+- keyboard navigation replaces focus cycling between permanent panels;
+- Sync, Build and Run remain the three primary actions, with Refresh
+  dependencies kept as a visible secondary action.
+
+Domain packages (`internal/project`, `internal/android`, `internal/sync`,
+`internal/build`, `internal/run`, `internal/update`) stay UI-free and keep their
+current responsibilities. The UI continues to consume the same task, event and
+result flows.
+
+## Target screen
+
+```
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ~/projects/app                                               app · Debug ▾ │
+├────────────────────────────────────────────────────────────────────────────┤
+│   [ s Sync ]   [ b Build ]   [ r Run ]   [ d Refresh dependencies ]        │
+│   ✓ Build ready · Run ready · Pixel 8                                      │
+├─ Output · last build 2m ago ───────────────────────────────────────────────┤
+│   > :app:assembleDebug                                                     │
+│   BUILD SUCCESSFUL in 12s                                                  │
+├────────────────────────────────────────────────────────────────────────────┤
+│   s sync   b build   r run   t target   R device   e env   l log   q quit  │
+╰────────────────────────────────────────────────────────────────────────────╯
+```
+
+- **Header** — project path, selected target and the update badge. The splash
+  remains the only place that shows the running version.
+- **Actions** — Sync, Build and Run are primary. Refresh dependencies is a
+  secondary action in the same bar, not a hidden shortcut. Before a launchable
+  target is discovered only Sync is shown.
+- **Readiness** — one line for the current action state and blockers, with the
+  relevant fix when an action cannot run. The full environment checklist opens
+  in place over this area.
+- **Selection** — the target list and the Android device/AVD list open inline
+  below the header. Output stays visible underneath.
+- **Output** — the shared current or last task log. It is hidden while there is
+  nothing to show, compact when idle, expanded while running and after failure,
+  and full-screen on demand.
+- **Footer** — the single place for keyboard hints. Hints change with the open
+  drawer or task state; update and log hints keep their priority on narrow
+  terminals.
+
+### Refresh dependencies
+
+The button keeps the existing meaning of `d`: it runs the Sync pipeline for the
+selected target with Gradle `--refresh-dependencies`. It does not resolve every
+target in the project and does not change dependency versions or other project
+files. Before a target is discovered the button is hidden and `d` explains that
+Sync must discover the project first. The current implementation already uses
+`--refresh-dependencies`; this work makes the action visible and keeps its
+pipeline, result and cancellation behavior.
+
+## Interaction rules
+
+| Key | Action |
+|-----|--------|
+| `s` | Sync the selected target |
+| `b` | Build the selected target |
+| `r` | Run the selected target |
+| `d` | Refresh the selected target's dependencies |
+| `t` | Open or close the target drawer |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment |
+| `e` | Open or close Environment details |
+| `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
+| `u` | Copy the update command when an update is available |
+| `esc` | Cancel a running task, close a drawer or full-screen view, or stop a running desktop app |
+| `q` | Quit while idle; ignored while a task runs |
+| `ctrl+c` | Cancel a running task; quit while idle |
+
+- `tab`, `shift+tab`, focus moves and `enter` on permanent actions are removed.
+  `enter` only activates the highlighted row in a drawer.
+- `↑`/`↓` move a drawer selection. Without a drawer, navigation and paging keys
+  scroll Output. Drawers and Environment scroll their own content first.
+- While a task runs, action keys, drawers and Environment are locked. Output
+  scrolling, full-screen Output and cancellation stay available, as today.
+- `esc` resolves in this order: cancel task, close full-screen Output, close
+  drawer or Environment, stop desktop app.
+- With one ready Android device, Run launches immediately and Device is shown in
+  readiness. With several devices or no valid selection, Run opens the device
+  drawer. Selecting a stopped AVD starts it, an unauthorized or offline device
+  explains why it cannot launch, and `R` always opens the drawer to refresh and
+  change the selection.
+- For a desktop target the device drawer, `R device` and Android checks are not
+  shown. While the desktop app runs, the Run slot becomes `Stop app` and shows
+  `esc`; Run does not start a second session.
+- Pressing an unavailable action expands readiness with the reason and fix. No
+  action key is silently ignored.
+
+## Preserved behavior
+
+The migration is complete only when all of the following still work through the
+new screen.
+
+- **Startup and shell** — splash, any-key skip, exact frame fill, clipping,
+  sanitized project/tool/process text, terminal resize, overflow scrolling with
+  `▲`/`▼` markers, and quitting without leaving helper processes running.
+- **Environment and project model** — project root, Gradle wrapper, JDK, SDK,
+  `adb` and `emulator` resolution with sources and fixes; per-action and
+  per-platform readiness; cheap startup checks; discovery only in Sync; all
+  module kinds and targets remain inspectable; target selection defaults,
+  fallback, per-module memory and per-target session state.
+- **Sync** — generated init script, four phases with the current phase and
+  failed phase reported, streaming output, short failure reason, full log with
+  highlighted `What went wrong`, process-group cancellation, per-target
+  `Sync needed`, no-launchable-target handling, and no project file changes.
+- **Refresh dependencies** — same Sync phases, output and cancellation with
+  `--refresh-dependencies`; success reads `Dependencies refreshed · <duration>`;
+  other targets keep their state.
+- **Build** — Android assemble and desktop JVM build, per-target `Not built
+  yet`, success with duration, failure reason, cancellation, desktop targets
+  without SDK, and Build usable without a successful Sync once the target is
+  discovered.
+- **Run** — Android device states, stopped AVDs, running-emulator
+  deduplication, `adb track-devices` with restart on failure, refresh when the
+  device list opens, manual refresh, refresh after actions, AVD start and boot
+  wait, device revalidation, installation, `applicationId` metadata lookup,
+  launcher resolution and launch, cancellation that leaves a booted emulator
+  running. Desktop apps start as a background session, stay stoppable, report
+  exit status and do not block other tasks.
+- **Execution** — one task at a time, action lock while running, short result
+  and duration per target, full error detail in Output, and cleanup on quit.
+- **Output** — current or last task only, command line at the start, live
+  streaming, wrapping, auto-follow, scroll detachment and return, `PgUp`/`PgDn`/
+  `Home`/`End`, full-screen mode, and Gradle failure highlighting.
+- **Update** — one silent release check, `↑ vX.Y.Z` badge, `u copy update`,
+  asynchronous clipboard fallbacks, command echoed to Output, and no update
+  prompt on dev builds.
+- **Screens covered by existing tasks** — Android-only, separate desktop and
+  mixed Compose Multiplatform projects, including targets without Android SDK,
+  `adb`, a device or an AVD.
+
+## Subtasks
+
+### S0. Spike: single-frame prototype
+
+Build a throwaway Bubble Tea prototype with fake data only. Do not connect it to
+the real task engines and do not merge it as production code.
+
+Exercise first-run, steady state, target and device drawers, running, failure,
+Environment, full-screen Output, a running desktop app, an update badge and an
+unavailable action. Run it in a real terminal at wide, 80x24, narrow and short
+sizes. Confirm the action-bar wrapping with Refresh dependencies, drawer
+scrolling, log growth and collapse, hint priority, and the `esc` order.
+
+Record the chosen breakpoints and any design changes in this document before
+starting S1. Done when the prototype has been checked in a real terminal and
+the open layout decisions are closed.
+
+### S1. Replace focus state with drawers and Output presentation
+
+Rework the UI model around an explicit drawer state (none, target, device,
+environment), Output visibility (hidden, compact, expanded, full-screen) and the
+active action state. Remove `focusArea`, the context picker state, panel focus
+mapping and setup-view state from the interaction model.
+
+Rewrite key dispatch for the rules above, including task locking, unavailable
+actions, `esc` precedence, desktop stop, quit and cancellation. Keep the existing
+task/event handlers and domain calls intact.
+
+Done when model tests cover every key transition and precedence rule, and no
+key path depends on a focused permanent panel.
+
+### S2. Single-frame shell, responsive layout and footer
+
+Replace the three-panel renderer, layout modes and focus borders with the
+single-frame screen: header, action bar, readiness area, Output region and
+footer. Move all new styles into `theme.go`.
+
+Layouts must keep actions and blockers visible, give Output the remaining width
+and height, wrap or stack the action bar and footer hints when narrow, scroll
+overflowing drawers and Environment, and fill the terminal exactly at very low
+heights. Once a task starts, the action set does not change until the task
+finishes; non-active actions are disabled while it runs.
+
+Done when rendering tests cover wide, narrow, short and resized screens with
+long project paths, long labels, long log lines and update badges, and no text
+escapes its region.
+
+### S3. First-run screen, readiness and Environment
+
+Show only Sync before a launchable target is discovered, with no empty Output
+box. Show the readiness summary and blocker explanation under the action; an
+unavailable Sync names the missing requirement and its fix. When that Sync
+finishes, show the full action set if discovery produced a launchable target,
+even if a later phase failed. Show an explicit no-launchable-target state when
+discovery finds none.
+
+Make readiness the compact source of blockers for Sync, Refresh dependencies,
+Build and Run, including desktop-specific requirements. Replace the environment
+part of the full-screen Setup view with an Environment drawer opened by `e`:
+checks relevant to the selected platform, sources, fixes and environment
+recheck on `R`. The module table moves to the target drawer in S5. Preserve the
+current per-action checks rather than one global ready/not-ready flag.
+
+Done when first-run and blocked states are covered by tests and Environment
+shows the same environment facts as the old Setup view without hiding Output
+or becoming a separate full-screen mode.
+
+### S4. Action bar states and the Refresh dependencies button
+
+Render available actions from the selected target and task state. Show the
+active action's running, success, failure and cancellation state; show progress
+in readiness with the current Sync phase, Build stage or Run stage and the
+elapsed time. Keep per-target results, failure reasons and `Sync needed` when a
+target is selected.
+
+Add Refresh dependencies as a visible secondary button in the action bar after
+a target is discovered. It uses key `d`, the existing Sync task with
+`--refresh-dependencies`, the same phase and failure reporting, and the result
+`Dependencies refreshed · <duration>`. It is locked during tasks, hidden on the
+first-run screen and wrapped by the narrow layout without becoming a footer-only
+hint. It stays target-scoped and never edits project files.
+
+Done when the button is exercised through success, failure, cancellation and
+resize cases; before discovery `d` explains why no target is available.
+
+### S5. Target drawer
+
+Replace the context bar and its two-step picker with an inline target drawer
+opened by `t`. List discoverable modules and their launchable targets with
+enough module kind and target information to replace Setup's module table;
+non-launchable modules remain visible but cannot be selected.
+
+Preserve selection fallback after discovery, remembered target per module,
+per-target Sync, Build and Run state, and automatic selection when there is
+only one choice. Selecting a target closes the drawer and refreshes readiness.
+Empty selection inputs and vanished targets keep the existing recovery rules.
+
+Done when multi-module, multi-variant, desktop-only and mixed Compose targets can
+all be selected and switched by keyboard, with results never mixed between
+targets.
+
+### S6. Run selection, device drawer and desktop stop
+
+Move the Android device and AVD list from the permanent Run panel into a drawer
+opened by Run when selection is needed and by `R` at any time. Opening the
+drawer refreshes the snapshot, AVDs and missing AVD names; refresh after an
+action completes remains. Preserve device order, all states, running-emulator
+deduplication, one-device auto-selection and keeping a valid manual selection
+across refreshes.
+
+Show the selected device and Run readiness in the main screen. Opening the
+drawer with a stopped AVD selected and confirming starts it; unauthorized and
+offline rows stay visible, explain their state and do not start a run. Keep
+stages, failures, cancellation and post-run refresh.
+
+For desktop targets, remove device UI and `R device`. While the app runs, replace
+Run with `Stop app` using `esc`, keep access to Sync and Build, and preserve
+background exit and failure reporting.
+
+Done when Android run flow tests cover every device state and drawer transition,
+and desktop run, exit, failure and stop work without showing Android controls.
+
+### S7. Output lifecycle and scrolling
+
+Implement hidden, compact, expanded and full-screen Output. Before the first
+task there is no Output region. While a task runs and after it fails, Output
+takes the available body height. After success it collapses to the last lines
+unless the user has scrolled away from the tail. Full-screen Output keeps its
+task behavior and scrolling.
+
+Without a focused Output panel, scrolling works from the main screen whenever
+no drawer owns the keys. Preserve follow/detach behavior, all paging keys,
+wrapping, styling, failure highlighting and clipping. Opening a drawer must not
+discard Output or its scroll position.
+
+Done when tests cover task start, success collapse, failure expansion, a
+scrolled log that must not collapse, full-screen transitions and tiny heights.
+
+### S8. Update flow and remaining secondary controls
+
+Keep the release check, badge, `u copy update`, clipboard fallbacks and the
+`Update to ...` command written to Output. If Output is hidden or compact when
+`u` is pressed, reveal enough of it to show the command and copy result. Keep
+the badge visible whenever the main header is visible and give the update hint
+the same narrow-terminal priority as today. Preserve task-time locking and
+no-op behavior without an update.
+
+Keep splash behavior and quit cleanup unchanged. Confirm the footer exposes the
+contextual actions and drops less important hints first at narrow widths.
+
+Done when update tests cover the new header, hidden/collapsed Output, copy
+success, tmux and fallback messages, and dev builds still skip the check.
+
+### S9. Remove the legacy UI and replace UI tests
+
+Delete the old three-panel dashboard, Setup renderer, context picker, focus
+cycle, old layout calculations, obsolete styles and their tests. Keep shared
+task and result handling. Update all `internal/ui` tests to exercise the new
+drawers, readiness, action bar, Output modes and rendering through public
+behavior rather than removed focus internals. Domain package tests should not
+need changes.
+
+Done when no old screen path is reachable, `go test ./...` and `go vet ./...`
+pass, `gofmt -l .` is empty, and no dead panel helper or style remains.
+
+### S10. Update specs and screenshots
+
+Rewrite the shared rules in `specs/common.md` for the new layout, keys, drawers,
+Output states and footer. Update `specs/sync.md`, `build.md`, `run.md`,
+`update.md`, `roadmap.md`, `backlog.md` and current references in
+`desktop-support.md`. Replace the main dashboard screenshot under
+`docs/screenshots/`; the splash screenshot stays valid. Update this plan's
+statuses and remove decisions that no longer match implementation.
+
+Done when no current spec still describes three permanent action panels, the
+context-bar focus cycle, the Setup view or `R` as a focus-dependent key.
+
+### S11. Full verification
+
+Run the automated checks, then verify the flows manually in a real terminal.
+Use Android-only, separate desktop and mixed Compose Multiplatform projects,
+plus a directory that is not a project. Cover missing environment pieces,
+multiple modules and variants, Refresh dependencies, failure and cancellation,
+single and multiple devices, unauthorized and offline devices, stopped AVD
+startup and boot wait, desktop stop and exit, an available update, log scrolling
+and resize from wide to narrow and short. Check that process groups and helper
+processes are cleaned up after cancel and quit.
+
+Done when the matrix above passes with no regression of the preserved behavior.
+
+## Final acceptance
+
+- The first screen contains one Sync action, its readiness explanation and no
+  empty Output region.
+- After discovery the screen has Sync, Build, Run and a visible Refresh
+  dependencies button; every unavailable action explains itself.
+- No action requires `tab`, a focused panel or a full-screen Setup view.
+- Target and device selection appear only when needed and keep Output visible.
+- Output is full-width, absent while empty, expanded when it matters and never
+  collapses while the user is reading it.
+- Refresh dependencies still runs the selected target's Sync pipeline with
+  `--refresh-dependencies`.
+- Android, desktop, update, cancellation, scrolling, resizing and all
+  per-target session behavior match the preserved behavior list.
