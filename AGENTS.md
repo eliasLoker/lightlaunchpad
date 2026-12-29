@@ -41,6 +41,7 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 
 ## Conventions
 
+- Do not write comments in code; keep code self-explanatory
 - Colors and styles live in `theme.go`; no raw colors in views
 - Add dependencies deliberately
 - Errors carry context and a clear message for the user

@@ -1,5 +1,3 @@
-// Command lightlaunchpad is a terminal launchpad for Android projects:
-// sync, build, install and launch without opening Android Studio.
 package main
 
 import (
