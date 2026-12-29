@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 
@@ -9,6 +10,14 @@ import (
 
 	"lightlaunchpad/internal/ui"
 )
+
+func setupLogging(path string) (*os.File, error) {
+	log.SetOutput(io.Discard)
+	if path == "" {
+		return nil, nil
+	}
+	return tea.LogToFile(path, "llp")
+}
 
 func main() {
 	dir, err := os.Getwd()
@@ -21,14 +30,12 @@ func main() {
 		home = ""
 	}
 
-	if path := os.Getenv("LLP_DEBUG"); path != "" {
-		f, err := tea.LogToFile(path, "llp")
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "lightlaunchpad: debug log:", err)
-		} else {
-			defer f.Close()
-			log.Printf("starting in %s", dir)
-		}
+	f, err := setupLogging(os.Getenv("LLP_DEBUG"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lightlaunchpad: debug log:", err)
+	} else if f != nil {
+		defer f.Close()
+		log.Printf("starting in %s", dir)
 	}
 
 	p := tea.NewProgram(ui.New(dir, home))
