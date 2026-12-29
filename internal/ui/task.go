@@ -190,6 +190,13 @@ func (m Model) gradleReady(platform project.Platform) (bool, string) {
 	return m.report.SyncReady()
 }
 
+func (m Model) gradleReadyForTarget(target project.Target) (bool, string) {
+	if m.projectModel.TargetValid(target) {
+		return m.gradleReady(target.Platform)
+	}
+	return m.report.GradleReady()
+}
+
 func (m *Model) startSync() tea.Cmd {
 	return m.startSyncTask(false)
 }
@@ -208,7 +215,7 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 		m.setTargetFailure(key, "Not an Android project")
 		return nil
 	}
-	if ok, reason := m.gradleReady(target.Platform); !ok {
+	if ok, reason := m.gradleReadyForTarget(target); !ok {
 		m.setTargetFailure(key, reason)
 		return nil
 	}

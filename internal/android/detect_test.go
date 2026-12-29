@@ -321,12 +321,21 @@ func TestDesktopReadySkipsSDKAndAndroidTools(t *testing.T) {
 	if ok, reason := report.DesktopReady(); !ok {
 		t.Fatalf("desktop ready = false: %s", reason)
 	}
+	if ok, reason := report.GradleReady(); !ok {
+		t.Fatalf("gradle ready = false: %s", reason)
+	}
 	if ok, _ := report.SyncReady(); ok {
 		t.Fatal("Android sync must still require the SDK")
+	}
+	if checks := report.GradleChecks(); len(checks) != 2 {
+		t.Fatalf("gradle checks = %d, want gradlew and JDK", len(checks))
 	}
 	report.Checks[1].OK = false
 	report.Checks[1].Hint = "Set JAVA_HOME or install a JDK"
 	if ok, reason := report.DesktopReady(); ok || !strings.Contains(reason, "JDK") {
 		t.Fatalf("desktop readiness without JDK = %v, %q", ok, reason)
+	}
+	if ok, reason := report.GradleReady(); ok || !strings.Contains(reason, "JDK") {
+		t.Fatalf("gradle readiness without JDK = %v, %q", ok, reason)
 	}
 }

@@ -50,6 +50,7 @@ func (a actionKind) title() string {
 }
 
 type blocker struct {
+	action actionKind
 	title  string
 	reason string
 	fix    string
@@ -170,78 +171,48 @@ func (m Model) actionAvailability(a actionKind) (bool, blocker) {
 	if a == actionNone {
 		return true, blocker{}
 	}
+	block := func(title, reason, fix string) (bool, blocker) {
+		return false, blocker{action: a, title: title, reason: reason, fix: fix}
+	}
 	if !m.envChecked {
-		return false, blocker{
-			title:  a.title() + " unavailable",
-			reason: "Environment check is still running",
-			fix:    "Wait a moment or open Environment (e) to check",
-		}
+		return block(a.title()+" unavailable", "Environment check is still running", "Wait a moment or open Environment (e) to check")
 	}
 	if !m.report.IsProject {
-		return false, blocker{
-			title:  a.title() + " blocked",
-			reason: "Not an Android project",
-			fix:    "Run from the project root containing settings.gradle or settings.gradle.kts",
+		return block(a.title()+" blocked", "Not an Android project", "Run from the project root containing settings.gradle or settings.gradle.kts")
+	}
+	if a == actionSync {
+		if ok, reason := m.gradleReadyForTarget(m.selection); !ok {
+			return block("Sync blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
 		}
+		return true, blocker{}
+	}
+	if len(m.projectModel.Modules) == 0 {
+		return block(a.title()+" unavailable", "Sync must discover the project first", "Run Sync (s) to discover modules and targets")
+	}
+	if !m.projectModel.TargetValid(m.selection) {
+		return block(a.title()+" unavailable", "No launchable target is selected", "Choose a target with t, or add a launchable module and Sync again")
 	}
 	switch a {
-	case actionSync, actionRefresh, actionBuild:
+	case actionRefresh, actionBuild:
 		if ok, reason := m.gradleReady(m.selection.Platform); !ok {
-			return false, blocker{
-				title:  a.title() + " blocked",
-				reason: reason,
-				fix:    "Open Environment (e), resolve the requirement, then recheck with R",
-			}
+			return block(a.title()+" blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
 		}
 	case actionRun:
 		if m.selection.Platform == project.PlatformDesktop {
 			if ok, reason := m.report.DesktopReady(); !ok {
-				return false, blocker{
-					title:  "Run blocked",
-					reason: reason,
-					fix:    "Open Environment (e), resolve the requirement, then recheck with R",
-				}
+				return block("Run blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
 			}
 		} else if ok, reason := m.report.RunReady(); !ok {
-			return false, blocker{
-				title:  "Run blocked",
-				reason: reason,
-				fix:    "Open Environment (e), resolve the requirement, then recheck with R",
-			}
-		}
-	}
-	if a == actionSync {
-		return true, blocker{}
-	}
-	if len(m.projectModel.Modules) == 0 {
-		return false, blocker{
-			title:  a.title() + " unavailable",
-			reason: "Sync must discover the project first",
-			fix:    "Run Sync (s) to discover modules and targets",
-		}
-	}
-	if !m.projectModel.TargetValid(m.selection) {
-		return false, blocker{
-			title:  a.title() + " unavailable",
-			reason: "No launchable target is selected",
-			fix:    "Choose a target with t, or add a launchable module and Sync again",
+			return block("Run blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
 		}
 	}
 	if a == actionRun {
 		if m.selection.Platform == project.PlatformDesktop {
 			if m.desktopRun != nil {
-				return false, blocker{
-					title:  "Run unavailable",
-					reason: "Desktop app is already running",
-					fix:    "Press esc to stop the running app before starting another session",
-				}
+				return block("Run unavailable", "Desktop app is already running", "Press esc to stop the running app before starting another session")
 			}
 		} else if len(m.runTargets) == 0 {
-			return false, blocker{
-				title:  "Run blocked",
-				reason: "No Android device or AVD found",
-				fix:    "Connect a device, start an emulator, or open Environment (e) to check adb",
-			}
+			return block("Run blocked", "No Android device or AVD found", "Connect a device, start an emulator, or open Environment (e) to check adb")
 		}
 	}
 	return true, blocker{}

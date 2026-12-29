@@ -20,7 +20,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S0. Spike: single-frame prototype | Done | Prototype reviewed in a real terminal; layout and visual decisions recorded below |
 | S1. Drawers and Output presentation | Done | Model and key dispatch migrated |
 | S2. Single-frame shell, responsive layout and footer | Done | Single-frame renderer, responsive header/actions/Output/drawers/footer and rendering tests |
-| S3. First-run screen, readiness and Environment | Not started | |
+| S3. First-run screen, readiness and Environment | Done | Platform-neutral first-run checks, per-action readiness blockers, explicit no-launchable state and Environment drawer tests |
 | S4. Action bar states and Refresh dependencies | Not started | |
 | S5. Target drawer | Not started | |
 | S6. Run selection, device drawer and desktop stop | Not started | |
@@ -30,7 +30,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S3 on the first-run screen, readiness and Environment.
+**Next action:** start S4 on action bar states and the Refresh dependencies button.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -308,7 +308,12 @@ escapes its region.
 
 ### S3. First-run screen, readiness and Environment
 
-**Status:** Not started.
+**Status:** Done — first-run Sync and Environment use platform-neutral checks
+until a target is discovered, readiness derives blockers from per-action
+availability, failed discovery keeps the full action set, and discovered
+projects with no launchable targets show an explicit state. Tests cover
+first-run, blocked Sync, desktop requirements, stale blockers and Environment
+drawer behavior.
 
 Show only Sync before a launchable target is discovered, with no empty Output
 box. Show the readiness summary and blocker explanation under the action; an

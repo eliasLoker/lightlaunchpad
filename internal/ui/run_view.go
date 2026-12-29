@@ -113,6 +113,13 @@ func batchOrNil(cmds []tea.Cmd) tea.Cmd {
 func (m Model) handleEnv(msg envMsg) (tea.Model, tea.Cmd) {
 	m.report = msg.report
 	m.envChecked = true
+	if m.blocker != nil && m.blocker.action != actionNone {
+		if ok, b := m.actionAvailability(m.blocker.action); ok {
+			m.blocker = nil
+		} else {
+			m.blocker = &b
+		}
+	}
 
 	var cmds []tea.Cmd
 	if msg.report.IsProject && msg.report.AdbPath != "" {

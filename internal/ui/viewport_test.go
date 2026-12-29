@@ -79,6 +79,7 @@ func readyReport() android.Report {
 
 func TestSetupViewShowsEnvironmentChecks(t *testing.T) {
 	m := dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	next, _ = m.Update(key("e"))
@@ -108,6 +109,7 @@ func TestSetupViewNotAProject(t *testing.T) {
 
 func TestSetupViewMissingToolsShowHints(t *testing.T) {
 	m := dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
 	report := android.Report{
 		IsProject:    true,
 		SettingsFile: "settings.gradle.kts",

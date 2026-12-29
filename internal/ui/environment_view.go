@@ -36,7 +36,11 @@ func (m Model) environmentRows(cw int) []styledText {
 	if !r.IsProject {
 		add("✗ Not an Android project", textError)
 	}
-	for _, check := range r.ChecksFor(m.selection.Platform) {
+	checks := r.GradleChecks()
+	if platform, ok := m.selectedPlatform(); ok {
+		checks = r.ChecksFor(platform)
+	}
+	for _, check := range checks {
 		mark := "✓"
 		kind := textOK
 		if !check.OK {

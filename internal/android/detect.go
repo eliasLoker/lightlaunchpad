@@ -115,6 +115,10 @@ func (r Report) ChecksFor(platform project.Platform) []Check {
 	if platform != project.PlatformDesktop {
 		return r.Checks
 	}
+	return r.GradleChecks()
+}
+
+func (r Report) GradleChecks() []Check {
 	out := make([]Check, 0, len(r.Checks))
 	for _, c := range r.Checks {
 		if c.ID == CheckSDK || c.ID == CheckAdb || c.ID == CheckEmulator {
@@ -151,12 +155,12 @@ func (r Report) SyncReady() (bool, string) {
 	return true, ""
 }
 
-func (r Report) DesktopReady() (bool, string) {
+func (r Report) GradleReady() (bool, string) {
 	if !r.IsProject {
 		return false, "Not an Android project"
 	}
-	for _, c := range r.Checks {
-		if c.ID == CheckSDK || c.ID == CheckAdb || c.ID == CheckEmulator || c.OK {
+	for _, c := range r.GradleChecks() {
+		if c.OK {
 			continue
 		}
 		if c.Hint != "" {
@@ -165,6 +169,10 @@ func (r Report) DesktopReady() (bool, string) {
 		return false, c.Label + " missing"
 	}
 	return true, ""
+}
+
+func (r Report) DesktopReady() (bool, string) {
+	return r.GradleReady()
 }
 
 func (r Report) RunReady() (bool, string) {

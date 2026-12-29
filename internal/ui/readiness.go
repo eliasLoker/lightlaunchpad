@@ -53,6 +53,41 @@ func (m Model) runningReadinessText() string {
 	return frame + " " + actionTag(active) + " · " + label + "…"
 }
 
+func (m Model) selectedPlatform() (project.Platform, bool) {
+	if m.projectModel.TargetValid(m.selection) {
+		return m.selection.Platform, true
+	}
+	return "", false
+}
+
+func (m Model) effectiveBlocker() *blocker {
+	if m.blocker == nil {
+		return nil
+	}
+	if m.blocker.action == actionNone {
+		return m.blocker
+	}
+	if ok, b := m.actionAvailability(m.blocker.action); ok {
+		return nil
+	} else {
+		return &b
+	}
+}
+
+func (m Model) actionBlockers() []blocker {
+	if m.running {
+		return nil
+	}
+	kinds := m.actionKinds()
+	out := make([]blocker, 0, len(kinds))
+	for _, a := range kinds {
+		if ok, b := m.actionAvailability(a); !ok {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 func (m Model) readinessRows(cw int) []styledText {
 	indent := "  "
 	if cw < 36 {
@@ -63,24 +98,35 @@ func (m Model) readinessRows(cw int) []styledText {
 	add := func(text string, kind textKind) {
 		out = append(out, wrapStyledLine(sanitizeText(text), width, indent, kind)...)
 	}
+	showBlocker := func(b blocker) {
+		add("✗ "+b.title+" · "+b.reason, textError)
+		add("Fix: "+b.fix, textMuted)
+	}
 
 	if m.running {
 		add(m.runningReadinessText(), textWarning)
 		return out
 	}
-	if m.blocker != nil {
-		add("✗ "+m.blocker.title+" · "+m.blocker.reason, textError)
-		add("Fix: "+m.blocker.fix, textMuted)
+	if b := m.effectiveBlocker(); b != nil {
+		showBlocker(*b)
 		return out
 	}
 	if !m.projectModel.TargetValid(m.selection) {
+		if !m.envChecked {
+			add("Checking environment…", textMuted)
+			return out
+		}
+		if ok, b := m.actionAvailability(actionSync); !ok {
+			showBlocker(b)
+			return out
+		}
 		if len(m.projectModel.Modules) == 0 {
-			if m.envChecked && !m.report.IsProject {
-				add("✗ Sync blocked · Not an Android project", textError)
-				add("Fix: Run from the project root containing settings.gradle or settings.gradle.kts", textMuted)
-				return out
-			}
 			add("●SYNC ready · discovers modules and targets", textAccent)
+			return out
+		}
+		if len(m.projectModel.Launchable()) == 0 {
+			add("✗ No launchable targets discovered", textError)
+			add("Fix: Add an Android app, desktop app, or Compose Multiplatform module, then Sync again (s)", textMuted)
 			return out
 		}
 		add("! No launchable target selected · press t to choose or Sync again", textWarning)
@@ -92,6 +138,9 @@ func (m Model) readinessRows(cw int) []styledText {
 	for _, detail := range m.readinessDetails() {
 		add(detail.text, detail.kind)
 	}
+	if blockers := m.actionBlockers(); len(blockers) > 0 {
+		showBlocker(blockers[0])
+	}
 	return out
 }
 
@@ -99,6 +148,16 @@ func (m Model) readinessSummary() (string, textKind) {
 	key := keyForSelection(m.selection)
 	var parts []string
 	kind := textAccent
+	merge := func(part string, partKind textKind) {
+		parts = append(parts, part)
+		if partKind == textError {
+			kind = textError
+		} else if partKind == textWarning && kind != textError {
+			kind = textWarning
+		} else if partKind == textOK && kind == textAccent {
+			kind = textOK
+		}
+	}
 
 	syncPart, syncKind := "!SYNC needed", textWarning
 	if st := m.targetStates[key]; st != nil {
@@ -119,12 +178,10 @@ func (m Model) readinessSummary() (string, textKind) {
 			syncPart, syncKind = "●SYNC running", textWarning
 		}
 	}
-	parts = append(parts, syncPart)
-	if syncKind == textError {
-		kind = textError
-	} else if syncKind == textWarning && kind == textAccent {
-		kind = textWarning
+	if ok, _ := m.actionAvailability(actionSync); !ok {
+		syncPart, syncKind = "✗SYNC blocked", textError
 	}
+	merge(syncPart, syncKind)
 
 	buildPart, buildKind := "!BUILD not built", textMuted
 	if st := m.buildStates[key]; st != nil {
@@ -139,22 +196,16 @@ func (m Model) readinessSummary() (string, textKind) {
 			buildPart, buildKind = "●BUILD running", textWarning
 		}
 	}
-	parts = append(parts, buildPart)
-	if buildKind == textError {
-		kind = textError
-	} else if buildKind == textWarning && kind != textError {
-		kind = textWarning
+	if ok, _ := m.actionAvailability(actionBuild); !ok {
+		buildPart, buildKind = "✗BUILD blocked", textError
 	}
+	merge(buildPart, buildKind)
 
 	runPart, runKind := m.runReadinessPart()
-	parts = append(parts, runPart)
-	if runKind == textError {
-		kind = textError
-	} else if runKind == textWarning && kind != textError {
-		kind = textWarning
-	} else if runKind == textOK && kind == textAccent {
-		kind = textOK
+	if ok, _ := m.actionAvailability(actionRun); !ok && (runKind == textAccent || runKind == textOK) {
+		runPart, runKind = "✗RUN blocked", textError
 	}
+	merge(runPart, runKind)
 
 	return strings.Join(parts, "   "), kind
 }
@@ -226,12 +277,15 @@ func (m Model) tinyStatus() string {
 	if m.running {
 		return m.runningReadinessText()
 	}
-	if m.blocker != nil {
-		return m.blocker.title + " · " + m.blocker.reason
+	if b := m.effectiveBlocker(); b != nil {
+		return b.title + " · " + b.reason
 	}
 	if m.projectModel.TargetValid(m.selection) {
 		summary, _ := m.readinessSummary()
 		return summary
+	}
+	if blockers := m.actionBlockers(); len(blockers) > 0 {
+		return blockers[0].title + " · " + blockers[0].reason
 	}
 	return AppName
 }

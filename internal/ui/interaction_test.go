@@ -98,6 +98,7 @@ func TestUnavailableActionsExplainThemselves(t *testing.T) {
 	}
 
 	m = dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
 	report := readyReport()
 	report.Checks[1] = android.Check{ID: android.CheckGradlew, Label: "gradlew", OK: false, Hint: "Generate the Gradle wrapper"}
 	next, _ = m.Update(envMsg{report: report})
