@@ -58,13 +58,16 @@ environment handling. Feature specs build on this document.
   the target for `r`.
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
-  tail. `l` expands it full-screen. Gradle failures highlight the
+  tail. `l` expands it full-screen; `PgUp`/`PgDn`/`Home`/`End` scroll it and
+  detach from or return to the tail. Gradle failures highlight the
   `What went wrong` section.
 - **Footer** — one centered line of context-sensitive key hints at the very
   bottom. Keys are accented, labels muted, hints change with the active context
   (selection, running task, picker-free dashboard). During a running task
   `esc cancel` is shown. Colors come from `theme.go`.
-- On narrow terminals the three action panels stack vertically.
+- On narrow terminals the three action panels stack vertically. When content
+  does not fit, panels scroll and show `▲`/`▼` markers on the border. At very low
+  heights only the focused action panel and Output are shown.
 
 Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
 follow the same order.
@@ -75,16 +78,19 @@ summary (e.g. `Synced · 12s ago`), or `✗` with a short failure reason.
 ## Focus and keys
 
 - `tab` / `shift+tab` cycle panels; `↑`/`↓` select an item in the focused panel;
-  `enter` runs the focused panel's action.
+  `PgUp`/`PgDn` page through the focused panel and `Home`/`End` jump to its
+  start or end; `enter` runs the focused panel's action.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
-  panel.
+  panel: `s` starts Sync when ready, `b` and `r` focus Build and Run until their
+  actions are wired.
 - `R` refreshes the focused panel.
 - `l` toggles the Output panel full-screen.
 - `esc` / `ctrl+c` cancel a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
 - Default focus on launch is the Run panel.
 
-While a task runs, all action keys are ignored and only cancellation is accepted.
+While a task runs, all action keys are ignored; scrolling and toggling Output
+fullscreen stay available, and `esc` / `ctrl+c` cancels the task.
 If Run has exactly one online device, it is selected by default, so a single `r`
 launches immediately.
 

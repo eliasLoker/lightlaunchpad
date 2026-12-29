@@ -29,11 +29,16 @@ cd path/to/android-project
 lightlaunchpad
 ```
 
-The dashboard is currently a layout prototype: panels show placeholders and
-commands are not wired yet.
+The Sync panel checks the project root and toolchain. Press `s` or `enter` in the
+Sync panel to run `./gradlew help --console=plain`; output streams into Output and
+`esc` cancels the task. Build and Run actions are not wired yet.
 
 Keys: any key skips the splash; `tab` / `shift+tab` switch panels; `↑`/`↓` select;
-`r`, `b`, `s` focus the Run, Build and Sync panels; `l` toggles fullscreen output;
-`esc` closes it; `q` or `ctrl+c` quits.
+`PgUp`/`PgDn`/`Home`/`End` scroll the focused panel (or fullscreen output);
+`s` focuses Sync and starts it when ready; `b`, `r` focus the Build and Run panels;
+`l` toggles fullscreen output;
+`esc` closes it or cancels a running task; `q` or `ctrl+c` quits.
+
+Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
 
 Product specs and the work plan live in [docs/specs](docs/specs).

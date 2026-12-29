@@ -1,0 +1,287 @@
+package android
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+type fakeFile struct {
+	name    string
+	mode    os.FileMode
+	content string
+	dir     bool
+}
+
+func (f fakeFile) Name() string       { return f.name }
+func (f fakeFile) Size() int64        { return int64(len(f.content)) }
+func (f fakeFile) Mode() os.FileMode  { return f.mode }
+func (f fakeFile) ModTime() time.Time { return time.Time{} }
+func (f fakeFile) IsDir() bool        { return f.dir }
+func (f fakeFile) Sys() any           { return nil }
+
+type fakeEnv struct {
+	files  map[string]fakeFile
+	env    map[string]string
+	lookup map[string]string
+}
+
+func newFakeEnv() *fakeEnv {
+	return &fakeEnv{
+		files:  map[string]fakeFile{},
+		env:    map[string]string{},
+		lookup: map[string]string{},
+	}
+}
+
+func (f *fakeEnv) dir(path string) {
+	f.files[path] = fakeFile{name: filepath.Base(path), mode: os.ModeDir | 0o755, dir: true}
+}
+
+func (f *fakeEnv) file(path, content string, mode os.FileMode) {
+	f.files[path] = fakeFile{name: filepath.Base(path), mode: mode, content: content}
+}
+
+func (f *fakeEnv) envFunc() Env {
+	return Env{
+		Getenv: func(k string) string { return f.env[k] },
+		LookPath: func(name string) (string, error) {
+			if p, ok := f.lookup[name]; ok {
+				return p, nil
+			}
+			return "", errors.New("not found")
+		},
+		Stat: func(path string) (os.FileInfo, error) {
+			if e, ok := f.files[path]; ok {
+				return e, nil
+			}
+			return nil, os.ErrNotExist
+		},
+		ReadFile: func(path string) ([]byte, error) {
+			if e, ok := f.files[path]; ok && !e.dir {
+				return []byte(e.content), nil
+			}
+			return nil, os.ErrNotExist
+		},
+		EvalSymlinks: func(path string) (string, error) { return path, nil },
+	}
+}
+
+const projectDir = "/proj"
+const homeDir = "/home/user"
+const sdkDir = "/sdk"
+
+func TestDetectFullProject(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle.kts"), "", 0o644)
+	f.file(filepath.Join(projectDir, "gradlew"), "", 0o755)
+	f.dir(sdkDir)
+	f.dir(filepath.Join(sdkDir, "platform-tools"))
+	f.file(filepath.Join(sdkDir, "platform-tools", "adb"), "", 0o755)
+	f.dir(filepath.Join(sdkDir, "emulator"))
+	f.file(filepath.Join(sdkDir, "emulator", "emulator"), "", 0o755)
+	f.env["JAVA_HOME"] = "/jdk"
+	f.dir("/jdk")
+	f.file("/jdk/release", "JAVA_VERSION=\"17.0.9\"\n", 0o644)
+	f.env["ANDROID_HOME"] = sdkDir
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	if !r.IsProject {
+		t.Fatal("expected project root")
+	}
+	ok, reason := r.SyncReady()
+	if !ok {
+		t.Fatalf("SyncReady() = false, %q", reason)
+	}
+
+	want := map[string]struct {
+		ok     bool
+		source string
+		detail string
+	}{
+		CheckProject: {true, "", ""},
+		CheckGradlew: {true, "", ""},
+		CheckJDK:     {true, "JAVA_HOME", "17"},
+		CheckSDK:     {true, "ANDROID_HOME", ""},
+		CheckAdb:     {true, "SDK", ""},
+	}
+	for _, c := range r.Checks {
+		w, found := want[c.ID]
+		if !found {
+			t.Errorf("unexpected check %q", c.ID)
+			continue
+		}
+		if c.OK != w.ok || c.Source != w.source || c.Detail != w.detail {
+			t.Errorf("%s = {ok:%v source:%q detail:%q}, want %+v", c.ID, c.OK, c.Source, c.Detail, w)
+		}
+		delete(want, c.ID)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing checks: %v", want)
+	}
+	if r.AdbPath != filepath.Join(sdkDir, "platform-tools", "adb") {
+		t.Errorf("AdbPath = %q", r.AdbPath)
+	}
+	if r.EmulatorPath != filepath.Join(sdkDir, "emulator", "emulator") {
+		t.Errorf("EmulatorPath = %q", r.EmulatorPath)
+	}
+	if r.GradlewPath != filepath.Join(projectDir, "gradlew") {
+		t.Errorf("GradlewPath = %q", r.GradlewPath)
+	}
+}
+
+func TestDetectNotProject(t *testing.T) {
+	f := newFakeEnv()
+	f.dir("/other")
+
+	r := Detect("/other", homeDir, f.envFunc())
+	if r.IsProject {
+		t.Fatal("expected not a project")
+	}
+	if ok, _ := r.SyncReady(); ok {
+		t.Fatal("Sync must not be ready outside a project")
+	}
+	first := r.Checks[0]
+	if first.ID != CheckProject || first.OK || first.Hint == "" {
+		t.Errorf("project check = %+v", first)
+	}
+}
+
+func TestDetectMissingToolsHaveHints(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	f.file(filepath.Join(projectDir, "gradlew"), "", 0o644)
+	f.dir(sdkDir)
+	f.env["ANDROID_SDK_ROOT"] = sdkDir
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	checks := map[string]Check{}
+	for _, c := range r.Checks {
+		checks[c.ID] = c
+	}
+	if checks[CheckGradlew].OK || !strings.Contains(checks[CheckGradlew].Hint, "chmod") {
+		t.Errorf("gradlew check = %+v", checks[CheckGradlew])
+	}
+	if checks[CheckJDK].OK || checks[CheckJDK].Hint == "" {
+		t.Errorf("jdk check = %+v", checks[CheckJDK])
+	}
+	if !checks[CheckSDK].OK || checks[CheckSDK].Source != "ANDROID_SDK_ROOT" {
+		t.Errorf("sdk check = %+v", checks[CheckSDK])
+	}
+	if checks[CheckAdb].OK || checks[CheckAdb].Hint != "Install platform-tools" {
+		t.Errorf("adb check = %+v", checks[CheckAdb])
+	}
+	if ok, reason := r.SyncReady(); ok || !strings.Contains(reason, "gradlew") {
+		t.Errorf("SyncReady() = %v, %q", ok, reason)
+	}
+}
+
+func TestDetectSDKResolutionOrder(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	f.dir("/sdk-local")
+	f.dir("/sdk-home")
+	f.dir("/sdk-root")
+	f.file(filepath.Join(projectDir, "local.properties"), "sdk.dir=/sdk-local\n", 0o644)
+	f.env["ANDROID_HOME"] = "/sdk-home"
+	f.env["ANDROID_SDK_ROOT"] = "/sdk-root"
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	if r.SDKDir != "/sdk-local" {
+		t.Errorf("SDK from local.properties = %q", r.SDKDir)
+	}
+	sdk := findCheck(t, r, CheckSDK)
+	if sdk.Source != "local.properties" {
+		t.Errorf("source = %q", sdk.Source)
+	}
+
+	f.files[filepath.Join(projectDir, "local.properties")] = fakeFile{name: "local.properties", mode: 0o644, content: "sdk.dir=/missing\n"}
+	r = Detect(projectDir, homeDir, f.envFunc())
+	if r.SDKDir != "/sdk-home" {
+		t.Errorf("SDK fallback to ANDROID_HOME = %q", r.SDKDir)
+	}
+}
+
+func TestDetectSDKDefault(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	f.dir(filepath.Join(homeDir, "Library", "Android", "sdk"))
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	sdk := findCheck(t, r, CheckSDK)
+	if !sdk.OK || sdk.Source != "default" {
+		t.Errorf("sdk check = %+v", sdk)
+	}
+}
+
+func TestDetectJDKFromPath(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	f.dir("/opt/jdk")
+	f.file("/opt/jdk/release", "JAVA_VERSION=\"21.0.2\"\n", 0o644)
+	f.file("/opt/jdk/bin/java", "", 0o755)
+	f.lookup["java"] = "/opt/jdk/bin/java"
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	jdk := findCheck(t, r, CheckJDK)
+	if !jdk.OK || jdk.Source != "PATH" || jdk.Detail != "21" {
+		t.Errorf("jdk check = %+v", jdk)
+	}
+	if r.JDKHome != "/opt/jdk" {
+		t.Errorf("JDKHome = %q", r.JDKHome)
+	}
+}
+
+func TestDetectAdbFallsBackToPath(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	f.dir(sdkDir)
+	f.env["ANDROID_HOME"] = sdkDir
+	f.lookup["adb"] = "/usr/local/bin/adb"
+
+	r := Detect(projectDir, homeDir, f.envFunc())
+	adb := findCheck(t, r, CheckAdb)
+	if !adb.OK || adb.Source != "PATH" {
+		t.Errorf("adb check = %+v", adb)
+	}
+	if r.AdbPath != "/usr/local/bin/adb" {
+		t.Errorf("AdbPath = %q", r.AdbPath)
+	}
+}
+
+func TestGradleEnvOverridesSDKAndJDK(t *testing.T) {
+	base := []string{"PATH=/usr/bin", "ANDROID_HOME=/old", "ANDROID_SDK_ROOT=/old"}
+	got := GradleEnv(Report{SDKDir: "/sdk", JDKHome: "/jdk"}, base)
+	joined := strings.Join(got, "\n")
+	for _, want := range []string{"ANDROID_HOME=/sdk", "ANDROID_SDK_ROOT=/sdk", "JAVA_HOME=/jdk", "PATH=/usr/bin"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("env missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Count(joined, "ANDROID_HOME=") != 1 {
+		t.Errorf("ANDROID_HOME duplicated:\n%s", joined)
+	}
+	if strings.Contains(joined, "/old") {
+		t.Errorf("old value kept:\n%s", joined)
+	}
+}
+
+func findCheck(t *testing.T, r Report, id string) Check {
+	t.Helper()
+	for _, c := range r.Checks {
+		if c.ID == id {
+			return c
+		}
+	}
+	t.Fatalf("check %q not found", id)
+	return Check{}
+}

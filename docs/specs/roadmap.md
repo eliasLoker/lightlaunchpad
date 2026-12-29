@@ -17,8 +17,8 @@ Each milestone adds external surface:
 
 ## Milestone 1 — Dashboard shell and Sync
 
-Status: the dashboard shell (splash, panels, focus, footer, placeholders) is done.
-Environment detection, the process runner and the Sync action are pending.
+Status: complete. Dashboard shell, environment detection, the process runner and
+the Sync action are implemented.
 
 Deliverables:
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
 
 	tea "charm.land/bubbletea/v2"
@@ -18,6 +19,16 @@ func main() {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = ""
+	}
+
+	if path := os.Getenv("LLP_DEBUG"); path != "" {
+		f, err := tea.LogToFile(path, "llp")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lightlaunchpad: debug log:", err)
+		} else {
+			defer f.Close()
+			log.Printf("starting in %s", dir)
+		}
 	}
 
 	p := tea.NewProgram(ui.New(dir, home))

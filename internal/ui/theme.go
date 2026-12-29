@@ -74,4 +74,8 @@ var (
 	CheckFail = lipgloss.NewStyle().
 			Foreground(Error).
 			Background(Background)
+
+	ErrorText = lipgloss.NewStyle().
+			Foreground(Error).
+			Background(Background)
 )

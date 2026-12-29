@@ -19,6 +19,77 @@ type hint struct {
 	label string
 }
 
+type layoutMode int
+
+const (
+	layoutOutputOnly layoutMode = iota
+	layoutWide
+	layoutStacked
+	layoutFullscreen
+)
+
+type bodyLayout struct {
+	mode    layoutMode
+	widths  [panelCount]int
+	heights [panelCount]int
+	outputW int
+	outputH int
+}
+
+func computeLayout(w, h int, fullscreen bool, focus panel) bodyLayout {
+	l := bodyLayout{outputW: w, outputH: h}
+	if fullscreen {
+		l.mode = layoutFullscreen
+		return l
+	}
+	if h < 6 || w <= 0 {
+		l.mode = layoutOutputOnly
+		return l
+	}
+	if w >= narrowWidth {
+		l.mode = layoutWide
+		outH := min(clamp(h/4, 3, 10), h-3)
+		actionH := h - outH
+		base := w / 3
+		for i := 0; i < int(panelCount); i++ {
+			l.widths[i] = base
+			if i < w%3 {
+				l.widths[i]++
+			}
+			l.heights[i] = actionH
+		}
+		l.outputH = outH
+		return l
+	}
+
+	l.mode = layoutStacked
+	if h < 12 {
+		l.outputH = 3
+		l.widths[focus] = w
+		l.heights[focus] = h - l.outputH
+		return l
+	}
+	outH := min(clamp(h/4, 3, 8), h-9)
+	actionTotal := h - outH
+	base := actionTotal / 3
+	for i := 0; i < int(panelCount); i++ {
+		l.widths[i] = w
+		l.heights[i] = base
+		if i < actionTotal%3 {
+			l.heights[i]++
+		}
+	}
+	l.outputH = outH
+	return l
+}
+
+func panelInnerH(height int) int {
+	if height < 3 {
+		return 0
+	}
+	return height - 2
+}
+
 func renderDashboard(m Model, w, h int) string {
 	header := renderHeader(m, w)
 	footer := renderFooter(m, w)
@@ -42,13 +113,16 @@ func renderHeader(m Model, w int) string {
 	rows := make([]string, headerHeight)
 	for r := range rows {
 		row := Fill.Render(" ") + Mark.Render(markRows[r]) + Fill.Render("  ") + info[r]
-		rows[r] = Fill.Width(w).MaxWidth(w).Render(row)
+		rows[r] = fitLine(row, w)
 	}
 	return strings.Join(rows, "\n")
 }
 
 func renderFooter(m Model, w int) string {
 	line := renderHintLine(m.footerHints(w))
+	if lipgloss.Width(line) > w {
+		line = Fill.MaxWidth(w).Render(line)
+	}
 	return Fill.Width(w).Align(lipgloss.Center).Render(line)
 }
 
@@ -61,8 +135,25 @@ func renderHintLine(hints []hint) string {
 }
 
 func (m Model) footerHints(width int) []hint {
+	if m.running {
+		if m.outputFullscreen {
+			hints := []hint{{"esc", "cancel"}, {"l", "back"}}
+			withScroll := append(append([]hint{}, hints...), hint{"pgup/pgdn", "scroll"})
+			if hintsWidth(withScroll) <= width {
+				return withScroll
+			}
+			return hints
+		}
+		return fitHints(width, []hint{{"esc", "cancel"}}, []hint{{"l", "output"}})
+	}
+
 	if m.outputFullscreen {
-		return []hint{{"l", "back"}, {"esc", "back"}, {"q", "quit"}}
+		hints := []hint{{"l", "back"}, {"esc", "back"}, {"q", "quit"}}
+		withScroll := []hint{{"l", "back"}, {"esc", "back"}, {"pgup/pgdn", "scroll"}, {"q", "quit"}}
+		if hintsWidth(withScroll) <= width {
+			return withScroll
+		}
+		return hints
 	}
 
 	base := []hint{{"s", "sync"}, {"b", "build"}, {"r", "run"}}
@@ -81,6 +172,16 @@ func (m Model) footerHints(width int) []hint {
 	}
 }
 
+func fitHints(width int, required, optional []hint) []hint {
+	for {
+		candidate := append(append([]hint{}, required...), optional...)
+		if hintsWidth(candidate) <= width || len(optional) == 0 {
+			return candidate
+		}
+		optional = optional[:len(optional)-1]
+	}
+}
+
 func hintsWidth(hints []hint) int {
 	total := 0
 	for i, h := range hints {
@@ -96,98 +197,181 @@ func renderBody(m Model, w, h int) string {
 	if h <= 0 {
 		return ""
 	}
-	if m.outputFullscreen {
-		return renderOutputPanel(m, w, h, true)
-	}
-	if h < 9 {
+	l := computeLayout(w, h, m.outputFullscreen, m.focus)
+	switch l.mode {
+	case layoutFullscreen:
+		return renderOutputPanel(m, l.outputW, l.outputH, true)
+	case layoutOutputOnly:
 		return renderOutputPanel(m, w, h, false)
+	case layoutWide:
+		actions := lipgloss.JoinHorizontal(
+			lipgloss.Top,
+			renderSyncPanel(m, l.widths[panelSync], l.heights[panelSync]),
+			renderBuildPanel(m, l.widths[panelBuild], l.heights[panelBuild]),
+			renderRunPanel(m, l.widths[panelRun], l.heights[panelRun]),
+		)
+		return actions + "\n" + renderOutputPanel(m, l.outputW, l.outputH, false)
+	default:
+		parts := make([]string, 0, panelCount+1)
+		for p := panel(0); p < panelCount; p++ {
+			if l.heights[p] <= 0 {
+				continue
+			}
+			switch p {
+			case panelSync:
+				parts = append(parts, renderSyncPanel(m, l.widths[p], l.heights[p]))
+			case panelBuild:
+				parts = append(parts, renderBuildPanel(m, l.widths[p], l.heights[p]))
+			case panelRun:
+				parts = append(parts, renderRunPanel(m, l.widths[p], l.heights[p]))
+			}
+		}
+		parts = append(parts, renderOutputPanel(m, l.outputW, l.outputH, false))
+		return strings.Join(parts, "\n")
 	}
-
-	if w >= narrowWidth {
-		return renderWideBody(m, w, h)
-	}
-	return renderStackedBody(m, w, h)
 }
 
-func renderWideBody(m Model, w, h int) string {
-	outH := min(clamp(h/4, 5, 10), h-3)
-	actionH := h - outH
-
-	base := w / 3
-	widths := [3]int{base, base, base}
-	for i := 0; i < w%3; i++ {
-		widths[i]++
-	}
-
-	actions := lipgloss.JoinHorizontal(
-		lipgloss.Top,
-		renderSyncPanel(m, widths[0], actionH, m.focus == panelSync),
-		renderBuildPanel(m, widths[1], actionH, m.focus == panelBuild),
-		renderRunPanel(m, widths[2], actionH, m.focus == panelRun),
-	)
-	return actions + "\n" + renderOutputPanel(m, w, outH, false)
+func renderSyncPanel(m Model, width, height int) string {
+	lines := syncPanelLines(m)
+	innerH := panelInnerH(height)
+	win := windowLines(lines, m.syncScroll, innerH)
+	return renderPanel(panelView{
+		title:   "Sync",
+		lines:   win.lines,
+		focused: m.focus == panelSync,
+		above:   win.above,
+		below:   win.below,
+	}, width, height)
 }
 
-func renderStackedBody(m Model, w, h int) string {
-	if h < 12 {
-		return renderOutputPanel(m, w, h, false)
-	}
-
-	outH := min(clamp(h/4, 3, 8), h-9)
-	actionTotal := h - outH
-	base := actionTotal / 3
-	heights := [3]int{base, base, base}
-	for i := 0; i < actionTotal%3; i++ {
-		heights[i]++
-	}
-
-	return strings.Join([]string{
-		renderSyncPanel(m, w, heights[0], m.focus == panelSync),
-		renderBuildPanel(m, w, heights[1], m.focus == panelBuild),
-		renderRunPanel(m, w, heights[2], m.focus == panelRun),
-		renderOutputPanel(m, w, outH, false),
-	}, "\n")
+func renderBuildPanel(m Model, width, height int) string {
+	lines, selected := buildPanelLines(m)
+	return renderListPanel(m, panelBuild, "Build", width, height, lines, selected)
 }
 
-func renderRunPanel(m Model, width, height int, focused bool) string {
-	lines := []string{Hint.Render("No devices yet")}
-	if len(m.runItems) > 0 {
-		lines = renderList(m.runItems, m.runSel, focused)
-	}
-	return renderPanel(panelView{title: "Run", lines: lines, focused: focused}, width, height)
+func renderRunPanel(m Model, width, height int) string {
+	lines, selected := runPanelLines(m)
+	return renderListPanel(m, panelRun, "Run", width, height, lines, selected)
 }
 
-func renderBuildPanel(m Model, width, height int, focused bool) string {
-	lines := renderList(m.variants, m.buildSel, focused)
-	return renderPanel(panelView{title: "Build", lines: lines, focused: focused}, width, height)
-}
-
-func renderSyncPanel(m Model, width, height int, focused bool) string {
-	lines := []string{Hint.Render("Not checked yet")}
-	if len(m.syncItems) > 0 {
-		lines = renderChecks(m.syncItems)
-	}
-	return renderPanel(panelView{title: "Sync", lines: lines, focused: focused}, width, height)
+func renderListPanel(m Model, p panel, title string, width, height int, lines []string, selected int) string {
+	innerH := panelInnerH(height)
+	offset := selectionOffset(selected, len(lines), innerH)
+	win := windowLines(lines, offset, innerH)
+	return renderPanel(panelView{
+		title:   title,
+		lines:   win.lines,
+		focused: m.focus == p,
+		above:   win.above,
+		below:   win.below,
+	}, width, height)
 }
 
 func renderOutputPanel(m Model, width, height int, focused bool) string {
-	lines := []string{Hint.Render("No output yet")}
-	if len(m.output) > 0 {
-		lines = m.output
+	lines := outputStyledLines(m.output)
+	if len(lines) == 0 {
+		lines = []string{Hint.Render("No output yet")}
 	}
-	return renderPanel(panelView{title: "Output", lines: lines, focused: focused}, width, height)
+	innerH := panelInnerH(height)
+	offset := outputOffset(m, len(lines), innerH)
+	win := windowLines(lines, offset, innerH)
+	return renderPanel(panelView{
+		title:   "Output",
+		lines:   win.lines,
+		focused: focused,
+		above:   win.above,
+		below:   win.below,
+	}, width, height)
 }
 
-func renderChecks(items []checkItem) []string {
-	lines := make([]string, len(items))
-	for i, item := range items {
-		mark := CheckFail.Render("✗")
-		if item.ok {
-			mark = CheckOK.Render("✓")
+func outputOffset(m Model, total, innerH int) int {
+	if innerH <= 0 {
+		return 0
+	}
+	maxOffset := max(total-innerH, 0)
+	if m.outputFollow {
+		return maxOffset
+	}
+	return clamp(m.outputScroll, 0, maxOffset)
+}
+
+func syncPanelLines(m Model) []string {
+	var lines []string
+	if s := m.statusLine(panelSync); s != "" {
+		lines = append(lines, s)
+	}
+	if !m.envChecked {
+		lines = append(lines, Hint.Render("Not checked yet"))
+		return lines
+	}
+	r := m.report
+	if !r.IsProject {
+		lines = append(lines,
+			CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render("Not an Android project"),
+			Hint.Render("Run from a project root"),
+			Hint.Render("with settings.gradle"),
+		)
+		return lines
+	}
+	for _, c := range r.Checks {
+		mark := CheckOK.Render("✓")
+		if !c.OK {
+			mark = CheckFail.Render("✗")
 		}
-		lines[i] = mark + Fill.Render(" ") + PanelText.Render(item.text)
+		text := c.Label
+		if c.Detail != "" {
+			text += " " + c.Detail
+		}
+		line := mark + Fill.Render(" ") + PanelText.Render(text)
+		if c.Source != "" {
+			line += Hint.Render(" · " + c.Source)
+		}
+		lines = append(lines, line)
+		if !c.OK && c.Hint != "" {
+			lines = append(lines, Fill.Render("  ")+Hint.Render(c.Hint))
+		}
 	}
 	return lines
+}
+
+func buildPanelLines(m Model) ([]string, int) {
+	var lines []string
+	if s := m.statusLine(panelBuild); s != "" {
+		lines = append(lines, s)
+	}
+	prefix := len(lines)
+	lines = append(lines, renderList(m.variants, m.buildSel, m.focus == panelBuild)...)
+	return lines, prefix + m.buildSel
+}
+
+func runPanelLines(m Model) ([]string, int) {
+	var lines []string
+	if s := m.statusLine(panelRun); s != "" {
+		lines = append(lines, s)
+	}
+	if len(m.runItems) == 0 {
+		lines = append(lines, Hint.Render("No devices yet"))
+		return lines, -1
+	}
+	prefix := len(lines)
+	lines = append(lines, renderList(m.runItems, m.runSel, m.focus == panelRun)...)
+	return lines, prefix + m.runSel
+}
+
+func (m Model) statusLine(p panel) string {
+	st := m.states[p]
+	switch st.status {
+	case actionRunning:
+		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
+		return AccentText.Render(frame + " " + actionVerb(p))
+	case actionSuccess:
+		return CheckOK.Render("✓") + Fill.Render(" ") + PanelText.Render(st.summary)
+	case actionFailure:
+		return CheckFail.Render("✗") + Fill.Render(" ") + PanelText.Render(st.summary)
+	case actionCanceled:
+		return Hint.Render("■ " + st.summary)
+	}
+	return ""
 }
 
 func renderList(items []string, selected int, focused bool) []string {

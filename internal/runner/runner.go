@@ -1,0 +1,141 @@
+package runner
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+type Kind int
+
+const (
+	KindLine Kind = iota
+	KindExited
+)
+
+type Event struct {
+	Kind   Kind
+	Line   string
+	Result Result
+}
+
+type Result struct {
+	ExitCode int
+	Canceled bool
+	Duration time.Duration
+	Err      error
+}
+
+type Spec struct {
+	Name string
+	Path string
+	Args []string
+	Dir  string
+	Env  []string
+}
+
+type Session struct {
+	cmd        *exec.Cmd
+	events     chan Event
+	exited     chan struct{}
+	canceled   atomic.Bool
+	cancelOnce sync.Once
+	started    time.Time
+}
+
+const (
+	cancelGrace = 2 * time.Second
+	maxLineSize = 1024 * 1024
+)
+
+func Start(spec Spec) (*Session, error) {
+	if spec.Path == "" {
+		return nil, fmt.Errorf("start %s: empty command", spec.Name)
+	}
+	cmd := exec.Command(spec.Path, spec.Args...)
+	cmd.Dir = spec.Dir
+	cmd.Env = spec.Env
+
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("start %s: stdout pipe: %w", spec.Name, err)
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, fmt.Errorf("start %s: stderr pipe: %w", spec.Name, err)
+	}
+	setProcessGroup(cmd)
+
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
+	}
+
+	s := &Session{
+		cmd:     cmd,
+		events:  make(chan Event, 64),
+		exited:  make(chan struct{}),
+		started: time.Now(),
+	}
+	go s.run(stdout, stderr)
+	return s, nil
+}
+
+func (s *Session) Events() <-chan Event {
+	return s.events
+}
+
+func (s *Session) Cancel() {
+	s.cancelOnce.Do(func() {
+		s.canceled.Store(true)
+		pid := s.cmd.Process.Pid
+		terminateGroup(pid)
+		go func() {
+			select {
+			case <-s.exited:
+			case <-time.After(cancelGrace):
+				killGroup(pid)
+			}
+		}()
+	})
+}
+
+func (s *Session) run(stdout, stderr io.Reader) {
+	var wg sync.WaitGroup
+	read := func(r io.Reader) {
+		defer wg.Done()
+		scanner := bufio.NewScanner(r)
+		scanner.Buffer(make([]byte, 0, 64*1024), maxLineSize)
+		for scanner.Scan() {
+			s.events <- Event{Kind: KindLine, Line: scanner.Text()}
+		}
+	}
+
+	wg.Add(2)
+	go read(stdout)
+	go read(stderr)
+	wg.Wait()
+
+	err := s.cmd.Wait()
+	close(s.exited)
+
+	res := Result{
+		Duration: time.Since(s.started),
+		Canceled: s.canceled.Load(),
+	}
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			res.ExitCode = exitErr.ExitCode()
+		} else {
+			res.Err = err
+		}
+	}
+
+	s.events <- Event{Kind: KindExited, Result: res}
+	close(s.events)
+}

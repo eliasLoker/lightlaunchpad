@@ -17,7 +17,7 @@ func plain(s string) string {
 func dashboardModel() Model {
 	m := New("/Users/dev/projects/app", "/Users/dev")
 	m.phase = phaseDashboard
-	m.output = []string{PanelText.Render("> :app:assembleDebug"), PanelText.Render("BUILD SUCCESSFUL in 4s")}
+	m.output = []string{"> :app:assembleDebug", "BUILD SUCCESSFUL in 4s"}
 	return m
 }
 

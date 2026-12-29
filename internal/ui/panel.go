@@ -6,6 +6,19 @@ type panelView struct {
 	title   string
 	lines   []string
 	focused bool
+	above   bool
+	below   bool
+}
+
+func fitLine(content string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	if i := strings.IndexByte(content, '\n'); i >= 0 {
+		content = content[:i]
+	}
+	trimmed := Fill.MaxWidth(width).Render(content)
+	return Fill.Width(width).Render(trimmed)
 }
 
 func renderPanel(p panelView, width, height int) string {
@@ -29,13 +42,18 @@ func renderPanel(p panelView, width, height int) string {
 	}
 	dashes := max(width-5-len(titleText), 0)
 
+	topRight := strings.Repeat("─", dashes) + "╮"
+	if p.above && dashes > 0 {
+		topRight = strings.Repeat("─", dashes-1) + "▲╮"
+	}
+
 	rows := make([]string, 0, height)
 	rows = append(rows,
 		border.Render("╭─")+
 			Fill.Render(" ")+
 			title.Render(string(titleText))+
 			Fill.Render(" ")+
-			border.Render(strings.Repeat("─", dashes)+"╮"),
+			border.Render(topRight),
 	)
 
 	for r := 0; r < innerH; r++ {
@@ -43,7 +61,7 @@ func renderPanel(p panelView, width, height int) string {
 		if r < len(p.lines) {
 			content = p.lines[r]
 		}
-		padded := Fill.Width(innerW).MaxWidth(innerW).Render(content)
+		padded := fitLine(content, innerW)
 		rows = append(rows,
 			border.Render("│")+
 				Fill.Render(" ")+
@@ -53,6 +71,10 @@ func renderPanel(p panelView, width, height int) string {
 		)
 	}
 
-	rows = append(rows, border.Render("╰"+strings.Repeat("─", width-2)+"╯"))
+	bottom := strings.Repeat("─", width-2) + "╯"
+	if p.below {
+		bottom = strings.Repeat("─", width-3) + "▼╯"
+	}
+	rows = append(rows, border.Render("╰"+bottom))
 	return strings.Join(rows, "\n")
 }
