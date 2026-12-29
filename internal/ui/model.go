@@ -42,21 +42,31 @@ func (m Model) View() tea.View {
 		w, h = 80, 24
 	}
 
-	wordmark := lipgloss.JoinHorizontal(
-		lipgloss.Center,
-		Mark.Render("●"),
-		" ",
-		Title.Render(AppName),
-	)
+	var brand string
+	if w >= WordmarkWidth()+2 {
+		brand = lipgloss.JoinHorizontal(
+			lipgloss.Center,
+			Mark.Render("●"),
+			" ",
+			Wordmark(),
+		)
+	} else {
+		brand = lipgloss.JoinHorizontal(
+			lipgloss.Center,
+			Mark.Render("●"),
+			" ",
+			Title.Render(AppName),
+		)
+	}
 
 	versionLine := Hint.Render("v" + version.String())
-	splash := lipgloss.JoinVertical(lipgloss.Center, wordmark, "", versionLine)
+	header := lipgloss.JoinVertical(lipgloss.Center, brand, versionLine)
 
 	bodyHeight := max(h-1, 1)
 	body := lipgloss.Place(
 		w, bodyHeight,
-		lipgloss.Center, lipgloss.Center,
-		splash,
+		lipgloss.Center, lipgloss.Top,
+		"\n"+header,
 		lipgloss.WithWhitespaceStyle(Fill),
 	)
 	footer := Hint.Width(w).Align(lipgloss.Center).Render("q quit")

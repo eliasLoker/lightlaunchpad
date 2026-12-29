@@ -6,7 +6,7 @@ var (
 	Background = lipgloss.Color("#0a0a0a")
 	Foreground = lipgloss.Color("#eeeeee")
 	Muted      = lipgloss.Color("#808080")
-	Accent     = lipgloss.Color("#fab283")
+	Accent     = lipgloss.Color("#7ed09a")
 )
 
 var (
@@ -20,6 +20,14 @@ var (
 	Mark = lipgloss.NewStyle().
 		Foreground(Accent).
 		Background(Background)
+
+	AccentText = lipgloss.NewStyle().
+			Foreground(Accent).
+			Background(Background)
+
+	WordmarkStyle = lipgloss.NewStyle().
+			Foreground(Foreground).
+			Background(Background)
 
 	Hint = lipgloss.NewStyle().
 		Foreground(Muted).
