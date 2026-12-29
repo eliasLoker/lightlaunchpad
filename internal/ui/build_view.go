@@ -193,7 +193,7 @@ func buildPanelLines(m Model) []string {
 	if m.selection.Module == "" {
 		lines := []string{Hint.Render("No target")}
 		if state := m.selectedBuildState(); state != nil && state.status == actionFailure {
-			return append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(state.summary))
+			return append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 		}
 		if len(m.projectModel.Modules) == 0 {
 			return append(lines, Hint.Render("Sync first to discover the project"))
@@ -214,14 +214,14 @@ func buildPanelLines(m Model) []string {
 		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
 		lines = append(lines, AccentText.Render(frame+" Building…"))
 	case actionSuccess:
-		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 	case actionFailure:
-		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 		if state.showOutput {
 			lines = append(lines, Hint.Render("See Output"))
 		}
 	case actionCanceled:
-		lines = append(lines, Hint.Render("■ "+state.summary))
+		lines = append(lines, Hint.Render("■ "+sanitizeText(state.summary)))
 	default:
 		lines = append(lines, Hint.Render("Not built yet"))
 	}

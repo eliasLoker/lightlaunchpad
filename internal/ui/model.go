@@ -548,10 +548,10 @@ func renderSplash(w, h int) string {
 	)
 
 	content := lipgloss.JoinVertical(lipgloss.Left, brand, "", versionLine)
-	return lipgloss.Place(
+	return finishFrame(lipgloss.Place(
 		w, h,
 		lipgloss.Center, lipgloss.Center,
 		content,
 		lipgloss.WithWhitespaceStyle(Fill),
-	)
+	), w, h)
 }

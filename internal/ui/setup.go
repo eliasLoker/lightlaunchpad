@@ -61,17 +61,17 @@ func setupLines(m Model, width int) []string {
 			if !check.OK {
 				mark = CheckFail.Render("✗")
 			}
-			text := check.Label
+			text := sanitizeText(check.Label)
 			if check.Detail != "" {
-				text += " " + check.Detail
+				text += " " + sanitizeText(check.Detail)
 			}
 			line := mark + Fill.Render(" ") + PanelText.Render(text)
 			if check.Source != "" {
-				line += Hint.Render(" · " + check.Source)
+				line += Hint.Render(" · " + sanitizeText(check.Source))
 			}
 			lines = append(lines, line)
 			if !check.OK && check.Hint != "" {
-				lines = append(lines, Fill.Render("  ")+Hint.Render(check.Hint))
+				lines = append(lines, Fill.Render("  ")+Hint.Render(sanitizeText(check.Hint)))
 			}
 		}
 	}
@@ -96,7 +96,7 @@ type moduleRow struct {
 func moduleTableLines(m Model, width int) []string {
 	rows := make([]moduleRow, 0, len(m.projectModel.Modules))
 	for _, module := range m.projectModel.Modules {
-		row := moduleRow{path: module.Path, kind: kindLabel(module.Kind)}
+		row := moduleRow{path: sanitizeText(module.Path), kind: kindLabel(module.Kind)}
 		for _, target := range module.Targets() {
 			row.variants = append(row.variants, targetLabel(target))
 		}

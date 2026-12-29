@@ -123,16 +123,16 @@ func syncPanelLines(m Model) []string {
 	}
 	switch state.status {
 	case actionSuccess:
-		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 	case actionFailure:
-		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 		hint := "See Output"
 		if state.failedPhase != "" {
 			hint += " · " + phaseLabel(state.failedPhase)
 		}
 		lines = append(lines, Hint.Render(hint))
 	case actionCanceled:
-		lines = append(lines, Hint.Render("■ "+state.summary))
+		lines = append(lines, Hint.Render("■ "+sanitizeText(state.summary)))
 	default:
 		lines = append(lines, Hint.Render("Sync needed"))
 	}

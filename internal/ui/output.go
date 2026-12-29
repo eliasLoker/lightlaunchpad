@@ -11,6 +11,7 @@ func outputStyledLines(lines []string) []string {
 	styled := make([]string, len(lines))
 	inWrong := false
 	for i, line := range lines {
+		line = sanitizeText(line)
 		trimmed := strings.TrimSpace(line)
 		if strings.Contains(line, "What went wrong") {
 			inWrong = true
@@ -42,7 +43,7 @@ func failureReason(lines []string) string {
 			if strings.HasPrefix(trimmed, "*") {
 				break
 			}
-			return trimmed
+			return sanitizeText(trimmed)
 		}
 	}
 	return ""

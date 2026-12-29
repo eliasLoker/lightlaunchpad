@@ -904,17 +904,17 @@ func (m Model) runStatusLines(state *runState) []string {
 		if label == "" {
 			label = "Running"
 		}
-		return []string{AccentText.Render(frame + " " + label + "…")}
+		return []string{AccentText.Render(frame + " " + sanitizeText(label) + "…")}
 	case actionSuccess:
-		return []string{CheckOK.Render("✓") + Fill.Render(" ") + PanelText.Render(state.summary)}
+		return []string{CheckOK.Render("✓") + Fill.Render(" ") + PanelText.Render(sanitizeText(state.summary))}
 	case actionFailure:
-		lines := []string{CheckFail.Render("✗") + Fill.Render(" ") + PanelText.Render(state.summary)}
+		lines := []string{CheckFail.Render("✗") + Fill.Render(" ") + PanelText.Render(sanitizeText(state.summary))}
 		if state.showOutput {
 			lines = append(lines, Hint.Render("See Output"))
 		}
 		return lines
 	case actionCanceled:
-		return []string{Hint.Render("■ " + state.summary)}
+		return []string{Hint.Render("■ " + sanitizeText(state.summary))}
 	}
 	return nil
 }
@@ -931,19 +931,19 @@ func (m Model) desktopStatusLines(state *desktopState) []string {
 		if label == "" {
 			label = "Running"
 		}
-		lines = append(lines, AccentText.Render(frame+" "+label+"…"))
+		lines = append(lines, AccentText.Render(frame+" "+sanitizeText(label)+"…"))
 		if !m.running {
 			lines = append(lines, Hint.Render("esc stop app"))
 		}
 	case actionSuccess:
-		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 	case actionFailure:
-		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(state.summary))
+		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
 		if state.showOutput {
 			lines = append(lines, Hint.Render("See Output"))
 		}
 	case actionCanceled:
-		lines = append(lines, Hint.Render("■ "+state.summary))
+		lines = append(lines, Hint.Render("■ "+sanitizeText(state.summary)))
 	}
 	return lines
 }

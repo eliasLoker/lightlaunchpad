@@ -21,9 +21,9 @@ func (m Model) moduleName(path string) string {
 		return ""
 	}
 	if module, ok := m.projectModel.Module(path); ok && module.Name != "" {
-		return module.Name
+		return sanitizeText(module.Name)
 	}
-	return strings.TrimPrefix(path, ":")
+	return sanitizeText(strings.TrimPrefix(path, ":"))
 }
 
 func displayVariant(name string) string {
@@ -37,7 +37,7 @@ func targetLabel(target project.Target) string {
 	if target.Platform == project.PlatformDesktop {
 		return "Desktop"
 	}
-	return displayVariant(target.Variant)
+	return sanitizeText(displayVariant(target.Variant))
 }
 
 func shortKindLabel(kind project.Kind) string {
@@ -86,7 +86,7 @@ func (m Model) contextModuleText() string {
 		return "No target"
 	}
 	if module, ok := m.selectedModule(); ok {
-		return module.Name + " (" + shortKindLabel(module.Kind) + ")"
+		return sanitizeText(module.Name) + " (" + shortKindLabel(module.Kind) + ")"
 	}
 	return m.moduleName(m.selection.Module)
 }
@@ -149,7 +149,7 @@ func (m Model) pickerItems() []string {
 		launchable := m.projectModel.Launchable()
 		items := make([]string, 0, len(launchable))
 		for _, module := range launchable {
-			items = append(items, module.Name+" ("+kindLabel(module.Kind)+")")
+			items = append(items, sanitizeText(module.Name)+" ("+kindLabel(module.Kind)+")")
 		}
 		return items
 	}

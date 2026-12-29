@@ -1,6 +1,11 @@
 package ui
 
-import "strings"
+import (
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+)
 
 type panelView struct {
 	title   string
@@ -36,11 +41,8 @@ func renderPanel(p panelView, width, height int) string {
 	innerW := width - 4
 	innerH := height - 2
 
-	titleText := []rune(p.title)
-	if maxTitle := width - 5; len(titleText) > maxTitle {
-		titleText = titleText[:max(0, maxTitle)]
-	}
-	dashes := max(width-5-len(titleText), 0)
+	titleText := ansi.Truncate(sanitizeText(p.title), max(width-5, 0), "")
+	dashes := max(width-5-lipgloss.Width(titleText), 0)
 
 	topRight := strings.Repeat("─", dashes) + "╮"
 	if p.above && dashes > 0 {
@@ -51,7 +53,7 @@ func renderPanel(p panelView, width, height int) string {
 	rows = append(rows,
 		border.Render("╭─")+
 			Fill.Render(" ")+
-			title.Render(string(titleText))+
+			title.Render(titleText)+
 			Fill.Render(" ")+
 			border.Render(topRight),
 	)

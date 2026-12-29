@@ -92,6 +92,11 @@ follow the same order.
 Each action panel shows its own status: idle hint, running spinner, short success
 summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
 
+Text from projects, devices and subprocesses is sanitized before rendering:
+terminal control sequences and control characters are removed and tabs become
+spaces. Every frame fills the terminal exactly, and content is clipped inside its
+panel so it cannot shift or overwrite neighboring panels.
+
 ## Focus and keys
 
 - `tab` / `shift+tab` cycle the context bar and panels; `↑`/`↓` select an item

@@ -100,11 +100,7 @@ func renderDashboard(m Model, w, h int) string {
 		parts = append(parts, renderBody(m, w, bodyHeight))
 	}
 	parts = append(parts, renderFooter(m, w))
-	lines := strings.Split(strings.Join(parts, "\n"), "\n")
-	if len(lines) > h {
-		lines = lines[:h]
-	}
-	return strings.Join(lines, "\n")
+	return finishFrame(strings.Join(parts, "\n"), w, h)
 }
 
 func renderHeader(m Model, w int) string {
@@ -115,7 +111,7 @@ func renderHeader(m Model, w int) string {
 	}
 	if m.projectDir != "" {
 		avail := max(w-1-lipgloss.Width(markRows[0])-2, 1)
-		prefix, base := splitPath(project.ShortPath(m.projectDir, m.homeDir, avail))
+		prefix, base := splitPath(project.ShortPath(sanitizeText(m.projectDir), sanitizeText(m.homeDir), avail))
 		info[2] = Hint.Render(prefix) + AccentText.Render(base)
 	}
 
@@ -324,6 +320,7 @@ func renderList(items []string, selected int, focused bool) []string {
 
 	lines := make([]string, len(items))
 	for i, item := range items {
+		item = sanitizeText(item)
 		if i == selected {
 			lines[i] = marker.Render("▸") + Fill.Render(" ") + SelectedItem.Render(item)
 		} else {
