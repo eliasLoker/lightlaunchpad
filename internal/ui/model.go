@@ -11,6 +11,7 @@ import (
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/run"
 	"lightlaunchpad/internal/sync"
 	"lightlaunchpad/internal/version"
 )
@@ -83,9 +84,20 @@ type Model struct {
 	outputFullscreen bool
 	setupOpen        bool
 
-	runItems []string
-	runSel   int
-	output   []string
+	runItems     []string
+	runTargets   []runItem
+	runSel       int
+	runSelKey    string
+	runSelManual bool
+	output       []string
+
+	devices       []run.Device
+	avds          []run.AVD
+	avdNames      map[string]string
+	runState      *runState
+	tracker       *run.Tracker
+	trackerAdb    string
+	runRefreshGen int
 
 	envChecked bool
 	report     android.Report
@@ -111,6 +123,7 @@ type Model struct {
 	taskPanel       panel
 	syncRun         *sync.Run
 	buildRun        *build.Run
+	runRun          *run.Run
 	cancelRequested bool
 	spinnerFrame    int
 }
@@ -125,6 +138,7 @@ func New(projectDir, homeDir string) Model {
 		remembered:   map[string]string{},
 		targetStates: map[targetKey]*targetState{},
 		buildStates:  map[targetKey]*buildState{},
+		avdNames:     map[string]string{},
 		outputFollow: true,
 	}
 }
@@ -155,10 +169,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case splashDoneMsg:
 		m.phase = phaseDashboard
 	case envMsg:
-		m.report = msg.report
-		m.envChecked = true
-		m.syncScroll = 0
-		m.buildScroll = 0
+		return m.handleEnv(msg)
 	case taskStartedMsg:
 		return m.handleTaskStarted(msg)
 	case taskStartFailedMsg:
@@ -169,6 +180,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleBuildStarted(msg)
 	case buildEventMsg:
 		return m.handleBuildEvent(msg)
+	case runStartedMsg:
+		return m.handleRunStarted(msg)
+	case runStartFailedMsg:
+		return m.handleRunStartFailed(msg)
+	case runEventMsg:
+		return m.handleRunEvent(msg)
+	case trackerStartedMsg:
+		return m.handleTrackerStarted(msg)
+	case trackerSnapshotMsg:
+		return m.handleTrackerSnapshot(msg)
+	case trackerRestartMsg:
+		return m.handleTrackerRestart()
+	case runRefreshMsg:
+		return m.handleRunRefresh(msg)
+	case avdNamesMsg:
+		return m.handleAvdNames(msg)
 	case spinnerTickMsg:
 		if !m.running {
 			return m, nil
@@ -186,6 +213,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if m.phase == phaseSplash {
 		if key == "ctrl+c" {
+			if m.tracker != nil {
+				m.tracker.Cancel()
+				m.tracker = nil
+			}
 			return m, tea.Quit
 		}
 		m.phase = phaseDashboard
@@ -205,6 +236,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if key == "q" || key == "ctrl+c" {
+		if m.tracker != nil {
+			m.tracker.Cancel()
+			m.tracker = nil
+		}
 		return m, tea.Quit
 	}
 
@@ -234,11 +269,25 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "tab":
 		m.focus = (m.focus + 1) % areaCount
 		m.pickerOpen = false
+		if m.focus == areaRun {
+			cmd := m.refreshOnRunFocus()
+			return m, cmd
+		}
 	case "shift+tab":
 		m.focus = (m.focus + areaCount - 1) % areaCount
 		m.pickerOpen = false
+		if m.focus == areaRun {
+			cmd := m.refreshOnRunFocus()
+			return m, cmd
+		}
 	case "r":
 		m.focus = areaRun
+		return m, m.startAction(panelRun)
+	case "R":
+		if m.focus == areaRun {
+			cmd := m.refreshOnRunFocus()
+			return m, cmd
+		}
 	case "b":
 		m.focus = areaBuild
 		return m, m.startAction(panelBuild)
@@ -285,7 +334,11 @@ func (m *Model) moveSelection(delta int) {
 	if m.focus != areaRun {
 		return
 	}
+	if delta != 0 && len(m.runItems) > 0 {
+		m.runSelManual = true
+	}
 	m.runSel = clampMove(m.runSel, delta, len(m.runItems))
+	m.syncRunSelKey()
 }
 
 func (m *Model) setSelection(index int) {
@@ -293,7 +346,9 @@ func (m *Model) setSelection(index int) {
 		return
 	}
 	if len(m.runItems) > 0 {
+		m.runSelManual = true
 		m.runSel = clamp(index, 0, len(m.runItems)-1)
+		m.syncRunSelKey()
 	}
 }
 

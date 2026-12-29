@@ -258,6 +258,9 @@ func renderBody(m Model, w, h int) string {
 
 func renderRunPanel(m Model, width, height int) string {
 	lines, selected := runPanelLines(m)
+	if selected < 0 {
+		return renderListPanel(m, panelRun, "Run", width, height, lines, -1)
+	}
 	return renderListPanel(m, panelRun, "Run", width, height, lines, selected)
 }
 
@@ -303,13 +306,10 @@ func outputOffset(m Model, total, innerH int) int {
 }
 
 func runPanelLines(m Model) ([]string, int) {
-	if module, ok := m.selectedModule(); ok && module.Kind == project.KindDesktopApp {
-		return []string{Hint.Render(unsupportedReason(module.Kind))}, -1
-	}
+	lines := m.runPanelDisplayLines()
 	if len(m.runItems) == 0 {
-		return []string{Hint.Render("No devices yet")}, -1
+		return lines, -1
 	}
-	lines := renderList(m.runItems, m.runSel, m.focus == areaRun)
 	return lines, m.runSel
 }
 

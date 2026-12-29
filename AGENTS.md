@@ -36,8 +36,9 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - `cmd/lightlaunchpad` — entry point
 - `internal/ui` — Bubble Tea model (`model.go`), dashboard layout (`dashboard.go`), panel rendering (`panel.go`) and styles (`theme.go`)
 - `internal/build` — Gradle assemble action for the selected target
+- `internal/run` — device tracking, AVD discovery/startup, install and launch
 - `internal/version` — single source of truth for `VersionName` and `VersionCode`
-- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `roadmap.md` for the work plan; keep them in sync when behavior changes
+- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `run.md` for Run, `roadmap.md` for the work plan; keep them in sync when behavior changes
 - Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, variants); the sync engine lives in a domain package free of UI imports
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal

@@ -112,6 +112,9 @@ Acceptance:
 
 ## Milestone 4 — Run
 
+Status: complete. Device tracking, AVD startup, install and launch are
+implemented. Spec: [run.md](run.md).
+
 Deliverables:
 
 - Device list fed by a long-lived `adb track-devices` process: instant updates for

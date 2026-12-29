@@ -152,6 +152,26 @@ func TestDetectNotProject(t *testing.T) {
 	}
 }
 
+func TestRunReadyRequiresAdbButNotEmulator(t *testing.T) {
+	ready := Report{IsProject: true, Checks: []Check{
+		{ID: CheckProject, OK: true},
+		{ID: CheckGradlew, OK: true},
+		{ID: CheckJDK, OK: true},
+		{ID: CheckSDK, OK: true},
+		{ID: CheckAdb, OK: true},
+		{ID: CheckEmulator, OK: false, Hint: "Install emulator"},
+	}}
+	if ok, reason := ready.RunReady(); !ok {
+		t.Fatalf("RunReady() = false, %q; emulator is not required for a connected device", reason)
+	}
+	noAdb := ready
+	noAdb.Checks = append([]Check(nil), ready.Checks...)
+	noAdb.Checks[4] = Check{ID: CheckAdb, Label: "adb", OK: false, Hint: "Install platform-tools"}
+	if ok, reason := noAdb.RunReady(); ok || !strings.Contains(reason, "adb") || !strings.Contains(reason, "Install platform-tools") {
+		t.Fatalf("RunReady() = %v, %q", ok, reason)
+	}
+}
+
 func TestDetectMissingToolsHaveHints(t *testing.T) {
 	f := newFakeEnv()
 	f.dir(projectDir)

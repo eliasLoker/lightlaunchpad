@@ -156,8 +156,8 @@ them in Output. Regular Gradle output still streams into Output.
   a domain package free of UI imports and is unit-testable.
 - Side effects still go through `tea.Cmd` and messages; one task at a time.
 - Build and Run stopped owning variant storage and read the shared target
-  selection; Build is wired in [build.md](build.md), Run stays a placeholder
-  until Milestone 4.
+  selection; Build is wired in [build.md](build.md), Run in
+  [run.md](run.md).
 
 ## Acceptance
 

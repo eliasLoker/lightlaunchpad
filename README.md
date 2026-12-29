@@ -38,16 +38,19 @@ apps, its build variant. Press `e` for the Setup view with environment checks
 and the discovered modules. Press `s` or `enter` in the Sync panel to run a full
 sync for the selected target: configure the project, discover modules and
 variants, and resolve dependencies. Press `b` or `enter` in the Build panel to
-assemble the selected target. Output streams into Output and `esc` cancels the
-task. Run actions are not wired yet.
+assemble the selected target. Press `r` or `enter` in the Run panel to install
+and launch on the selected device, or to start and boot a stopped AVD and then
+install and launch on it. Output streams into Output and `esc` cancels the
+task.
 
 Keys: any key skips the splash; `tab` / `shift+tab` switch between the context
 bar and panels; `←`/`→` switch module and variant in the context bar, `enter`
 opens the inline list; `↑`/`↓` select; `PgUp`/`PgDn`/`Home`/`End` scroll the
 focused panel (or fullscreen output); `s` focuses Sync and starts it when ready;
-`b` focuses Build and starts it when ready; `r` focuses Run; `e` toggles the
-Setup view; `l` toggles fullscreen output; `esc` closes a view or cancels a
-running task; `q` or
+`b` focuses Build and starts it when ready; `r` focuses Run and starts it when
+ready; `R` refreshes the focused panel; `e` toggles the Setup view; `l`
+toggles fullscreen output; `esc` closes a view or cancels a running task; `q`
+or
 `ctrl+c` quits.
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.

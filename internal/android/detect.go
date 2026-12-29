@@ -127,6 +127,22 @@ func (r Report) SyncReady() (bool, string) {
 	return true, ""
 }
 
+func (r Report) RunReady() (bool, string) {
+	if !r.IsProject {
+		return false, "Not an Android project"
+	}
+	for _, c := range r.Checks {
+		if c.ID == CheckEmulator || c.OK {
+			continue
+		}
+		if c.Hint != "" {
+			return false, c.Label + ": " + c.Hint
+		}
+		return false, c.Label + " missing"
+	}
+	return true, ""
+}
+
 func GradleEnv(r Report, base []string) []string {
 	env := base
 	if r.SDKDir != "" {

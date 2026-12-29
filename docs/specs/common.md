@@ -66,9 +66,10 @@ environment handling. Feature specs build on this document.
 - **Build** — shows the selected target and its last build result, per target
   in session. It does not hold the variant list. Details live in
   [build.md](build.md).
-- **Run** — run targets: connected devices and stopped AVDs for Android. The
-  selected row is the target for `r`. Desktop modules show an unsupported
-  message.
+- **Run** — run targets: connected devices with their states and stopped AVDs
+  for Android, plus the current stage or last result. The selected row is the
+  target for `r`. Desktop modules show an unsupported message. Details live in
+  [run.md](run.md).
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
   tail. `l` expands it full-screen; `PgUp`/`PgDn`/`Home`/`End` scroll it and
@@ -100,9 +101,11 @@ summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
   and `Home`/`End` jump to its start or end.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
   panel: `s` starts Sync and `b` starts Build for the selected target when
-  ready, `r` focuses Run until its action is wired.
+  ready; `r` starts Run for the selected device or AVD, or explains why it
+  cannot.
 - `e` toggles the Setup view.
-- `R` refreshes the focused panel.
+- `R` refreshes the focused panel: Run refreshes devices and AVDs, Setup
+  rechecks the environment.
 - `l` toggles the Output panel full-screen.
 - `esc` closes a full-screen view or cancels a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
@@ -122,8 +125,10 @@ launches immediately.
 - Success is shown briefly in the action panel; failure shows a short reason in
   the panel and the full log in Output (expandable).
 - Long-lived helper processes (Gradle runs, `adb track-devices`) follow the same
-  pattern: start in a `tea.Cmd`, stream lines as messages, restart on failure.
-- Sync and Build results are remembered per target in-session only.
+  pattern: start in a `tea.Cmd`, stream updates as messages, restart on
+  failure.
+- Sync and Build results are remembered per target in-session only; Run shows
+  its current stage and last result.
 
 ## Preconditions and tool resolution
 
@@ -158,11 +163,13 @@ Readiness is evaluated per action, not globally:
 Pressing an unavailable action points to the missing requirement and its fix
 (`Install platform-tools`, `Set ANDROID_HOME`, `Generate the Gradle wrapper`).
 
+Run requires `adb`; starting a stopped AVD also requires `emulator`.
+
 ## Architecture notes
 
 - Domain logic is free of UI imports and testable without a terminal: project
   detection in `internal/project`, environment detection in `internal/android`,
-  and the project model, sync engine and build engine in domain packages.
+  and the project model, sync, build and run engines in domain packages.
 - Environment detection (`Environment`) is separate from the project model
   (`ProjectModel`: modules, kinds, variants); see [sync.md](sync.md).
 - Side effects go through `tea.Cmd` and messages.

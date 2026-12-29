@@ -175,6 +175,8 @@ func (m *Model) startAction(p panel) tea.Cmd {
 		return m.startSync()
 	case panelBuild:
 		return m.startBuild()
+	case panelRun:
+		return m.startRun()
 	default:
 		return nil
 	}
@@ -225,6 +227,13 @@ func (m *Model) startSync() tea.Cmd {
 func (m *Model) cancelTask() tea.Cmd {
 	if !m.running {
 		return nil
+	}
+	if m.taskPanel == panelRun {
+		if m.runRun == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelRunCmd(m.runRun)
 	}
 	if m.taskPanel == panelBuild {
 		if m.buildRun == nil {
