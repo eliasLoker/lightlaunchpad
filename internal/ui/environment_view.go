@@ -1,6 +1,7 @@
 package ui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"lightlaunchpad/internal/project"
@@ -60,4 +61,38 @@ func (m Model) environmentRows(cw int) []styledText {
 		}
 	}
 	return out
+}
+
+func (m *Model) handleEnvironmentDrawerKey(key string) tea.Cmd {
+	switch key {
+	case "R":
+		return detectEnvCmd(m.projectDir, m.homeDir)
+	case "up", "down", "pgup", "pgdown", "home", "end":
+		m.scrollEnvironmentKey(key)
+	}
+	return nil
+}
+
+func (m *Model) scrollEnvironmentKey(key string) {
+	innerH := m.environmentViewportHeight()
+	if innerH <= 0 {
+		return
+	}
+	total := len(m.environmentRows(m.contentWidth()))
+	maxOffset := max(total-innerH, 0)
+	page := max(innerH-1, 1)
+	switch key {
+	case "up":
+		m.envScroll = clamp(m.envScroll-1, 0, maxOffset)
+	case "down":
+		m.envScroll = clamp(m.envScroll+1, 0, maxOffset)
+	case "pgup":
+		m.envScroll = clamp(m.envScroll-page, 0, maxOffset)
+	case "pgdown":
+		m.envScroll = clamp(m.envScroll+page, 0, maxOffset)
+	case "home":
+		m.envScroll = 0
+	case "end":
+		m.envScroll = maxOffset
+	}
 }

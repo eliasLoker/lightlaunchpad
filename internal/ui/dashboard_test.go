@@ -23,6 +23,10 @@ func plain(s string) string {
 	return ansiPattern.ReplaceAllString(s, "")
 }
 
+func renderDashboard(m Model, w, h int) string {
+	return m.renderDashboard(w, h)
+}
+
 func plainStyled(lines []styledText) string {
 	parts := make([]string, len(lines))
 	for i, line := range lines {

@@ -1,12 +1,5 @@
 package ui
 
-func (m Model) selectedRunItem() (runItem, bool) {
-	if m.runSel < 0 || m.runSel >= len(m.runTargets) {
-		return runItem{}, false
-	}
-	return m.runTargets[m.runSel], true
-}
-
 func runItemDisplayName(item runItem) string {
 	if item.kind == runItemAVD {
 		return sanitizeText(item.avd)

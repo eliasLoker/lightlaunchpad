@@ -35,10 +35,6 @@ func (m Model) hasOutput() bool {
 	return m.outputMode != outputHidden && len(m.output) > 0
 }
 
-func renderDashboard(m Model, w, h int) string {
-	return m.renderDashboard(w, h)
-}
-
 func (m Model) renderDashboard(w, h int) string {
 	if w <= 0 || h <= 0 {
 		return ""

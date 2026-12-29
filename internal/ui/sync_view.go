@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"time"
 
 	"lightlaunchpad/internal/project"
@@ -71,83 +70,4 @@ func phaseLabel(phase sync.Phase) string {
 	default:
 		return string(phase)
 	}
-}
-
-func phaseText(result sync.PhaseResult) string {
-	text := phaseLabel(result.Phase)
-	if result.Count > 0 {
-		text += fmt.Sprintf(" (%d)", result.Count)
-	}
-	return text
-}
-
-func phaseIcon(status sync.PhaseStatus, frame int) string {
-	switch status {
-	case sync.PhaseDone:
-		return CheckOK.Render("✓")
-	case sync.PhaseFailed:
-		return CheckFail.Render("✗")
-	case sync.PhaseRunning:
-		return AccentText.Render(spinnerFrames[frame%len(spinnerFrames)])
-	default:
-		return Hint.Render("·")
-	}
-}
-
-func syncPanelTitle(m Model) string {
-	if m.selection.Module == "" {
-		return "Sync"
-	}
-	return "Sync · " + m.moduleName(m.selection.Module) + ":" + targetLabel(m.selection)
-}
-
-func (m Model) selectedTargetState() *targetState {
-	if m.running && m.taskPanel == panelSync {
-		if state := m.targetStates[m.activeKey]; state != nil {
-			return state
-		}
-	}
-	return m.targetStates[keyForSelection(m.selection)]
-}
-
-func syncPanelLines(m Model) []string {
-	state := m.selectedTargetState()
-	phases := pendingPhaseResults()
-	if state != nil && len(state.phases) > 0 {
-		phases = state.phases
-	}
-	lines := make([]string, 0, len(phases)+2)
-	for _, result := range phases {
-		line := phaseIcon(result.Status, m.spinnerFrame) + Fill.Render(" ") + PanelText.Render(phaseText(result))
-		lines = append(lines, line)
-	}
-	if m.running && m.taskPanel == panelSync {
-		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
-		label := "Syncing…"
-		if m.syncRefresh {
-			label = "Refreshing dependencies…"
-		}
-		lines = append(lines, AccentText.Render(frame+" "+label))
-		return lines
-	}
-	if state == nil || state.status == actionIdle {
-		lines = append(lines, Hint.Render("Sync needed"))
-		return lines
-	}
-	switch state.status {
-	case actionSuccess:
-		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
-	case actionFailure:
-		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(sanitizeText(state.summary)))
-		hint := "See Output"
-		if state.failedPhase != "" {
-			hint += " · " + phaseLabel(state.failedPhase)
-		}
-		lines = append(lines, Hint.Render(hint))
-	case actionCanceled:
-		lines = append(lines, Hint.Render("■ "+sanitizeText(state.summary)))
-	default:
-		lines = append(lines, Hint.Render("Sync needed"))
-	}
-	return lines
 }

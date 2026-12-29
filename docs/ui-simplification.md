@@ -26,13 +26,14 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S6. Run selection, device drawer and desktop stop | Done | Drawer refresh, sole-device and manual readiness rules, every device state and desktop Stop app covered by tests |
 | S7. Output lifecycle and scrolling | Done | Output visibility across task outcomes, compact `↑` expansion, scroll preservation across drawers and full-screen, tiny-height rendering and tests |
 | S8. Update flow and secondary controls | Done | Update copy reveals hidden and compact Output; header badge, footer priority, copy messages and dev-build behavior covered by tests |
-| S9. Remove legacy UI and replace UI tests | Not started | |
+| S9. Remove legacy UI and replace UI tests | Done | Legacy panel renderers, helpers, old layout/output code and obsolete styles removed; UI tests exercise the single-frame screen and remaining task handlers |
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S9 by removing the legacy UI and replacing its tests.
-Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
-reference and remove it before merging the migration.
+**Next action:** start S10 by rewriting the shared and feature specs for the
+new screen, then replacing the main dashboard screenshot. Keep the throwaway
+prototype in `spikes/ui-simplification/` as a visual reference and remove it
+before merging the migration.
 
 ## Goal
 
@@ -436,7 +437,7 @@ success, tmux and fallback messages, and dev builds still skip the check.
 
 ### S9. Remove the legacy UI and replace UI tests
 
-**Status:** Not started.
+**Status:** Done — legacy panel renderers, Setup/context/panel helpers, old viewport and output styling code and obsolete theme styles are removed. UI tests now assert the single-frame screen, drawers, readiness, action states and Output behavior; obsolete panel-level assertions and focus-era test names are gone. The untouched build start-failure handler is wired and covered, and the task duration fallback handles the middle-dot separator.
 
 Delete the old three-panel dashboard, Setup renderer, context picker, focus
 cycle, old layout calculations, obsolete styles and their tests. Keep shared

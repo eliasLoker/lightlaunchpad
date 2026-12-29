@@ -126,7 +126,7 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	done := sync.Result{
 		Succeeded: true,
 		Duration:  2 * time.Second,
-		Target:    project.Target{Module: ":app", Variant: "debug"},
+		Target:    project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseDone},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhaseDone, Count: 3},
@@ -137,31 +137,31 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &done}, ok: true})
 	m = next.(Model)
 
-	text := plain(strings.Join(syncPanelLines(m), "\n"))
-	for _, want := range []string{"✓", "Discover modules (3)", "Synced · 2s"} {
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"✓ synced", "●SYNC synced 2s"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("sync panel missing %q:\n%s", want, text)
+			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
 	}
 
-	m.selection = project.Target{Module: ":app", Variant: "release"}
-	text = plain(strings.Join(syncPanelLines(m), "\n"))
-	if !strings.Contains(text, "Sync needed") {
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}
+	text = plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "!SYNC needed") {
 		t.Errorf("unsynced variant should show Sync needed:\n%s", text)
 	}
-	if strings.Contains(text, "Synced · 2s") {
+	if strings.Contains(text, "●SYNC synced 2s") {
 		t.Errorf("unsynced variant should not inherit status:\n%s", text)
 	}
 
-	m.selection = project.Target{Module: ":wear", Variant: "debug"}
-	text = plain(strings.Join(syncPanelLines(m), "\n"))
-	if !strings.Contains(text, "Sync needed") {
+	m.selection = project.Target{Module: ":wear", Platform: project.PlatformAndroid, Variant: "debug"}
+	text = plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "!SYNC needed") {
 		t.Errorf("unsynced module should show Sync needed:\n%s", text)
 	}
 
-	m.selection = project.Target{Module: ":app", Variant: "debug"}
-	text = plain(strings.Join(syncPanelLines(m), "\n"))
-	if !strings.Contains(text, "Synced · 2s") {
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}
+	text = plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "●SYNC synced 2s") {
 		t.Errorf("synced target should keep status:\n%s", text)
 	}
 }
@@ -200,8 +200,8 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		phases:  initialPhaseResults(),
 	}
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "paidDebug"}
-	text = plain(strings.Join(syncPanelLines(m), "\n"))
-	if !strings.Contains(text, "Sync needed") || strings.Contains(text, "Synced") {
+	text = plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "!SYNC needed") || strings.Contains(text, "●SYNC synced") {
 		t.Errorf("paidDebug should need sync:\n%s", text)
 	}
 	if got, ok := m.selectedTargetDisplay(); !ok || !strings.Contains(got, "PaidDebug") {
@@ -209,7 +209,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 	}
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "freeDebug"}
-	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Synced · 1s") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●SYNC synced 1s") {
 		t.Errorf("freeDebug should keep status:\n%s", text)
 	}
 
@@ -279,18 +279,10 @@ func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{":desktop · Desktop", "Desktop"} {
+	for _, want := range []string{":desktop · Desktop", "Desktop", "!SYNC needed", "!BUILD not built", "●RUN ready"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q for desktop module:\n%s", want, text)
 		}
-	}
-	buildLines := buildPanelLines(m)
-	if !strings.Contains(plain(strings.Join(buildLines, "\n")), "desktop · Desktop") {
-		t.Error("build panel should show desktop target")
-	}
-	runLines, _ := runPanelLines(m)
-	if !strings.Contains(plain(strings.Join(runLines, "\n")), "Not running") {
-		t.Error("run panel should show desktop idle state")
 	}
 
 	next, _ = m.Update(key("t"))
@@ -309,7 +301,7 @@ func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 	}
 }
 
-func TestSetupToggleAndRefresh(t *testing.T) {
+func TestEnvironmentDrawerToggleAndRefresh(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)

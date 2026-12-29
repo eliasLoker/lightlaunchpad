@@ -13,54 +13,6 @@ import (
 	"lightlaunchpad/internal/sync"
 )
 
-func TestWindowLines(t *testing.T) {
-	lines := []string{"a", "b", "c", "d", "e"}
-
-	win := windowLines(lines, 0, 3)
-	if got := strings.Join(win.lines, ""); got != "abc" || win.above || !win.below {
-		t.Errorf("top window = %+v", win)
-	}
-
-	win = windowLines(lines, 2, 3)
-	if got := strings.Join(win.lines, ""); got != "cde" || !win.above || win.below {
-		t.Errorf("bottom window = %+v", win)
-	}
-
-	win = windowLines(lines, 99, 3)
-	if got := strings.Join(win.lines, ""); got != "cde" || !win.above || win.below {
-		t.Errorf("clamped window = %+v", win)
-	}
-
-	win = windowLines(lines, 0, 10)
-	if len(win.lines) != 5 || win.above || win.below {
-		t.Errorf("full window = %+v", win)
-	}
-
-	win = windowLines(nil, 0, 3)
-	if len(win.lines) != 0 || win.above || win.below {
-		t.Errorf("empty window = %+v", win)
-	}
-}
-
-func TestSelectionOffset(t *testing.T) {
-	tests := []struct {
-		selected, total, height, want int
-	}{
-		{0, 10, 4, 0},
-		{3, 10, 4, 0},
-		{4, 10, 4, 1},
-		{9, 10, 4, 6},
-		{2, 3, 4, 0},
-		{0, 10, 0, 0},
-		{-1, 10, 4, 0},
-	}
-	for _, tt := range tests {
-		if got := selectionOffset(tt.selected, tt.total, tt.height); got != tt.want {
-			t.Errorf("selectionOffset(%d, %d, %d) = %d, want %d", tt.selected, tt.total, tt.height, got, tt.want)
-		}
-	}
-}
-
 func readyReport() android.Report {
 	return android.Report{
 		IsProject:    true,
@@ -77,7 +29,7 @@ func readyReport() android.Report {
 	}
 }
 
-func TestSetupViewShowsEnvironmentChecks(t *testing.T) {
+func TestEnvironmentDrawerShowsChecks(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(sampleModel())
 	next, _ := m.Update(envMsg{report: readyReport()})
@@ -92,7 +44,7 @@ func TestSetupViewShowsEnvironmentChecks(t *testing.T) {
 	}
 }
 
-func TestSetupViewNotAProject(t *testing.T) {
+func TestEnvironmentDrawerNotAProject(t *testing.T) {
 	m := dashboardModel()
 	report := android.Report{Checks: []android.Check{{ID: android.CheckProject, Label: "settings.gradle", Hint: "Run from an Android project root"}}}
 	next, _ := m.Update(envMsg{report: report})
@@ -107,7 +59,7 @@ func TestSetupViewNotAProject(t *testing.T) {
 	}
 }
 
-func TestSetupViewMissingToolsShowHints(t *testing.T) {
+func TestEnvironmentDrawerMissingToolsShowFixes(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(sampleModel())
 	report := android.Report{
@@ -134,7 +86,7 @@ func TestSetupViewMissingToolsShowHints(t *testing.T) {
 	}
 }
 
-func TestSetupViewScrolls(t *testing.T) {
+func TestEnvironmentDrawerScrolls(t *testing.T) {
 	m := dashboardModel()
 	m.width, m.height = 60, 16
 	report := readyReport()
@@ -203,7 +155,7 @@ func TestOutputFollowsTailAndScrollsFullscreen(t *testing.T) {
 	}
 }
 
-func TestOutputPanelShowsMoreLinesAndScrollsInPlace(t *testing.T) {
+func TestExpandedOutputShowsLinesAndScrollsInPlace(t *testing.T) {
 	m := dashboardModel()
 	for i := 1; i <= 30; i++ {
 		m.output = append(m.output, fmt.Sprintf("log %02d", i))
@@ -243,7 +195,7 @@ func TestOutputPanelShowsMoreLinesAndScrollsInPlace(t *testing.T) {
 	}
 }
 
-func TestRunningTaskScrollsOutputFromAnyFocus(t *testing.T) {
+func TestRunningTaskScrollsOutputFromMainScreen(t *testing.T) {
 	m := dashboardModel()
 	for i := 1; i <= 30; i++ {
 		m.output = append(m.output, fmt.Sprintf("log %02d", i))
@@ -329,8 +281,8 @@ func TestRefreshDependenciesStartsSyncWithRefreshFlag(t *testing.T) {
 	if len(m.output) != 1 || m.output[0] != wantCommand {
 		t.Errorf("output = %q, want %q", m.output, wantCommand)
 	}
-	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Refreshing dependencies…") {
-		t.Errorf("sync panel should show refresh progress:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "REFRESH") || !strings.Contains(text, "running…") {
+		t.Errorf("dashboard should show refresh progress:\n%s", text)
 	}
 
 	m.syncRun = &sync.Run{}
@@ -387,10 +339,8 @@ func TestTaskEventsUpdateOutputAndFinish(t *testing.T) {
 }
 
 func TestTaskFailureUsesPhaseReason(t *testing.T) {
-	m := dashboardModel()
-	next, _ := m.Update(envMsg{report: readyReport()})
-	m = next.(Model)
-	next, _ = m.Update(key("s"))
+	m := discoveredAndroidModel()
+	next, _ := m.Update(key("s"))
 	m = next.(Model)
 	m.syncRun = &sync.Run{}
 
@@ -409,7 +359,7 @@ func TestTaskFailureUsesPhaseReason(t *testing.T) {
 		ExitCode:    1,
 		FailedPhase: sync.PhaseConfigure,
 		Reason:      "SDK location not found.",
-		Target:      project.Target{Module: ":app", Variant: "Debug"},
+		Target:      project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseFailed},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhasePending},
@@ -424,15 +374,14 @@ func TestTaskFailureUsesPhaseReason(t *testing.T) {
 	if state == nil || state.status != actionFailure || state.summary != "SDK location not found." {
 		t.Errorf("sync state = %+v", state)
 	}
-	panel := plain(strings.Join(syncPanelLines(m), "\n"))
-	for _, want := range []string{"Configure project", "SDK location not found.", "See Output"} {
-		if !strings.Contains(panel, want) {
-			t.Errorf("sync panel missing %q:\n%s", want, panel)
-		}
+	if state.failedPhase != sync.PhaseConfigure {
+		t.Errorf("failed phase = %q, want %q", state.failedPhase, sync.PhaseConfigure)
 	}
-	styled := strings.Join(outputStyledLines(m.output), "\n")
-	if !strings.Contains(styled, "SDK location not found.") {
-		t.Error("failure reason missing from output")
+	screen := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"✗SYNC failed", "Sync: SDK location not found."} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("dashboard missing %q:\n%s", want, screen)
+		}
 	}
 }
 
@@ -467,12 +416,17 @@ func TestTaskCanceledState(t *testing.T) {
 }
 
 func TestOutputStylesWhatWentWrong(t *testing.T) {
-	lines := []string{"FAILURE:", "* What went wrong:", "broken thing", "* Try:", "retry"}
-	styled := outputStyledLines(lines)
-	if styled[2] != ErrorText.Render("broken thing") {
+	m := dashboardModel()
+	m.output = []string{"FAILURE:", "* What went wrong:", "broken thing", "* Try:", "retry"}
+	rows := m.wrappedOutputRows(80)
+	kinds := map[string]textKind{}
+	for _, row := range rows {
+		kinds[strings.TrimSpace(row.text)] = row.kind
+	}
+	if kinds["broken thing"] != textError {
 		t.Error("wrong section should use error style")
 	}
-	if styled[4] != PanelText.Render("retry") {
+	if kinds["retry"] != textNormal {
 		t.Error("line after section should use normal style")
 	}
 }

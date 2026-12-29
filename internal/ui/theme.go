@@ -3,24 +3,19 @@ package ui
 import "charm.land/lipgloss/v2"
 
 var (
-	Background   = lipgloss.Color("#070b10")
-	Surface      = lipgloss.Color("#0e1620")
-	SurfaceAlt   = lipgloss.Color("#142231")
-	Foreground   = lipgloss.Color("#e6edf3")
-	Muted        = lipgloss.Color("#8494a8")
-	Dim          = lipgloss.Color("#46566a")
-	Border       = lipgloss.Color("#2f4459")
-	BorderBright = lipgloss.Color("#46657f")
+	Background = lipgloss.Color("#070b10")
+	Surface    = lipgloss.Color("#0e1620")
+	SurfaceAlt = lipgloss.Color("#142231")
+	Foreground = lipgloss.Color("#e6edf3")
+	Muted      = lipgloss.Color("#8494a8")
+	Dim        = lipgloss.Color("#46566a")
+	Border     = lipgloss.Color("#2f4459")
+	Blue       = lipgloss.Color("#5aa9e6")
+	Orange     = lipgloss.Color("#e89a4a")
+	Green      = lipgloss.Color("#6fcf97")
+	Red        = lipgloss.Color("#e56b73")
 
-	Blue   = lipgloss.Color("#5aa9e6")
-	Orange = lipgloss.Color("#e89a4a")
-	Green  = lipgloss.Color("#6fcf97")
-	Red    = lipgloss.Color("#e56b73")
-
-	Accent  = Blue
-	Error   = Red
-	Warning = Orange
-	Glow    = lipgloss.Color("#c9f7d8")
+	Glow = lipgloss.Color("#c9f7d8")
 )
 
 var (
@@ -114,46 +109,6 @@ var (
 			Foreground(Orange).
 			Background(Background)
 
-	CurrentItem = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(Foreground).
-			Background(Background)
-
-	Button = lipgloss.NewStyle().
-		Foreground(Foreground).
-		Background(Background)
-
-	ButtonAccent = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(Orange).
-			Background(Background)
-
-	ButtonDisabled = lipgloss.NewStyle().
-			Foreground(Dim).
-			Background(Background)
-
-	ButtonRunning = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(Orange).
-			Background(Background)
-
-	ButtonSuccess = lipgloss.NewStyle().
-			Foreground(Green).
-			Background(Background)
-
-	ButtonFail = lipgloss.NewStyle().
-			Foreground(Red).
-			Background(Background)
-
-	ButtonCancel = lipgloss.NewStyle().
-			Foreground(Orange).
-			Background(Background)
-
-	KeyHint = lipgloss.NewStyle().
-		Bold(true).
-		Foreground(Blue).
-		Background(Background)
-
 	FooterKey = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#5f8fbe")).
 			Background(Background)
@@ -165,10 +120,6 @@ var (
 	PanelText = lipgloss.NewStyle().
 			Foreground(Foreground).
 			Background(Background)
-
-	CheckOK = SuccessText
-
-	CheckFail = ErrorText
 )
 
 var (

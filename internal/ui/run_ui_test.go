@@ -27,7 +27,7 @@ func readyRunModel() Model {
 	return next.(Model)
 }
 
-func TestRunPanelShowsStatesAndDedupesRunningAVD(t *testing.T) {
+func TestDeviceDrawerShowsStatesAndDedupesRunningAVD(t *testing.T) {
 	m := readyRunModel()
 	m.devices = []run.Device{
 		{Serial: "emulator-5554", State: "device"},
@@ -38,8 +38,12 @@ func TestRunPanelShowsStatesAndDedupesRunningAVD(t *testing.T) {
 	m.avdNames = map[string]string{"emulator-5554": "Pixel_8_API_34"}
 	m.rebuildRunItems()
 
-	lines, _ := runPanelLines(m)
-	text := plain(strings.Join(lines, "\n"))
+	next, _ := m.Update(key("R"))
+	m = next.(Model)
+	if m.drawer != drawerDevice {
+		t.Fatal("R should open the device drawer")
+	}
+	text := plain(renderDashboard(m, 120, 40))
 	for _, want := range []string{
 		"Pixel_8_API_34 (emulator)",
 		"R58M12345 (unauthorized) · accept the debugging prompt",
@@ -47,7 +51,7 @@ func TestRunPanelShowsStatesAndDedupesRunningAVD(t *testing.T) {
 		"Medium_Phone (AVD)",
 	} {
 		if !strings.Contains(text, want) {
-			t.Errorf("run panel missing %q:\n%s", want, text)
+			t.Errorf("device drawer missing %q:\n%s", want, text)
 		}
 	}
 	if strings.Contains(text, "Pixel_8_API_34 (AVD)") {
@@ -237,8 +241,8 @@ func TestRunEventsStageOutputAndSuccess(t *testing.T) {
 	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].stage != "Installing" {
 		t.Fatalf("stage = %+v", m.runStates[keyForSelection(m.selection)])
 	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Installing…") {
-		t.Errorf("run panel should show stage:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "RUN") || !strings.Contains(text, "Installing") {
+		t.Errorf("dashboard should show the run stage:\n%s", text)
 	}
 	next, _ = m.Update(runEventMsg{panel: panelRun, event: run.Event{Kind: run.EventOutput, Line: "Installing app"}, ok: true})
 	m = next.(Model)
@@ -259,8 +263,8 @@ func TestRunEventsStageOutputAndSuccess(t *testing.T) {
 	if cmd == nil {
 		t.Error("completion should refresh the run panel")
 	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Launched · 1.5s") {
-		t.Errorf("run panel missing success:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●RUN launched 1.5s") || !strings.Contains(text, "✓ launched") {
+		t.Errorf("dashboard missing run success:\n%s", text)
 	}
 }
 
@@ -289,10 +293,10 @@ func TestRunFailureUsesWhatWentWrong(t *testing.T) {
 	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionFailure || m.runStates[keyForSelection(m.selection)].summary != "Installation failed for ':app:installDebug'." {
 		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
-	text := plain(strings.Join(m.runPanelDisplayLines(), "\n"))
-	for _, want := range []string{"✗", "Installation failed", "See Output"} {
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"✗RUN failed", "Run: Installation failed"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("run panel missing %q:\n%s", want, text)
+			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
 	}
 }
@@ -337,8 +341,8 @@ func TestRunCanceledState(t *testing.T) {
 	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionCanceled || m.runStates[keyForSelection(m.selection)].summary != "Canceled" {
 		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "■ Canceled") {
-		t.Errorf("run panel should show cancellation:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■RUN cancelled") || !strings.Contains(text, "■ cancelled") {
+		t.Errorf("dashboard should show cancellation:\n%s", text)
 	}
 }
 

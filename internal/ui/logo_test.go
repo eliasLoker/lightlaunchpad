@@ -28,7 +28,7 @@ func TestAndroidHeadRowsHaveEqualWidth(t *testing.T) {
 }
 
 func TestWordmarkLinesHaveEqualWidth(t *testing.T) {
-	lines := strings.Split(Wordmark(), "\n")
+	lines := strings.Split(renderWordmark(func(_ int, _ rune) lipgloss.Style { return WordmarkStyle }), "\n")
 	if len(lines) != 4 {
 		t.Fatalf("wordmark lines = %d, want 4", len(lines))
 	}

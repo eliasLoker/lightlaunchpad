@@ -211,22 +211,6 @@ func (m *Model) updateTaskElapsed() {
 	m.taskElapsed = 0
 }
 
-func (m *Model) startAction(p panel) tea.Cmd {
-	if m.running {
-		return nil
-	}
-	switch p {
-	case panelSync:
-		return m.startSync()
-	case panelBuild:
-		return m.startBuild()
-	case panelRun:
-		return m.startRun()
-	default:
-		return nil
-	}
-}
-
 func (m Model) gradleReady(platform project.Platform) (bool, string) {
 	if platform == project.PlatformDesktop {
 		return m.report.DesktopReady()

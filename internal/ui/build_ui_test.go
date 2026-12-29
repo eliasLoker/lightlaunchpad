@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -25,9 +26,8 @@ func TestBuildRequiresDiscovery(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
-	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	if !strings.Contains(text, "Sync first to discover the project") {
-		t.Errorf("build panel should ask for sync first:\n%s", text)
+	if kinds := m.actionKinds(); len(kinds) != 1 || kinds[0] != actionSync {
+		t.Fatalf("first-run actions = %v, want only Sync", kinds)
 	}
 	next, cmd := m.Update(key("b"))
 	m = next.(Model)
@@ -57,6 +57,24 @@ func TestBuildBlockedShowsEnvironmentReason(t *testing.T) {
 	}
 }
 
+func TestBuildStartFailureEndsTask(t *testing.T) {
+	m := readyBuildModel()
+	next, _ := m.Update(key("b"))
+	m = next.(Model)
+	next, _ = m.Update(buildStartFailedMsg{panel: panelBuild, err: errors.New("exec failed")})
+	m = next.(Model)
+	if m.running {
+		t.Fatal("build start failure should end the task")
+	}
+	state := m.buildStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionFailure || state.summary != "exec failed" {
+		t.Fatalf("build state = %+v", state)
+	}
+	if m.outputMode != outputExpanded || len(m.output) == 0 || m.output[len(m.output)-1] != "exec failed" {
+		t.Fatalf("failure output = mode %v lines %q", m.outputMode, m.output)
+	}
+}
+
 func TestBuildStartsForSelectedTarget(t *testing.T) {
 	m := readyBuildModel()
 	next, cmd := m.Update(key("b"))
@@ -74,11 +92,12 @@ func TestBuildStartsForSelectedTarget(t *testing.T) {
 	if state == nil || state.status != actionRunning {
 		t.Fatalf("build state = %+v", state)
 	}
-	if text := plain(strings.Join(buildPanelLines(m), "\n")); !strings.Contains(text, "Building…") {
-		t.Errorf("build panel should show spinner:\n%s", text)
+	text := plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "BUILD") || !strings.Contains(text, "running…") {
+		t.Errorf("dashboard should show the running build:\n%s", text)
 	}
-	if text := plain(strings.Join(syncPanelLines(m), "\n")); strings.Contains(text, "Syncing…") {
-		t.Errorf("sync panel must not show syncing during build:\n%s", text)
+	if strings.Contains(text, "●SYNC running") {
+		t.Errorf("sync should not show as running during build:\n%s", text)
 	}
 
 	next, _ = m.Update(key("q"))
@@ -144,21 +163,21 @@ func TestBuildEventsSuccessAndPerTargetState(t *testing.T) {
 	if m.running {
 		t.Error("build should stop running")
 	}
-	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	for _, want := range []string{"app · Debug", "Built · 1.5s"} {
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{":app · Debug", "✓ built", "●BUILD 1.5s"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("build panel missing %q:\n%s", want, text)
+			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
 	}
 
-	m.selection = project.Target{Module: ":app", Variant: "release"}
-	text = plain(strings.Join(buildPanelLines(m), "\n"))
-	if !strings.Contains(text, "Not built yet") || strings.Contains(text, "Built · 1.5s") {
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}
+	text = plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "!BUILD not built") || strings.Contains(text, "●BUILD 1.5s") {
 		t.Errorf("other variant should not inherit build result:\n%s", text)
 	}
 
-	m.selection = project.Target{Module: ":app", Variant: "debug"}
-	if text := plain(strings.Join(buildPanelLines(m), "\n")); !strings.Contains(text, "Built · 1.5s") {
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●BUILD 1.5s") {
 		t.Errorf("original target should keep build result:\n%s", text)
 	}
 }
@@ -187,10 +206,10 @@ func TestBuildFailureUsesWhatWentWrong(t *testing.T) {
 	if state == nil || state.status != actionFailure || state.summary != "Execution failed for task ':app:compileDebugKotlin'." {
 		t.Fatalf("build state = %+v", state)
 	}
-	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	for _, want := range []string{"✗", "Execution failed", "See Output"} {
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"✗BUILD failed", "Build: Execution failed", "What went wrong:"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("build panel missing %q:\n%s", want, text)
+			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
 	}
 }
@@ -227,8 +246,8 @@ func TestBuildCanceledState(t *testing.T) {
 	if state == nil || state.status != actionCanceled || state.summary != "Canceled" {
 		t.Fatalf("build state = %+v", state)
 	}
-	if text := plain(strings.Join(buildPanelLines(m), "\n")); !strings.Contains(text, "■ Canceled") {
-		t.Errorf("build panel should show cancellation:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■BUILD cancelled") || !strings.Contains(text, "■ cancelled") {
+		t.Errorf("dashboard should show cancellation:\n%s", text)
 	}
 }
 
@@ -248,8 +267,8 @@ func TestBuildDesktopStarts(t *testing.T) {
 	if !m.running || cmd == nil {
 		t.Fatal("desktop build should start")
 	}
-	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	if !strings.Contains(text, "desktop · Desktop") {
-		t.Errorf("build panel should show desktop target:\n%s", text)
+	text := plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, ":desktop · Desktop") || !strings.Contains(text, "BUILD") || !strings.Contains(text, "running…") {
+		t.Errorf("dashboard should show the running desktop build:\n%s", text)
 	}
 }

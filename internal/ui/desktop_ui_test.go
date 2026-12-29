@@ -76,19 +76,22 @@ func TestPerTargetStateStaysSeparateAcrossPlatforms(t *testing.T) {
 
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Synced · 1s") {
+	text := plain(renderDashboard(m, 120, 40))
+	if !strings.Contains(text, "●SYNC synced 1s") {
 		t.Fatalf("android sync state missing:\n%s", text)
 	}
 
 	m.selection = project.Target{Module: ":composeApp", Platform: project.PlatformDesktop}
-	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Sync needed") {
-		t.Errorf("desktop sync state mixed with android:\n%s", text)
+	text = plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"!SYNC needed", "!BUILD not built", "●RUN ready"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("desktop screen missing %q:\n%s", want, text)
+		}
 	}
-	if text := plain(strings.Join(buildPanelLines(m), "\n")); !strings.Contains(text, "Not built yet") {
-		t.Errorf("desktop build state mixed with android:\n%s", text)
-	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Not running") {
-		t.Errorf("desktop run panel = %s", text)
+	for _, unwanted := range []string{"●SYNC synced 1s", "●BUILD 1s"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("desktop screen inherited android state %q:\n%s", unwanted, text)
+		}
 	}
 }
 
@@ -145,8 +148,8 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 	if m.running || !m.desktopRunning() {
 		t.Fatalf("desktop app should run in the background: running=%v", m.running)
 	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Running") {
-		t.Errorf("panel should show running app:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "STOP APP") || !strings.Contains(text, "●RUN running") {
+		t.Errorf("dashboard should show the running app:\n%s", text)
 	}
 
 	next, _ = m.Update(desktopEventMsg{key: targetKeyVal, run: desktop, event: run.Event{
@@ -157,8 +160,8 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 	if m.desktopRunning() {
 		t.Fatal("desktop app should stop after exit")
 	}
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Exited · 1.5s") {
-		t.Errorf("panel should show exit result:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●RUN exited 1.5s") {
+		t.Errorf("dashboard should show exit result:\n%s", text)
 	}
 
 	next, _ = m.Update(key("r"))
@@ -175,8 +178,8 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 		Result: &run.Result{Canceled: true},
 	}, ok: true})
 	m = next.(Model)
-	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Stopped") {
-		t.Errorf("panel should show stop result:\n%s", text)
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■RUN stopped") {
+		t.Errorf("dashboard should show stop result:\n%s", text)
 	}
 }
 

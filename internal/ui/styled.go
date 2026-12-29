@@ -17,7 +17,6 @@ const (
 	textWarning
 	textAccent
 	textSelected
-	textCurrent
 )
 
 type styledText struct {
@@ -39,8 +38,6 @@ func styleForKind(k textKind) lipgloss.Style {
 		return AccentText
 	case textSelected:
 		return SelectedItem
-	case textCurrent:
-		return CurrentItem
 	}
 	return PanelText
 }

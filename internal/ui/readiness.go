@@ -62,7 +62,7 @@ func stateDuration(summary string, duration time.Duration) time.Duration {
 		return duration
 	}
 	if i := strings.LastIndex(summary, " · "); i >= 0 {
-		if parsed, err := time.ParseDuration(summary[i+3:]); err == nil {
+		if parsed, err := time.ParseDuration(summary[i+4:]); err == nil {
 			return parsed
 		}
 	}

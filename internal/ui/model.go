@@ -177,6 +177,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleSyncEvent(msg)
 	case buildStartedMsg:
 		return m.handleBuildStarted(msg)
+	case buildStartFailedMsg:
+		return m.handleBuildStartFailed(msg)
 	case buildEventMsg:
 		return m.handleBuildEvent(msg)
 	case runStartedMsg:

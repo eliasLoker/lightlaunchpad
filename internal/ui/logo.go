@@ -39,15 +39,6 @@ func AndroidHead() string {
 	return strings.Join(androidHead[:], "\n")
 }
 
-func Wordmark() string {
-	return renderWordmark(func(_ int, ch rune) lipgloss.Style {
-		if ch == 'A' {
-			return AccentText
-		}
-		return WordmarkStyle
-	})
-}
-
 func renderWordmark(styleFor func(index int, ch rune) lipgloss.Style) string {
 	var lines [4]strings.Builder
 	letter := 0
