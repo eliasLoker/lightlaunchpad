@@ -2,6 +2,18 @@
 
 A terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio.
 
+![Splash screen](docs/screenshots/splash.png)
+
+![Main screen](docs/screenshots/main_screen.png)
+
+## Latest release
+
+[![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=for-the-badge&label=latest%20release&color=7ed09a&labelColor=0a0a0a)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+
+[Download the latest release](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+
 ## Stack
 
 - Go
