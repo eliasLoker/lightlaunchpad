@@ -43,17 +43,12 @@ func (m Model) View() tea.View {
 	}
 
 	var brand string
-	if w >= WordmarkWidth()+2 {
-		brand = lipgloss.JoinHorizontal(
-			lipgloss.Center,
-			Mark.Render("●"),
-			" ",
-			Wordmark(),
-		)
+	if w >= WordmarkWidth() {
+		brand = Wordmark()
 	} else {
 		brand = lipgloss.JoinHorizontal(
 			lipgloss.Center,
-			Mark.Render("●"),
+			Mark.Render(AndroidHead()),
 			" ",
 			Title.Render(AppName),
 		)

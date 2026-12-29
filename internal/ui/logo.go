@@ -6,20 +6,26 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-type glyph [3]string
+type glyph [4]string
 
 var glyphs = map[rune]glyph{
-	'L': {"█   ", "█   ", "█▄▄▄"},
-	'I': {"██", "██", "██"},
-	'G': {"▄▀▀▀", "█ ▄▄", "▀▄▄█"},
-	'H': {"█  █", "█▄▄█", "█  █"},
-	'T': {"▀██▀", " ██ ", " ██ "},
-	'A': {"▄▀▀▄", "█▄▄█", "█  █"},
-	'U': {"█  █", "█  █", "▀▄▄▀"},
-	'N': {"█▄ █", "█ ▀█", "█  █"},
-	'C': {"▄▀▀▀", "█   ", "▀▄▄▄"},
-	'P': {"█▀▀▄", "█▄▄▀", "█   "},
-	'D': {"█▀▀▄", "█  █", "█▄▄▀"},
+	'L': {"    ", "█   ", "█   ", "█▄▄▄"},
+	'I': {"  ", "██", "██", "██"},
+	'G': {"    ", "▄▀▀▀", "█ ▄▄", "▀▄▄█"},
+	'H': {"    ", "█  █", "█▄▄█", "█  █"},
+	'T': {"    ", "▀██▀", " ██ ", " ██ "},
+	'A': {" ╲▄▀▄╱ ", " █● ●█ ", "▄█▄▄▄█▄", " █   █ "},
+	'U': {"    ", "█  █", "█  █", "▀▄▄▀"},
+	'N': {"    ", "█▄ █", "█ ▀█", "█  █"},
+	'C': {"    ", "▄▀▀▀", "█   ", "▀▄▄▄"},
+	'P': {"    ", "█▀▀▄", "█▄▄▀", "█   "},
+	'D': {"    ", "█▀▀▄", "█  █", "█▄▄▀"},
+}
+
+var androidHead = [3]string{
+	"╲▄▄▄╱",
+	"▐● ●▌",
+	"▀▀▀▀▀",
 }
 
 var wordmarkWords = []string{"LIGHT", "LAUNCHPAD"}
@@ -29,8 +35,12 @@ const (
 	wordmarkWordGap   = "   "
 )
 
+func AndroidHead() string {
+	return strings.Join(androidHead[:], "\n")
+}
+
 func Wordmark() string {
-	var lines [3]strings.Builder
+	var lines [4]strings.Builder
 
 	for wi, word := range wordmarkWords {
 		if wi > 0 {
@@ -45,7 +55,7 @@ func Wordmark() string {
 				}
 			}
 			style := WordmarkStyle
-			if wi == 0 && ci == 0 {
+			if ch == 'A' {
 				style = AccentText
 			}
 			g := glyphs[ch]
@@ -60,6 +70,7 @@ func Wordmark() string {
 		lines[0].String(),
 		lines[1].String(),
 		lines[2].String(),
+		lines[3].String(),
 	)
 }
 
