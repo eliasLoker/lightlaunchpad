@@ -1,7 +1,8 @@
 # Build Specification
 
 Feature spec for the Build action. Shared UI and interaction rules live in
-[common.md](common.md); the work plan lives in [roadmap.md](roadmap.md).
+[common.md](common.md); product scope and deferred work live in
+[roadmap.md](roadmap.md).
 
 ## Scope
 

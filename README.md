@@ -55,4 +55,4 @@ or
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
 
-Product specs and the work plan live in [docs/specs](docs/specs).
+Product specs and roadmap live in [docs/specs](docs/specs).
