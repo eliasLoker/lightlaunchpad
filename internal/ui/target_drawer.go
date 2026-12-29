@@ -1,6 +1,10 @@
 package ui
 
-import "lightlaunchpad/internal/project"
+import (
+	"strings"
+
+	"lightlaunchpad/internal/project"
+)
 
 const targetDrawerMaxRows = 6
 
@@ -10,12 +14,51 @@ type targetDrawerEntry struct {
 	selectable bool
 }
 
+func (e targetDrawerEntry) moduleLabel() string {
+	path := sanitizeText(e.module.Path)
+	name := sanitizeText(e.module.Name)
+	lastSegment := path
+	if i := strings.LastIndex(path, ":"); i >= 0 && i+1 < len(path) {
+		lastSegment = path[i+1:]
+	}
+	if name == "" || name == path || name == lastSegment {
+		if path != "" {
+			return path
+		}
+		return name
+	}
+	if path == "" {
+		return name
+	}
+	return path + " " + name
+}
+
 func (e targetDrawerEntry) label() string {
-	base := sanitizeText(e.module.Name) + " (" + kindLabel(e.module.Kind) + ")"
+	base := e.moduleLabel() + " (" + kindLabel(e.module.Kind) + ")"
 	if e.selectable {
 		return base + " · " + targetLabel(e.target)
 	}
 	return base
+}
+
+func (m Model) targetSyncStatus(target project.Target) string {
+	key := keyForSelection(target)
+	if state := m.targetStates[key]; state != nil {
+		switch state.status {
+		case actionRunning:
+			return "Running…"
+		case actionSuccess:
+			return "Synced"
+		case actionFailure:
+			return "Failed"
+		case actionCanceled:
+			return "Canceled"
+		}
+	}
+	if refresh := m.refreshStates[key]; refresh != nil && refresh.status == actionSuccess {
+		return "Refreshed"
+	}
+	return "Sync needed"
 }
 
 func (m Model) targetDrawerEntries() []targetDrawerEntry {
@@ -94,6 +137,7 @@ func (m *Model) handleTargetDrawerKey(key string) {
 	if len(entries) == 0 {
 		return
 	}
+	m.targetCursor = clamp(m.targetCursor, 0, len(entries)-1)
 	_, h := m.screenSize()
 	page := max(m.targetDrawerRows(h)-1, 1)
 	switch key {

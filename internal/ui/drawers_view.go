@@ -28,7 +28,9 @@ func (m Model) targetDrawerContent(cw int) ([]styledText, int, string) {
 	for i, entry := range entries {
 		selected := entry.selectable && entry.target == m.selection
 		label := entry.label()
-		if !entry.selectable {
+		if entry.selectable {
+			label += " · " + m.targetSyncStatus(entry.target)
+		} else {
 			label += " · not launchable"
 		}
 		prefix := "    "

@@ -22,7 +22,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S2. Single-frame shell, responsive layout and footer | Done | Single-frame renderer, responsive header/actions/Output/drawers/footer and rendering tests |
 | S3. First-run screen, readiness and Environment | Done | Platform-neutral first-run checks, per-action readiness blockers, explicit no-launchable state and Environment drawer tests |
 | S4. Action bar states and Refresh dependencies | Done | Per-target action states, separate Refresh result, progress with elapsed time and tests |
-| S5. Target drawer | Not started | |
+| S5. Target drawer | Done | Module paths, kinds, targets and per-target sync status; keyboard switching and selection recovery covered by tests |
 | S6. Run selection, device drawer and desktop stop | Not started | |
 | S7. Output lifecycle and scrolling | Not started | |
 | S8. Update flow and secondary controls | Not started | |
@@ -30,7 +30,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S5 on the target drawer.
+**Next action:** start S6 on Run selection, the device drawer and desktop stop.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -360,7 +360,7 @@ resize cases; before discovery `d` explains why no target is available.
 
 ### S5. Target drawer
 
-**Status:** Not started.
+**Status:** Done — the target drawer lists module paths, names when they differ, kinds, targets and per-target Sync status; non-launchable modules stay visible but cannot be selected. Tests cover info display, readiness refresh on selection, desktop-only and remembered desktop targets, vanished-variant recovery and per-target state isolation.
 
 Replace the context bar and its two-step picker with an inline target drawer
 opened by `t`. List discoverable modules and their launchable targets with
