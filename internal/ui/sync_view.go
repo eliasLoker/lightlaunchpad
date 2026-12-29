@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"time"
 
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/sync"
@@ -16,8 +17,16 @@ type targetKey struct {
 type targetState struct {
 	status      actionStatus
 	summary     string
+	duration    time.Duration
+	action      actionKind
 	phases      []sync.PhaseResult
 	failedPhase sync.Phase
+}
+
+type refreshState struct {
+	status   actionStatus
+	summary  string
+	duration time.Duration
 }
 
 func keyForSelection(selection project.Target) targetKey {

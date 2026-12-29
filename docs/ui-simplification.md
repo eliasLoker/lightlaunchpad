@@ -21,7 +21,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S1. Drawers and Output presentation | Done | Model and key dispatch migrated |
 | S2. Single-frame shell, responsive layout and footer | Done | Single-frame renderer, responsive header/actions/Output/drawers/footer and rendering tests |
 | S3. First-run screen, readiness and Environment | Done | Platform-neutral first-run checks, per-action readiness blockers, explicit no-launchable state and Environment drawer tests |
-| S4. Action bar states and Refresh dependencies | Not started | |
+| S4. Action bar states and Refresh dependencies | Done | Per-target action states, separate Refresh result, progress with elapsed time and tests |
 | S5. Target drawer | Not started | |
 | S6. Run selection, device drawer and desktop stop | Not started | |
 | S7. Output lifecycle and scrolling | Not started | |
@@ -30,7 +30,7 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S4 on action bar states and the Refresh dependencies button.
+**Next action:** start S5 on the target drawer.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -335,13 +335,18 @@ or becoming a separate full-screen mode.
 
 ### S4. Action bar states and the Refresh dependencies button
 
-**Status:** Not started.
+**Status:** Done — action states come from per-target results, Refresh keeps its
+own result apart from Sync and shows `Dependencies refreshed · <duration>`,
+readiness reports the current Sync phase or Run stage with elapsed time, and
+tests cover success, failure, cancellation, target isolation, the
+pre-discovery explanation and resize cases. Build has no stage signal and
+shows its tag with elapsed time.
 
 Render available actions from the selected target and task state. Show the
 active action's running, success, failure and cancellation state; show progress
-in readiness with the current Sync phase, Build stage or Run stage and the
-elapsed time. Keep per-target results, failure reasons and `Sync needed` when a
-target is selected.
+in readiness with the current Sync phase or Run stage and the elapsed time
+(Build has no stage signal). Keep per-target results, failure reasons and
+`Sync needed` when a target is selected.
 
 Add Refresh dependencies as a visible secondary button in the action bar after
 a target is discovered. It uses key `d`, the existing Sync task with

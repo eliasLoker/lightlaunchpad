@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"log"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -14,6 +15,7 @@ import (
 type buildState struct {
 	status     actionStatus
 	summary    string
+	duration   time.Duration
 	showOutput bool
 }
 
@@ -67,6 +69,7 @@ func (m *Model) startBuild() tea.Cmd {
 	m.buildRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
+	m.beginTask()
 	m.activeKey = key
 	if m.buildStates == nil {
 		m.buildStates = map[targetKey]*buildState{}
@@ -99,6 +102,7 @@ func (m Model) handleBuildStartFailed(msg buildStartFailedMsg) (tea.Model, tea.C
 	m.frozenActions = nil
 	m.buildRun = nil
 	m.cancelRequested = false
+	m.endTask()
 	summary := msg.err.Error()
 	key := m.activeKey
 	if m.buildStates == nil {
@@ -139,6 +143,7 @@ func (m *Model) finishBuild(res runner.Result) {
 	m.frozenActions = nil
 	m.buildRun = nil
 	m.cancelRequested = false
+	m.endTask()
 	key := m.activeKey
 	log.Printf("task Build finished: exit=%d canceled=%v duration=%v err=%v", res.ExitCode, res.Canceled, res.Duration, res.Err)
 
@@ -148,6 +153,7 @@ func (m *Model) finishBuild(res runner.Result) {
 	}
 	delete(m.buildStates, key)
 	state.showOutput = false
+	state.duration = 0
 
 	switch {
 	case res.Canceled:
@@ -169,6 +175,7 @@ func (m *Model) finishBuild(res runner.Result) {
 		state.showOutput = true
 	default:
 		state.status = actionSuccess
+		state.duration = res.Duration
 		state.summary = "Built · " + shortDuration(res.Duration)
 	}
 	if m.buildStates == nil {

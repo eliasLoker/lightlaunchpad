@@ -64,8 +64,12 @@ func (m *Model) freezeActions() {
 func (m Model) actionState(a actionKind) (actionStatus, string) {
 	key := keyForSelection(m.selection)
 	switch a {
-	case actionSync, actionRefresh:
+	case actionSync:
 		if st := m.targetStates[key]; st != nil {
+			return st.status, st.summary
+		}
+	case actionRefresh:
+		if st := m.refreshStates[key]; st != nil {
 			return st.status, st.summary
 		}
 	case actionBuild:

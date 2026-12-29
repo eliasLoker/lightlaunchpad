@@ -156,15 +156,59 @@ func actionName(p panel) string {
 	return ""
 }
 
-func (m *Model) setTargetFailure(key targetKey, reason string) {
+func (m *Model) setTargetFailure(key targetKey, reason string, refresh bool) {
 	if m.targetStates == nil {
 		m.targetStates = map[targetKey]*targetState{}
+	}
+	action := actionSync
+	if refresh {
+		action = actionRefresh
 	}
 	m.targetStates[key] = &targetState{
 		status:  actionFailure,
 		summary: reason,
+		action:  action,
 		phases:  pendingPhaseResults(),
 	}
+	if refresh {
+		m.setRefreshResult(key, actionFailure, reason, 0)
+	}
+}
+
+func (m *Model) setRefreshResult(key targetKey, status actionStatus, summary string, duration time.Duration) {
+	if m.refreshStates == nil {
+		m.refreshStates = map[targetKey]*refreshState{}
+	}
+	m.refreshStates[key] = &refreshState{status: status, summary: summary, duration: duration}
+}
+
+func (m Model) currentTime() time.Time {
+	if m.now != nil {
+		return m.now()
+	}
+	return time.Now()
+}
+
+func (m *Model) beginTask() {
+	m.taskStarted = m.currentTime()
+	m.taskElapsed = 0
+}
+
+func (m *Model) endTask() {
+	m.taskStarted = time.Time{}
+	m.taskElapsed = 0
+}
+
+func (m *Model) updateTaskElapsed() {
+	if m.taskStarted.IsZero() {
+		m.taskElapsed = 0
+		return
+	}
+	if elapsed := m.currentTime().Sub(m.taskStarted); elapsed > 0 {
+		m.taskElapsed = elapsed
+		return
+	}
+	m.taskElapsed = 0
 }
 
 func (m *Model) startAction(p panel) tea.Cmd {
@@ -212,11 +256,11 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 	target := m.selection
 	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setTargetFailure(key, "Not an Android project")
+		m.setTargetFailure(key, "Not an Android project", refreshDependencies)
 		return nil
 	}
 	if ok, reason := m.gradleReadyForTarget(target); !ok {
-		m.setTargetFailure(key, reason)
+		m.setTargetFailure(key, reason, refreshDependencies)
 		return nil
 	}
 	if module, ok := m.selectedModule(); ok && !module.TargetCapabilities(target).Sync {
@@ -233,13 +277,22 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 	m.buildRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
+	m.beginTask()
 	m.activeKey = key
 	if m.targetStates == nil {
 		m.targetStates = map[targetKey]*targetState{}
 	}
+	action := actionSync
+	if refreshDependencies {
+		action = actionRefresh
+	}
 	m.targetStates[key] = &targetState{
 		status: actionRunning,
+		action: action,
 		phases: initialPhaseResults(),
+	}
+	if refreshDependencies {
+		m.setRefreshResult(key, actionRunning, "", 0)
 	}
 	command := "$ ./gradlew llpSync --console=plain"
 	if refreshDependencies {
@@ -375,6 +428,7 @@ func (m *Model) finishSync(res sync.Result) {
 	m.frozenActions = nil
 	m.syncRun = nil
 	m.cancelRequested = false
+	m.endTask()
 	refreshed := p == panelSync && m.syncRefresh
 	m.syncRefresh = false
 	log.Printf("task %s finished: exit=%d canceled=%v noTarget=%v duration=%v err=%v", actionName(p), res.ExitCode, res.Canceled, res.NoTarget, res.Duration, res.Err)
@@ -407,6 +461,11 @@ func (m *Model) finishSync(res sync.Result) {
 		state.phases = pendingPhaseResults()
 	}
 	state.failedPhase = res.FailedPhase
+	state.action = actionSync
+	if refreshed {
+		state.action = actionRefresh
+	}
+	state.duration = 0
 
 	switch {
 	case res.Canceled:
@@ -434,17 +493,20 @@ func (m *Model) finishSync(res sync.Result) {
 		state.summary = reason
 	default:
 		state.status = actionSuccess
-		summary := "Synced"
+		state.duration = res.Duration
+		state.summary = "Synced · " + shortDuration(res.Duration)
 		if refreshed {
-			summary = "Dependencies refreshed"
+			state.summary = "Dependencies refreshed · " + shortDuration(res.Duration)
 		}
-		state.summary = summary + " · " + shortDuration(res.Duration)
 	}
 	if m.targetStates == nil {
 		m.targetStates = map[targetKey]*targetState{}
 	}
 	m.targetStates[finalKey] = state
 	m.activeKey = finalKey
+	if refreshed {
+		m.setRefreshResult(finalKey, state.status, state.summary, state.duration)
+	}
 	m.finishOutput(state.status == actionSuccess)
 }
 
@@ -467,13 +529,20 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 	m.running = false
 	m.frozenActions = nil
 	m.syncRun = nil
+	refreshed := msg.panel == panelSync && m.syncRefresh
 	m.syncRefresh = false
 	m.cancelRequested = false
+	m.endTask()
 	summary := msg.err.Error()
 	key := m.activeKey
+	action := actionSync
+	if refreshed {
+		action = actionRefresh
+	}
 	state := &targetState{
 		status:  actionFailure,
 		summary: summary,
+		action:  action,
 		phases:  pendingPhaseResults(),
 	}
 	if m.targetStates == nil {
@@ -482,6 +551,9 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 	delete(m.targetStates, m.activeKey)
 	m.targetStates[key] = state
 	m.activeKey = key
+	if refreshed {
+		m.setRefreshResult(key, actionFailure, summary, 0)
+	}
 	m.appendOutput(summary)
 	m.finishOutput(false)
 	return m, nil

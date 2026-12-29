@@ -70,12 +70,13 @@ type Model struct {
 	report     android.Report
 	envScroll  int
 
-	projectModel project.Model
-	selection    project.Target
-	remembered   map[string]project.Target
-	targetStates map[targetKey]*targetState
-	buildStates  map[targetKey]*buildState
-	activeKey    targetKey
+	projectModel  project.Model
+	selection     project.Target
+	remembered    map[string]project.Target
+	targetStates  map[targetKey]*targetState
+	refreshStates map[targetKey]*refreshState
+	buildStates   map[targetKey]*buildState
+	activeKey     targetKey
 
 	targetCursor int
 
@@ -93,6 +94,9 @@ type Model struct {
 	runRun          *run.Run
 	cancelRequested bool
 	spinnerFrame    int
+	taskStarted     time.Time
+	taskElapsed     time.Duration
+	now             func() time.Time
 
 	updateCtx    context.Context
 	updateCancel context.CancelFunc
@@ -108,11 +112,13 @@ func New(projectDir, homeDir string) Model {
 		selection:     project.DefaultSelection(),
 		remembered:    map[string]project.Target{},
 		targetStates:  map[targetKey]*targetState{},
+		refreshStates: map[targetKey]*refreshState{},
 		buildStates:   map[targetKey]*buildState{},
 		runStates:     map[targetKey]*runState{},
 		desktopStates: map[targetKey]*desktopState{},
 		avdNames:      map[string]string{},
 		outputFollow:  true,
+		now:           time.Now,
 		updateCtx:     updateCtx,
 		updateCancel:  updateCancel,
 	}
@@ -198,6 +204,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.spinnerFrame++
+		m.updateTaskElapsed()
 		return m, spinnerTickCmd()
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)

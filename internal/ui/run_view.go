@@ -19,6 +19,7 @@ import (
 type runState struct {
 	status     actionStatus
 	summary    string
+	duration   time.Duration
 	stage      string
 	showOutput bool
 }
@@ -458,6 +459,7 @@ func (m *Model) setDesktopState(key targetKey, state *desktopState) {
 type desktopState struct {
 	status     actionStatus
 	summary    string
+	duration   time.Duration
 	stage      string
 	showOutput bool
 }
@@ -566,6 +568,7 @@ func (m *Model) startRun() tea.Cmd {
 	m.runRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
+	m.beginTask()
 	m.activeKey = key
 	m.output = nil
 	m.outputMode = outputExpanded
@@ -630,6 +633,7 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 	m.desktopRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
+	m.beginTask()
 	m.activeKey = key
 	m.desktopKey = key
 	m.output = []string{"$ ./gradlew " + target.Module + ":llpDesktopInfo --console=plain"}
@@ -684,6 +688,7 @@ func (m Model) handleDesktopStart(msg desktopStartMsg) (tea.Model, tea.Cmd) {
 		m.running = false
 		m.frozenActions = nil
 		m.cancelRequested = false
+		m.endTask()
 		m.setDesktopState(msg.key, &desktopState{status: actionFailure, summary: msg.err.Error()})
 		m.appendOutput(msg.err.Error())
 		m.finishOutput(false)
@@ -721,6 +726,7 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 			m.running = false
 			m.frozenActions = nil
 			m.cancelRequested = false
+			m.endTask()
 		}
 		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: "Running"})
 		return m, waitDesktopCmd(msg.key, msg.run)
@@ -741,6 +747,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 		m.running = false
 		m.frozenActions = nil
 		m.cancelRequested = false
+		m.endTask()
 	}
 	if m.desktopRun != nil && m.desktopKey == key {
 		m.desktopRun = nil
@@ -751,6 +758,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	}
 	state.stage = ""
 	state.showOutput = false
+	state.duration = 0
 	switch {
 	case res.Canceled:
 		state.status = actionCanceled
@@ -777,6 +785,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 		state.showOutput = true
 	default:
 		state.status = actionSuccess
+		state.duration = res.Duration
 		state.summary = "Exited · " + shortDuration(res.Duration)
 	}
 	m.setDesktopState(key, state)
@@ -817,6 +826,7 @@ func (m Model) handleRunStartFailed(msg runStartFailedMsg) (tea.Model, tea.Cmd) 
 	m.frozenActions = nil
 	m.runRun = nil
 	m.cancelRequested = false
+	m.endTask()
 	m.setRunFailure(m.activeKey, msg.err.Error())
 	m.appendOutput(msg.err.Error())
 	m.finishOutput(false)
@@ -862,6 +872,7 @@ func (m *Model) finishRun(res run.Result) {
 	m.frozenActions = nil
 	m.runRun = nil
 	m.cancelRequested = false
+	m.endTask()
 	key := m.activeKey
 	log.Printf("task Run finished: exit=%d canceled=%v duration=%v err=%v", res.ExitCode, res.Canceled, res.Duration, res.Err)
 	m.ensureRunMaps()
@@ -871,6 +882,7 @@ func (m *Model) finishRun(res run.Result) {
 	}
 	state.stage = ""
 	state.showOutput = false
+	state.duration = 0
 
 	switch {
 	case res.Canceled:
@@ -901,6 +913,7 @@ func (m *Model) finishRun(res run.Result) {
 		state.showOutput = true
 	default:
 		state.status = actionSuccess
+		state.duration = res.Duration
 		state.summary = "Launched · " + shortDuration(res.Duration)
 	}
 	m.runStates[key] = state

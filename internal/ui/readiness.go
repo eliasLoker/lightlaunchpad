@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -25,32 +26,47 @@ func actionTag(a actionKind) string {
 
 func (m Model) runningReadinessText() string {
 	active := m.activeAction()
-	label := active.title()
+	parts := []string{spinnerFrames[m.spinnerFrame%len(spinnerFrames)] + " " + actionTag(active)}
+	stage := ""
 	switch active {
-	case actionSync:
+	case actionSync, actionRefresh:
 		if state := m.targetStates[m.activeKey]; state != nil {
 			for _, phase := range state.phases {
 				if phase.Status == sync.PhaseRunning {
-					label += " · " + phaseLabel(phase.Phase)
+					stage = phaseLabel(phase.Phase)
 					break
 				}
 			}
 		}
 	case actionBuild:
-		label = "Build"
 	case actionRun:
 		if m.selection.Platform == project.PlatformDesktop {
-			if state := m.desktopStates[m.activeKey]; state != nil && state.stage != "" {
-				label += " · " + state.stage
+			if state := m.desktopStates[m.activeKey]; state != nil {
+				stage = state.stage
 			}
-		} else if state := m.runStates[m.activeKey]; state != nil && state.stage != "" {
-			label += " · " + state.stage
+		} else if state := m.runStates[m.activeKey]; state != nil {
+			stage = state.stage
 		}
 	default:
-		label = active.title()
+		stage = active.title()
 	}
-	frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
-	return frame + " " + actionTag(active) + " · " + label + "…"
+	if stage != "" {
+		parts = append(parts, stage)
+	}
+	parts = append(parts, shortDuration(m.taskElapsed))
+	return strings.Join(parts, " · ")
+}
+
+func stateDuration(summary string, duration time.Duration) time.Duration {
+	if duration > 0 {
+		return duration
+	}
+	if i := strings.LastIndex(summary, " · "); i >= 0 {
+		if parsed, err := time.ParseDuration(summary[i+3:]); err == nil {
+			return parsed
+		}
+	}
+	return 0
 }
 
 func (m Model) selectedPlatform() (project.Platform, bool) {
@@ -163,11 +179,9 @@ func (m Model) readinessSummary() (string, textKind) {
 	if st := m.targetStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
-			switch {
-			case strings.HasPrefix(st.summary, "Dependencies refreshed"):
-				syncPart = "●SYNC refreshed"
-			default:
-				syncPart = "●SYNC synced"
+			syncPart = "●SYNC synced"
+			if d := stateDuration(st.summary, st.duration); d > 0 {
+				syncPart += " " + shortDuration(d)
 			}
 			syncKind = textOK
 		case actionFailure:
@@ -187,7 +201,12 @@ func (m Model) readinessSummary() (string, textKind) {
 	if st := m.buildStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
-			buildPart, buildKind = "●BUILD "+sanitizeText(st.summary), textOK
+			buildPart, buildKind = "●BUILD", textOK
+			if d := stateDuration(st.summary, st.duration); d > 0 {
+				buildPart += " " + shortDuration(d)
+			} else {
+				buildPart += " built"
+			}
 		case actionFailure:
 			buildPart, buildKind = "✗BUILD failed", textError
 		case actionCanceled:
@@ -219,6 +238,9 @@ func (m Model) runReadinessPart() (string, textKind) {
 		if st := m.desktopStates[key]; st != nil {
 			switch st.status {
 			case actionSuccess:
+				if d := stateDuration(st.summary, st.duration); d > 0 {
+					return "●RUN exited " + shortDuration(d), textOK
+				}
 				return "●RUN " + sanitizeText(st.summary), textOK
 			case actionFailure:
 				return "✗RUN failed", textError
@@ -233,6 +255,9 @@ func (m Model) runReadinessPart() (string, textKind) {
 	if st := m.runStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
+			if d := stateDuration(st.summary, st.duration); d > 0 {
+				return "●RUN launched " + shortDuration(d), textOK
+			}
 			return "●RUN " + sanitizeText(st.summary), textOK
 		case actionFailure:
 			return "✗RUN failed", textError
@@ -257,8 +282,24 @@ func (m Model) runReadinessPart() (string, textKind) {
 func (m Model) readinessDetails() []styledText {
 	key := keyForSelection(m.selection)
 	var out []styledText
+	pipelineFailure := ""
 	if st := m.targetStates[key]; st != nil && st.status == actionFailure && st.summary != "" {
-		out = append(out, styledText{text: "Sync: " + sanitizeText(st.summary), kind: textError})
+		label := "Sync"
+		if st.action == actionRefresh {
+			label = "Refresh"
+		}
+		out = append(out, styledText{text: label + ": " + sanitizeText(st.summary), kind: textError})
+		pipelineFailure = st.summary
+	}
+	if rs := m.refreshStates[key]; rs != nil {
+		switch {
+		case rs.status == actionFailure && rs.summary != "" && rs.summary != pipelineFailure:
+			out = append(out, styledText{text: "Refresh: " + sanitizeText(rs.summary), kind: textError})
+		case rs.status == actionSuccess && rs.summary != "":
+			if pipeline := m.targetStates[key]; pipeline != nil && pipeline.action == actionRefresh && pipeline.status == actionSuccess {
+				out = append(out, styledText{text: sanitizeText(rs.summary), kind: textOK})
+			}
+		}
 	}
 	if st := m.buildStates[key]; st != nil && st.status == actionFailure && st.summary != "" {
 		out = append(out, styledText{text: "Build: " + sanitizeText(st.summary), kind: textError})
