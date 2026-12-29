@@ -40,7 +40,17 @@ func AndroidHead() string {
 }
 
 func Wordmark() string {
+	return renderWordmark(func(_ int, ch rune) lipgloss.Style {
+		if ch == 'A' {
+			return AccentText
+		}
+		return WordmarkStyle
+	})
+}
+
+func renderWordmark(styleFor func(index int, ch rune) lipgloss.Style) string {
 	var lines [4]strings.Builder
+	letter := 0
 
 	for wi, word := range wordmarkWords {
 		if wi > 0 {
@@ -54,14 +64,12 @@ func Wordmark() string {
 					lines[r].WriteString(wordmarkLetterGap)
 				}
 			}
-			style := WordmarkStyle
-			if ch == 'A' {
-				style = AccentText
-			}
+			style := styleFor(letter, ch)
 			g := glyphs[ch]
 			for r := range lines {
 				lines[r].WriteString(style.Render(g[r]))
 			}
+			letter++
 		}
 	}
 
@@ -72,6 +80,14 @@ func Wordmark() string {
 		lines[2].String(),
 		lines[3].String(),
 	)
+}
+
+func wordmarkLetterCount() int {
+	total := 0
+	for _, word := range wordmarkWords {
+		total += len([]rune(word))
+	}
+	return total
 }
 
 func WordmarkWidth() int {

@@ -37,12 +37,15 @@ func assertScreenSize(t *testing.T, content string, w, h int) {
 }
 
 func TestSplashFillsTerminal(t *testing.T) {
-	for _, size := range [][2]int{{80, 24}, {40, 20}, {120, 40}} {
+	sizes := [][2]int{{120, 40}, {80, 24}, {70, 10}, {40, 20}, {20, 5}, {20, 2}}
+	for _, size := range sizes {
 		w, h := size[0], size[1]
-		content := renderSplash(w, h)
-		assertScreenSize(t, content, w, h)
-		if !strings.Contains(plain(content), version.Label()) {
-			t.Errorf("%dx%d splash missing version", w, h)
+		for frame := 0; frame < splashFrameCount; frame++ {
+			content := renderSplash(w, h, frame)
+			assertScreenSize(t, content, w, h)
+			if !strings.Contains(plain(content), version.Label()) {
+				t.Errorf("%dx%d frame %d splash missing version", w, h, frame)
+			}
 		}
 	}
 }

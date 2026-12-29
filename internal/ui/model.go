@@ -7,19 +7,15 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
 	"lightlaunchpad/internal/sync"
-	"lightlaunchpad/internal/version"
 )
 
 const AppName = "LightLaunchpad"
-
-const splashDuration = 1200 * time.Millisecond
 
 type phase int
 
@@ -82,6 +78,7 @@ type Model struct {
 	homeDir    string
 
 	phase            phase
+	splashFrame      int
 	focus            focusArea
 	outputFullscreen bool
 	setupOpen        bool
@@ -172,9 +169,7 @@ func (m Model) Init() tea.Cmd {
 		cmds = append(cmds, cmd)
 	}
 	if m.phase == phaseSplash {
-		cmds = append(cmds, tea.Tick(splashDuration, func(time.Time) tea.Msg {
-			return splashDoneMsg{}
-		}))
+		cmds = append(cmds, splashTickCmd(splashFrameInterval))
 	}
 	return tea.Batch(cmds...)
 }
@@ -184,6 +179,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+	case splashTickMsg:
+		if m.phase != phaseSplash {
+			return m, nil
+		}
+		if m.splashFrame < splashFrameCount-1 {
+			m.splashFrame++
+			return m, splashTickCmd(splashFrameInterval)
+		}
+		return m, tea.Tick(splashHold, func(time.Time) tea.Msg {
+			return splashDoneMsg{}
+		})
 	case splashDoneMsg:
 		m.phase = phaseDashboard
 	case envMsg:
@@ -551,7 +557,7 @@ func (m Model) View() tea.View {
 
 	var content string
 	if m.phase == phaseSplash {
-		content = renderSplash(w, h)
+		content = renderSplash(w, h, m.splashFrame)
 	} else {
 		content = renderDashboard(m, w, h)
 	}
@@ -561,39 +567,4 @@ func (m Model) View() tea.View {
 	v.WindowTitle = AppName
 	v.BackgroundColor = Background
 	return v
-}
-
-func renderSplash(w, h int) string {
-	var brand string
-	switch {
-	case w >= WordmarkWidth():
-		brand = Wordmark()
-	default:
-		inline := lipgloss.JoinHorizontal(
-			lipgloss.Center,
-			Mark.Render(AndroidHead()),
-			Fill.Render(" "),
-			Title.Render(AppName),
-		)
-		if lipgloss.Width(inline) <= w {
-			brand = inline
-		} else {
-			brand = Fill.Width(w).Align(lipgloss.Center).MaxWidth(w).Render(Title.Render(AppName))
-		}
-	}
-
-	brandWidth := lipgloss.Width(brand)
-	versionLine := lipgloss.PlaceHorizontal(
-		brandWidth,
-		lipgloss.Center,
-		Hint.Render(version.Label()),
-	)
-
-	content := lipgloss.JoinVertical(lipgloss.Left, brand, "", versionLine)
-	return finishFrame(lipgloss.Place(
-		w, h,
-		lipgloss.Center, lipgloss.Center,
-		content,
-		lipgloss.WithWhitespaceStyle(Fill),
-	), w, h)
 }

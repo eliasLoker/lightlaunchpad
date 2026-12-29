@@ -38,6 +38,47 @@ func TestSplashCtrlCQuits(t *testing.T) {
 	}
 }
 
+func TestSplashTicksAdvanceAnimation(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	for want := 1; want < splashFrameCount; want++ {
+		next, cmd := m.Update(splashTickMsg{})
+		m = next.(Model)
+		if m.splashFrame != want {
+			t.Fatalf("frame after tick = %d, want %d", m.splashFrame, want)
+		}
+		if m.phase != phaseSplash {
+			t.Fatal("splash ended before hold frame")
+		}
+		if cmd == nil {
+			t.Fatal("splash tick should schedule the next frame")
+		}
+	}
+	next, cmd := m.Update(splashTickMsg{})
+	m = next.(Model)
+	if m.splashFrame != splashFrameCount-1 {
+		t.Fatalf("frame after final tick = %d, want %d", m.splashFrame, splashFrameCount-1)
+	}
+	if m.phase != phaseSplash {
+		t.Fatal("splash should wait for hold before ending")
+	}
+	if cmd == nil {
+		t.Fatal("final frame should schedule the hold tick")
+	}
+}
+
+func TestSplashIgnoresTicksAfterSkip(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	next, _ := m.Update(key("x"))
+	skipped := next.(Model)
+	next, cmd := skipped.Update(splashTickMsg{})
+	if next.(Model).splashFrame != 0 {
+		t.Fatal("skipped splash should not advance frames")
+	}
+	if cmd != nil {
+		t.Fatal("skipped splash should not schedule ticks")
+	}
+}
+
 func TestTabCyclesFocus(t *testing.T) {
 	m := New("/tmp/app", "/tmp")
 	m.phase = phaseDashboard

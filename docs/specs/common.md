@@ -23,10 +23,16 @@ environment handling. Feature specs build on this document.
 
 ## Splash
 
-- Shown once on launch: the wordmark centered on screen with the version below it.
-  On narrow terminals the wordmark falls back to the Android mark with the app name.
-- Lasts about 1.2 seconds; any key skips it immediately, `ctrl+c` quits.
-- Not shown again when returning to the dashboard.
+- Shown once on launch: the Android mark above the wordmark, followed by a short
+  accent rule and the version with the `Sync · Build · Run` strapline.
+  On narrow terminals the brand falls back to the mark next to the app name;
+  tighter layouts drop the rule and strapline, and the smallest keep only the name
+  and version.
+- The mark pulses, the wordmark lights up left to right, the rule grows from the
+  center and the version line fades in. The final frame holds briefly; the whole
+  splash lasts about 1.2 seconds.
+- Any key skips it immediately, `ctrl+c` quits. Not shown again when returning to
+  the dashboard.
 
 ## Screen layout
 

@@ -9,6 +9,8 @@ var (
 	Accent     = lipgloss.Color("#7ed09a")
 	Border     = lipgloss.Color("#3a3a3a")
 	Error      = lipgloss.Color("#e06c75")
+	Dim        = lipgloss.Color("#4a4a4a")
+	Glow       = lipgloss.Color("#c9f7d8")
 )
 
 var (
@@ -39,6 +41,14 @@ var (
 	Hint = lipgloss.NewStyle().
 		Foreground(Muted).
 		Background(Background)
+
+	DimText = lipgloss.NewStyle().
+		Foreground(Dim).
+		Background(Background)
+
+	GlowText = lipgloss.NewStyle().
+			Foreground(Glow).
+			Background(Background)
 
 	KeyHint = lipgloss.NewStyle().
 		Bold(true).
