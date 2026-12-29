@@ -113,8 +113,6 @@ func batchOrNil(cmds []tea.Cmd) tea.Cmd {
 func (m Model) handleEnv(msg envMsg) (tea.Model, tea.Cmd) {
 	m.report = msg.report
 	m.envChecked = true
-	m.syncScroll = 0
-	m.buildScroll = 0
 
 	var cmds []tea.Cmd
 	if msg.report.IsProject && msg.report.AdbPath != "" {
@@ -242,7 +240,7 @@ func (m *Model) refreshRunCmd() tea.Cmd {
 	}
 }
 
-func (m *Model) refreshOnRunFocus() tea.Cmd {
+func (m *Model) refreshRunState() tea.Cmd {
 	if !m.envChecked {
 		return nil
 	}
@@ -262,6 +260,13 @@ func (m Model) handleRunRefresh(msg runRefreshMsg) (tea.Model, tea.Cmd) {
 	}
 	m.mergeAvdNames(msg.names)
 	m.rebuildRunItems()
+	if m.drawer == drawerDevice {
+		if len(m.runTargets) == 0 {
+			m.deviceCursor = 0
+		} else {
+			m.deviceCursor = clamp(m.deviceCursor, 0, len(m.runTargets)-1)
+		}
+	}
 	return m, nil
 }
 
@@ -544,8 +549,10 @@ func (m *Model) startRun() tea.Cmd {
 		return nil
 	}
 
+	m.freezeActions()
 	m.running = true
-	m.pickerOpen = false
+	m.closeDrawer()
+	m.blocker = nil
 	m.taskPanel = panelRun
 	m.syncRun = nil
 	m.buildRun = nil
@@ -554,6 +561,7 @@ func (m *Model) startRun() tea.Cmd {
 	m.spinnerFrame = 0
 	m.activeKey = key
 	m.output = nil
+	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
 	m.ensureRunMaps()
@@ -604,8 +612,10 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 		javaPath = filepath.Join(m.report.JDKHome, "bin", "java")
 	}
 
+	m.freezeActions()
 	m.running = true
-	m.pickerOpen = false
+	m.closeDrawer()
+	m.blocker = nil
 	m.taskPanel = panelRun
 	m.syncRun = nil
 	m.buildRun = nil
@@ -616,6 +626,7 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 	m.activeKey = key
 	m.desktopKey = key
 	m.output = []string{"$ ./gradlew " + target.Module + ":llpDesktopInfo --console=plain"}
+	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
 	m.setDesktopState(key, &desktopState{status: actionRunning, stage: "Preparing"})
@@ -664,9 +675,11 @@ func (m Model) handleDesktopStart(msg desktopStartMsg) (tea.Model, tea.Cmd) {
 	}
 	if msg.err != nil {
 		m.running = false
+		m.frozenActions = nil
 		m.cancelRequested = false
 		m.setDesktopState(msg.key, &desktopState{status: actionFailure, summary: msg.err.Error()})
 		m.appendOutput(msg.err.Error())
+		m.finishOutput(false)
 		return m, nil
 	}
 	m.desktopRun = msg.run
@@ -699,6 +712,7 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 	case run.EventStarted:
 		if m.running && m.taskPanel == panelRun && m.activeKey == msg.key {
 			m.running = false
+			m.frozenActions = nil
 			m.cancelRequested = false
 		}
 		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: "Running"})
@@ -718,6 +732,7 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	if m.running && m.taskPanel == panelRun && m.activeKey == key {
 		m.running = false
+		m.frozenActions = nil
 		m.cancelRequested = false
 	}
 	if m.desktopRun != nil && m.desktopKey == key {
@@ -758,6 +773,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 		state.summary = "Exited · " + shortDuration(res.Duration)
 	}
 	m.setDesktopState(key, state)
+	m.finishOutput(state.status == actionSuccess)
 }
 
 func (m *Model) stopDesktop() {
@@ -791,10 +807,12 @@ func (m Model) handleRunStartFailed(msg runStartFailedMsg) (tea.Model, tea.Cmd) 
 		return m, nil
 	}
 	m.running = false
+	m.frozenActions = nil
 	m.runRun = nil
 	m.cancelRequested = false
 	m.setRunFailure(m.activeKey, msg.err.Error())
 	m.appendOutput(msg.err.Error())
+	m.finishOutput(false)
 	cmd := m.refreshAfterRun()
 	return m, cmd
 }
@@ -834,6 +852,7 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 
 func (m *Model) finishRun(res run.Result) {
 	m.running = false
+	m.frozenActions = nil
 	m.runRun = nil
 	m.cancelRequested = false
 	key := m.activeKey
@@ -878,6 +897,7 @@ func (m *Model) finishRun(res run.Result) {
 		state.summary = "Launched · " + shortDuration(res.Duration)
 	}
 	m.runStates[key] = state
+	m.finishOutput(state.status == actionSuccess)
 }
 
 func outputContains(lines []string, text string) bool {
@@ -890,7 +910,7 @@ func outputContains(lines []string, text string) bool {
 }
 
 func (m *Model) refreshAfterRun() tea.Cmd {
-	return m.refreshOnRunFocus()
+	return m.refreshRunState()
 }
 
 func (m Model) runStatusLines(state *runState) []string {
@@ -992,8 +1012,33 @@ func (m Model) runPanelDisplayLines() []string {
 			lines = append(lines, Hint.Render(hint))
 		}
 	} else {
-		lines = renderList(m.runItems, m.runSel, m.focus == areaRun)
+		lines = renderList(m.runItems, m.runSel, m.drawer == drawerDevice)
 	}
 	lines = append(lines, m.runStatusLines(m.runStates[keyForSelection(m.selection)])...)
 	return lines
+}
+
+func renderList(items []string, selected int, focused bool) []string {
+	marker := Hint
+	if focused {
+		marker = AccentText
+	}
+	lines := make([]string, len(items))
+	for i, item := range items {
+		item = sanitizeText(item)
+		if i == selected {
+			lines[i] = marker.Render("▸") + Fill.Render(" ") + SelectedItem.Render(item)
+		} else {
+			lines[i] = Fill.Render("  ") + PanelText.Render(item)
+		}
+	}
+	return lines
+}
+
+func runPanelLines(m Model) ([]string, int) {
+	lines := m.runPanelDisplayLines()
+	if len(m.runItems) == 0 {
+		return lines, -1
+	}
+	return lines, m.runSel
 }

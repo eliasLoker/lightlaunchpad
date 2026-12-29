@@ -23,16 +23,16 @@ func specialKey(code rune) tea.KeyPressMsg {
 	return tea.KeyPressMsg{Code: code}
 }
 
-func TestContextBarAndSetupShowDiscoveredProject(t *testing.T) {
+func TestSingleFrameShowsTargetAndEnvironment(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(sampleModel())
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"app (Android)", "Debug", "Setup ✓"} {
+	for _, want := range []string{":app · Debug", "SYNC", "BUILD", "RUN", "REFRESH", "!SYNC needed"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("dashboard context missing %q:\n%s", want, text)
+			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
 	}
 
@@ -40,95 +40,72 @@ func TestContextBarAndSetupShowDiscoveredProject(t *testing.T) {
 	m = next.(Model)
 	text = plain(renderDashboard(m, 120, 40))
 	for _, want := range []string{
-		"Environment", "Modules", ":app", "Android app", "Debug, Release",
-		":lib", "Android library", ":wear", "Sync needed",
+		"Environment · Android", "settings.gradle.kts", "gradlew", "JDK 17", "JAVA_HOME", "SDK", "adb", "emulator",
 	} {
 		if !strings.Contains(text, want) {
-			t.Errorf("setup view missing %q:\n%s", want, text)
+			t.Errorf("environment drawer missing %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestContextPickerChangesTargetAndRemembersVariants(t *testing.T) {
+func TestTargetDrawerChangesTargetAndRemembersSelection(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(sampleModel())
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	m.focus = areaContext
-	m.contextColumn = contextColumnModule
 
-	next, _ = m.Update(specialKey(tea.KeyEnter))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
-	if !m.pickerOpen {
-		t.Fatal("enter should open module picker")
+	if m.drawer != drawerTarget {
+		t.Fatal("t should open the target drawer")
+	}
+	if m.targetCursor != 0 {
+		t.Fatalf("cursor = %d, want current target", m.targetCursor)
 	}
 	next, _ = m.Update(specialKey(tea.KeyDown))
 	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
-	if m.selection.Module != ":wear" || m.pickerOpen {
-		t.Fatalf("selection after module picker = %+v, pickerOpen=%v", m.selection, m.pickerOpen)
+	if m.drawer != drawerNone || m.selection != (project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}) {
+		t.Fatalf("selection after target drawer = %+v, drawer=%v", m.selection, m.drawer)
 	}
 
-	next, _ = m.Update(specialKey(tea.KeyRight))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
-	if m.contextColumn != contextColumnVariant {
-		t.Fatalf("context column = %d, want variant", m.contextColumn)
+	if m.targetCursor != 1 {
+		t.Fatalf("cursor should follow current selection, got %d", m.targetCursor)
 	}
+	next, _ = m.Update(specialKey(tea.KeyDown))
+	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyEnter))
+	m = next.(Model)
+	if m.drawer != drawerTarget || m.selection.Variant != "release" {
+		t.Fatalf("non-launchable module must not be selected: selection=%+v drawer=%v", m.selection, m.drawer)
+	}
+	next, _ = m.Update(specialKey(tea.KeyDown))
 	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyDown))
 	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
-	if m.selection.Module != ":wear" || m.selection.Variant != "qa" {
-		t.Fatalf("selection after variant picker = %+v", m.selection)
+	if m.selection != (project.Target{Module: ":wear", Platform: project.PlatformAndroid, Variant: "qa"}) {
+		t.Fatalf("selection after target drawer = %+v", m.selection)
+	}
+	if m.remembered[":wear"].Variant != "qa" || m.remembered[":app"].Variant != "release" {
+		t.Fatalf("remembered targets = %+v", m.remembered)
 	}
 
-	next, _ = m.Update(specialKey(tea.KeyLeft))
+	next, _ = m.Update(key("t"))
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyHome))
 	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyUp))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	if m.selection.Module != ":app" || m.selection.Variant != "debug" {
-		t.Fatalf("switching back to app = %+v", m.selection)
+	if m.selection != (project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}) {
+		t.Fatalf("selection after home = %+v", m.selection)
 	}
-
-	next, _ = m.Update(specialKey(tea.KeyRight))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyDown))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	if m.selection.Module != ":app" || m.selection.Variant != "release" {
-		t.Fatalf("app variant selection = %+v", m.selection)
-	}
-
-	next, _ = m.Update(specialKey(tea.KeyLeft))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyDown))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	if m.selection.Module != ":wear" || m.selection.Variant != "qa" {
-		t.Fatalf("wear variant should be remembered, selection = %+v", m.selection)
-	}
-
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyUp))
-	m = next.(Model)
-	next, _ = m.Update(specialKey(tea.KeyEnter))
-	m = next.(Model)
-	if m.selection.Module != ":app" || m.selection.Variant != "release" {
-		t.Fatalf("app variant should be remembered, selection = %+v", m.selection)
+	if m.remembered[":wear"].Variant != "qa" || m.remembered[":app"].Variant != "debug" {
+		t.Fatalf("remembered targets = %+v", m.remembered)
 	}
 }
 
@@ -211,7 +188,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		t.Fatalf("default flavored selection = %+v", m.selection)
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"app (Android)", "FreeDebug", "Sync needed"} {
+	for _, want := range []string{":app · FreeDebug", "!SYNC needed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -222,26 +199,26 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		summary: "Synced · 1s",
 		phases:  initialPhaseResults(),
 	}
-	m.selection = project.Target{Module: ":app", Variant: "paidDebug"}
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "paidDebug"}
 	text = plain(strings.Join(syncPanelLines(m), "\n"))
 	if !strings.Contains(text, "Sync needed") || strings.Contains(text, "Synced") {
 		t.Errorf("paidDebug should need sync:\n%s", text)
 	}
-	if got := plain(m.contextLine(120)); !strings.Contains(got, "PaidDebug") {
-		t.Errorf("context line should show flavored variant: %q", got)
+	if got, ok := m.selectedTargetDisplay(); !ok || !strings.Contains(got, "PaidDebug") {
+		t.Errorf("target display should show flavored variant: %q", got)
 	}
 
-	m.selection = project.Target{Module: ":app", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "freeDebug"}
 	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Synced · 1s") {
 		t.Errorf("freeDebug should keep status:\n%s", text)
 	}
 
-	next, _ = m.Update(key("e"))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
-	setup := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"FreeDebug", "FreeRelease", "PaidDebug", "PaidRelease", "QaDebug", "QaRelease"} {
-		if !strings.Contains(setup, want) {
-			t.Errorf("setup missing flavored variant %q:\n%s", want, setup)
+	drawer := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"FreeDebug", "FreeRelease", "PaidDebug", "PaidRelease", "QaDebug", "QaRelease", "app (Android app)", "wear (Android app)"} {
+		if !strings.Contains(drawer, want) {
+			t.Errorf("target drawer missing flavored variant %q:\n%s", want, drawer)
 		}
 	}
 }
@@ -266,7 +243,7 @@ func TestSyncEventsStreamPhasesAndModel(t *testing.T) {
 	m = next.(Model)
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{
 		Kind:   sync.EventTarget,
-		Target: project.Target{Module: ":app", Variant: "debug"},
+		Target: project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"},
 	}, ok: true})
 	m = next.(Model)
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{
@@ -276,7 +253,7 @@ func TestSyncEventsStreamPhasesAndModel(t *testing.T) {
 	m = next.(Model)
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"Sync · app:Debug", "app (Android)", "Discover modules", "Syncing…"} {
+	for _, want := range []string{":app · Debug", "SYNC", "Discover modules", "running…"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q while syncing:\n%s", want, text)
 		}
@@ -302,7 +279,7 @@ func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"desktop (Desktop)", "Desktop"} {
+	for _, want := range []string{":desktop · Desktop", "Desktop"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q for desktop module:\n%s", want, text)
 		}
@@ -316,14 +293,14 @@ func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 		t.Error("run panel should show desktop idle state")
 	}
 
-	next, _ = m.Update(key("e"))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "desktop") || !strings.Contains(text, "Desktop app") {
-		t.Errorf("setup should list desktop module:\n%s", text)
+	if !strings.Contains(text, "desktop (Desktop app) · Desktop") {
+		t.Errorf("target drawer should list desktop module:\n%s", text)
 	}
 
-	next, _ = m.Update(key("e"))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
 	next, cmd := m.Update(key("s"))
 	m = next.(Model)
@@ -339,8 +316,8 @@ func TestSetupToggleAndRefresh(t *testing.T) {
 
 	next, _ = m.Update(key("e"))
 	m = next.(Model)
-	if !m.setupOpen {
-		t.Fatal("e should open setup")
+	if m.drawer != drawerEnvironment {
+		t.Fatal("e should open the environment drawer")
 	}
 	next, cmd := m.Update(key("R"))
 	m = next.(Model)
@@ -349,14 +326,14 @@ func TestSetupToggleAndRefresh(t *testing.T) {
 	}
 	next, _ = m.Update(specialKey(tea.KeyEscape))
 	m = next.(Model)
-	if m.setupOpen {
-		t.Fatal("esc should close setup")
+	if m.drawer != drawerNone {
+		t.Fatal("esc should close the environment drawer")
 	}
 	next, _ = m.Update(key("e"))
 	m = next.(Model)
 	next, _ = m.Update(key("e"))
 	m = next.(Model)
-	if m.setupOpen {
-		t.Fatal("e should close setup")
+	if m.drawer != drawerNone {
+		t.Fatal("e should close the environment drawer")
 	}
 }

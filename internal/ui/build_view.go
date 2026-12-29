@@ -35,23 +35,19 @@ func (m *Model) startBuild() tea.Cmd {
 	key := keyForSelection(target)
 	if !m.report.IsProject {
 		m.setBuildFailure(key, "Not an Android project")
-		m.buildScroll = 0
 		return nil
 	}
 	if ok, reason := m.gradleReady(target.Platform); !ok {
 		m.setBuildFailure(key, reason)
-		m.buildScroll = 0
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
 		m.setBuildFailure(key, "Sync first to discover the project")
-		m.buildScroll = 0
 		return nil
 	}
 	module, ok := m.selectedModule()
 	if !ok {
 		m.setBuildFailure(key, "No Android application module")
-		m.buildScroll = 0
 		return nil
 	}
 	if !module.TargetCapabilities(target).Build {
@@ -59,13 +55,13 @@ func (m *Model) startBuild() tea.Cmd {
 	}
 	if target.Platform == project.PlatformAndroid && target.Variant == "" {
 		m.setBuildFailure(key, "No build variant discovered")
-		m.buildScroll = 0
 		return nil
 	}
 
+	m.freezeActions()
 	m.running = true
-	m.pickerOpen = false
-	m.buildScroll = 0
+	m.closeDrawer()
+	m.blocker = nil
 	m.taskPanel = panelBuild
 	m.syncRun = nil
 	m.buildRun = nil
@@ -77,6 +73,7 @@ func (m *Model) startBuild() tea.Cmd {
 	}
 	m.buildStates[key] = &buildState{status: actionRunning}
 	m.output = []string{"$ " + build.CommandLine(target)}
+	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
 	return tea.Batch(startBuildCmd(panelBuild, m.report, m.projectDir, target), spinnerTickCmd())
@@ -99,9 +96,9 @@ func (m Model) handleBuildStartFailed(msg buildStartFailedMsg) (tea.Model, tea.C
 		return m, nil
 	}
 	m.running = false
+	m.frozenActions = nil
 	m.buildRun = nil
 	m.cancelRequested = false
-	m.buildScroll = 0
 	summary := msg.err.Error()
 	key := m.activeKey
 	if m.buildStates == nil {
@@ -113,6 +110,7 @@ func (m Model) handleBuildStartFailed(msg buildStartFailedMsg) (tea.Model, tea.C
 	}
 	m.activeKey = key
 	m.appendOutput(summary)
+	m.finishOutput(false)
 	return m, nil
 }
 
@@ -138,9 +136,9 @@ func (m Model) handleBuildEvent(msg buildEventMsg) (tea.Model, tea.Cmd) {
 
 func (m *Model) finishBuild(res runner.Result) {
 	m.running = false
+	m.frozenActions = nil
 	m.buildRun = nil
 	m.cancelRequested = false
-	m.buildScroll = 0
 	key := m.activeKey
 	log.Printf("task Build finished: exit=%d canceled=%v duration=%v err=%v", res.ExitCode, res.Canceled, res.Duration, res.Err)
 
@@ -178,6 +176,7 @@ func (m *Model) finishBuild(res runner.Result) {
 	}
 	m.buildStates[key] = state
 	m.activeKey = key
+	m.finishOutput(state.status == actionSuccess)
 }
 
 func (m Model) selectedBuildState() *buildState {
@@ -226,17 +225,4 @@ func buildPanelLines(m Model) []string {
 		lines = append(lines, Hint.Render("Not built yet"))
 	}
 	return lines
-}
-
-func renderBuildPanel(m Model, width, height int) string {
-	lines := buildPanelLines(m)
-	innerH := panelInnerH(height)
-	win := windowLines(lines, m.buildScroll, innerH)
-	return renderPanel(panelView{
-		title:   "Build",
-		lines:   win.lines,
-		focused: m.focus == areaBuild,
-		above:   win.above,
-		below:   win.below,
-	}, width, height)
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/run"
 )
 
 func assertTerminalFrame(t *testing.T, content string, width, height int) {
@@ -53,14 +54,14 @@ func TestOutputSanitizesTerminalControlData(t *testing.T) {
 		"decomposed cafe\u0301",
 		strings.Repeat("long\tword ", 100),
 	}
-	m.outputFullscreen = true
+	m.outputMode = outputFullscreen
 
 	for _, size := range [][2]int{{100, 30}, {80, 24}, {40, 20}, {20, 10}} {
 		content := renderDashboard(m, size[0], size[1])
 		assertTerminalFrame(t, content, size[0], size[1])
 	}
 
-	content := renderDashboard(m, 100, 30)
+	content := renderDashboard(m, 100, 40)
 	text := ansi.Strip(content)
 	for _, want := range []string{"task    output", "red", "link", "clear", "backspace", "line rewritten", "nulbyte", "decomposed cafe\u0301"} {
 		if !strings.Contains(text, want) {
@@ -78,8 +79,9 @@ func TestDynamicLabelsCannotBreakFrame(t *testing.T) {
 	m := dashboardModel()
 	module := project.NewModule(":app", "bad\t\x1b[2Jname\nline", project.KindAndroidApp, project.Variant{Name: "Debug"})
 	m.projectModel = project.NewModel([]project.Module{module})
-	m.selection = project.Target{Module: ":app", Variant: "Debug"}
-	m.runItems = []string{"Dev\tice\x1b[2J\nnext"}
+	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "Debug"}
+	m.devices = []run.Device{{Serial: "Dev\tice\x1b[2J\nnext", State: "device"}}
+	m.rebuildRunItems()
 	m.targetStates = map[targetKey]*targetState{
 		keyForSelection(m.selection): {
 			status:  actionFailure,
@@ -92,22 +94,39 @@ func TestDynamicLabelsCannotBreakFrame(t *testing.T) {
 		assertTerminalFrame(t, content, size[0], size[1])
 	}
 
-	text := ansi.Strip(renderDashboard(m, 120, 40))
-	for _, want := range []string{"bad    name line", "Dev    ice", "err    next line"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("frame missing sanitized label %q:\n%s", want, text)
+	main := ansi.Strip(renderDashboard(m, 120, 40))
+	if !strings.Contains(main, "err    next line") {
+		t.Errorf("frame missing sanitized readiness label:\n%s", main)
+	}
+	targetDrawer := m
+	targetDrawer.drawer = drawerTarget
+	targetText := ansi.Strip(renderDashboard(targetDrawer, 120, 40))
+	if !strings.Contains(targetText, "bad    name line") {
+		t.Errorf("frame missing sanitized target label:\n%s", targetText)
+	}
+	deviceDrawer := m
+	deviceDrawer.drawer = drawerDevice
+	deviceText := ansi.Strip(renderDashboard(deviceDrawer, 120, 40))
+	if !strings.Contains(deviceText, "Dev    ice") {
+		t.Errorf("frame missing sanitized device label:\n%s", deviceText)
+	}
+	for _, content := range []string{main, targetText, deviceText} {
+		for _, unwanted := range []string{"\t", "\x1b[2J"} {
+			if strings.Contains(content, unwanted) {
+				t.Errorf("frame still contains unsafe data %q", unwanted)
+			}
 		}
 	}
 }
 
-func TestPanelTitleUsesTerminalCellWidth(t *testing.T) {
-	title := "Sync · " + strings.Repeat("😀", 20)
-	content := renderPanel(panelView{title: title}, 24, 4)
-	assertTerminalFrame(t, content, 24, 4)
+func TestDividerTitleUsesTerminalCellWidth(t *testing.T) {
+	title := "Output · " + strings.Repeat("😀", 20)
+	content := renderDividerRow(24, title, "▲▼")
+	assertTerminalFrame(t, content, 24, 1)
 
-	top := ansi.Strip(strings.Split(content, "\n")[0])
-	if !strings.HasSuffix(top, "╮") {
-		t.Errorf("wide title pushed the right border out of the panel: %q", top)
+	row := ansi.Strip(content)
+	if !strings.HasSuffix(row, "┤") {
+		t.Errorf("wide title pushed the right border out of the divider: %q", row)
 	}
 }
 

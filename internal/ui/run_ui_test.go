@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"lightlaunchpad/internal/android"
+	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
 )
 
@@ -66,22 +67,31 @@ func TestRunSelectsSoleOnlineDeviceByDefault(t *testing.T) {
 		t.Fatalf("default selection = %+v", m.runSelTarget())
 	}
 
-	m.focus = areaRun
-	for i, item := range m.runTargets {
-		if item.kind == runItemAVD {
-			m.setSelection(i)
-			break
-		}
+	m = readyRunModel()
+	m.devices = []run.Device{
+		{Serial: "emulator-5554", State: "device"},
+		{Serial: "BBB", State: "device"},
 	}
-	if m.runSelTarget().kind != runItemAVD {
+	m.avds = []run.AVD{{Name: "Medium_Phone"}}
+	m.rebuildRunItems()
+	next, _ := m.Update(key("R"))
+	m = next.(Model)
+	if m.drawer != drawerDevice {
+		t.Fatal("R should open the device drawer")
+	}
+	next, _ = m.Update(specialKey(tea.KeyDown))
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyEnter))
+	m = next.(Model)
+	if m.runSelTarget().serial != "BBB" || !m.runSelManual {
 		t.Fatalf("manual selection = %+v", m.runSelTarget())
 	}
 	m.setDevices([]run.Device{
-		{Serial: "AAA", State: "unauthorized"},
 		{Serial: "emulator-5554", State: "device"},
+		{Serial: "BBB", State: "device"},
 	})
-	if m.runSelTarget().kind != runItemAVD {
-		t.Fatalf("manual AVD selection should survive refresh: %+v", m.runSelTarget())
+	if m.runSelTarget().serial != "BBB" {
+		t.Fatalf("manual selection should survive refresh: %+v", m.runSelTarget())
 	}
 }
 
@@ -101,9 +111,8 @@ func TestRunRequiresDiscovery(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("run must not start before discovery")
 	}
-	text := plain(strings.Join(m.runPanelDisplayLines(), "\n"))
-	if !strings.Contains(text, "Sync first to discover the project") {
-		t.Errorf("run panel should ask for sync first:\n%s", text)
+	if m.blocker == nil || !strings.Contains(m.blocker.reason, "Sync must discover") {
+		t.Fatalf("run before discovery should explain itself: %+v", m.blocker)
 	}
 }
 
@@ -122,9 +131,8 @@ func TestRunBlockedShowsMissingAdb(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("run must not start without adb")
 	}
-	text := plain(strings.Join(m.runPanelDisplayLines(), "\n"))
-	if !strings.Contains(text, "adb") || !strings.Contains(text, "Install platform-tools") {
-		t.Errorf("run panel should show missing adb:\n%s", text)
+	if m.blocker == nil || !strings.Contains(m.blocker.reason, "adb") || !strings.Contains(m.blocker.reason, "Install platform-tools") {
+		t.Fatalf("run should explain missing adb: %+v", m.blocker)
 	}
 }
 
@@ -132,16 +140,18 @@ func TestRunUnauthorizedDeviceExplains(t *testing.T) {
 	m := readyRunModel()
 	m.devices = []run.Device{{Serial: "R58M12345", State: "unauthorized"}}
 	m.rebuildRunItems()
-	next, cmd := m.Update(key("r"))
+	next, _ := m.Update(key("r"))
+	m = next.(Model)
+	if m.drawer != drawerDevice || m.running {
+		t.Fatalf("run should open the device drawer: drawer=%v running=%v", m.drawer, m.running)
+	}
+	next, cmd := m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
 	if m.running || cmd != nil {
 		t.Fatal("unauthorized device must not launch")
 	}
-	text := plain(strings.Join(m.runPanelDisplayLines(), "\n"))
-	for _, want := range []string{"✗", "unauthorized", "accept the debugging prompt"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("run panel missing %q:\n%s", want, text)
-		}
+	if m.drawer != drawerDevice || !strings.Contains(m.deviceNotice, "Unauthorized") || !strings.Contains(m.deviceNotice, "debugging prompt") {
+		t.Fatalf("drawer notice = %q, drawer=%v", m.deviceNotice, m.drawer)
 	}
 }
 
@@ -150,7 +160,12 @@ func TestRunAVDRequiresEmulator(t *testing.T) {
 	m.report.EmulatorPath = ""
 	m.avds = []run.AVD{{Name: "Pixel_8_API_34"}}
 	m.rebuildRunItems()
-	next, cmd := m.Update(key("r"))
+	next, _ := m.Update(key("r"))
+	m = next.(Model)
+	if m.drawer != drawerDevice {
+		t.Fatal("run should open the device drawer")
+	}
+	next, cmd := m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
 	if m.running || cmd != nil {
 		t.Fatal("AVD must not start without emulator")
@@ -188,15 +203,24 @@ func TestRunStartsForSelectedDeviceAndCancels(t *testing.T) {
 	}
 }
 
-func TestRunEnterStartsFromFocusedPanel(t *testing.T) {
+func TestRunEnterSelectsReadyDeviceInDrawer(t *testing.T) {
 	m := readyRunModel()
-	m.devices = []run.Device{{Serial: "emulator-5554", State: "device"}}
+	m.devices = []run.Device{
+		{Serial: "emulator-5554", State: "device"},
+		{Serial: "BBB", State: "device"},
+	}
 	m.rebuildRunItems()
-	m.focus = areaRun
+	next, _ := m.Update(key("R"))
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyDown))
+	m = next.(Model)
 	next, cmd := m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
-	if !m.running || cmd == nil {
-		t.Fatal("enter in run panel should start run")
+	if m.running || cmd != nil {
+		t.Fatal("selecting a ready device should not launch immediately")
+	}
+	if m.drawer != drawerNone || m.runSelTarget().serial != "BBB" || !m.runSelManual {
+		t.Fatalf("selection = %+v, drawer=%v", m.runSelTarget(), m.drawer)
 	}
 }
 
@@ -322,33 +346,54 @@ func TestRunStartsSelectedAVD(t *testing.T) {
 	m := readyRunModel()
 	m.avds = []run.AVD{{Name: "Pixel_8_API_34"}}
 	m.rebuildRunItems()
-	if m.runSelTarget().kind != runItemAVD {
-		t.Fatalf("selection = %+v", m.runSelTarget())
+	next, _ := m.Update(key("r"))
+	m = next.(Model)
+	if m.drawer != drawerDevice || m.running {
+		t.Fatalf("run with only a stopped AVD should open the device drawer: drawer=%v running=%v", m.drawer, m.running)
 	}
-	next, cmd := m.Update(key("r"))
+	next, cmd := m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
 	if !m.running || cmd == nil {
-		t.Fatal("run should start selected AVD")
+		t.Fatal("confirming a stopped AVD should start it")
 	}
 	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionRunning {
 		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 }
 
-func TestRunRefreshOnFocusAndManualRefresh(t *testing.T) {
+func TestRunDrawerRefreshAndEnvironmentRecheck(t *testing.T) {
 	m := readyRunModel()
-	m.focus = areaBuild
-	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	next, cmd := m.Update(key("R"))
 	m = next.(Model)
-	if m.focus != areaRun || cmd == nil {
-		t.Fatalf("focus = %v, cmd=%v; focusing Run should refresh", m.focus, cmd)
+	if m.drawer != drawerDevice || cmd == nil {
+		t.Fatalf("drawer = %v, cmd=%v; R should open the device drawer and refresh", m.drawer, cmd)
+	}
+	next, cmd = m.Update(key("R"))
+	m = next.(Model)
+	if m.drawer != drawerDevice || cmd == nil {
+		t.Fatalf("R inside the device drawer should refresh: drawer=%v cmd=%v", m.drawer, cmd)
 	}
 
-	m.focus = areaRun
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
+	if m.drawer != drawerEnvironment {
+		t.Fatalf("e should switch to the environment drawer, got %v", m.drawer)
+	}
 	next, cmd = m.Update(key("R"))
 	m = next.(Model)
 	if cmd == nil {
-		t.Error("R in Run panel should refresh")
+		t.Error("R inside Environment should recheck the environment")
+	}
+
+	desktop := readyRunModel()
+	desktop.applyDiscoveredModel(project.NewModel([]project.Module{
+		project.NewModule(":desktop", "desktop", project.KindDesktopApp),
+	}))
+	desktop.selection = project.Target{Module: ":desktop", Platform: project.PlatformDesktop}
+	next, cmd = desktop.Update(key("R"))
+	desktop = next.(Model)
+	if desktop.drawer != drawerNone || cmd != nil {
+		t.Fatalf("desktop R should do nothing: drawer=%v cmd=%v", desktop.drawer, cmd)
 	}
 }
 

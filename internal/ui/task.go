@@ -206,21 +206,20 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 	key := keyForSelection(target)
 	if !m.report.IsProject {
 		m.setTargetFailure(key, "Not an Android project")
-		m.syncScroll = 0
 		return nil
 	}
 	if ok, reason := m.gradleReady(target.Platform); !ok {
 		m.setTargetFailure(key, reason)
-		m.syncScroll = 0
 		return nil
 	}
 	if module, ok := m.selectedModule(); ok && !module.TargetCapabilities(target).Sync {
 		return nil
 	}
 
+	m.freezeActions()
 	m.running = true
-	m.pickerOpen = false
-	m.syncScroll = 0
+	m.closeDrawer()
+	m.blocker = nil
 	m.taskPanel = panelSync
 	m.syncRefresh = refreshDependencies
 	m.syncRun = nil
@@ -240,6 +239,7 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 		command += " --refresh-dependencies"
 	}
 	m.output = []string{command}
+	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
 	return tea.Batch(startSyncCmd(panelSync, m.report, m.projectDir, target, refreshDependencies), spinnerTickCmd())
@@ -365,9 +365,9 @@ func (m *Model) applyPhaseUpdate(update sync.PhaseUpdate) {
 func (m *Model) finishSync(res sync.Result) {
 	p := m.taskPanel
 	m.running = false
+	m.frozenActions = nil
 	m.syncRun = nil
 	m.cancelRequested = false
-	m.syncScroll = 0
 	refreshed := p == panelSync && m.syncRefresh
 	m.syncRefresh = false
 	log.Printf("task %s finished: exit=%d canceled=%v noTarget=%v duration=%v err=%v", actionName(p), res.ExitCode, res.Canceled, res.NoTarget, res.Duration, res.Err)
@@ -438,6 +438,7 @@ func (m *Model) finishSync(res sync.Result) {
 	}
 	m.targetStates[finalKey] = state
 	m.activeKey = finalKey
+	m.finishOutput(state.status == actionSuccess)
 }
 
 func (m Model) handleTaskStarted(msg taskStartedMsg) (tea.Model, tea.Cmd) {
@@ -457,10 +458,10 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 		return m, nil
 	}
 	m.running = false
+	m.frozenActions = nil
 	m.syncRun = nil
 	m.syncRefresh = false
 	m.cancelRequested = false
-	m.syncScroll = 0
 	summary := msg.err.Error()
 	key := m.activeKey
 	state := &targetState{
@@ -475,6 +476,7 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 	m.targetStates[key] = state
 	m.activeKey = key
 	m.appendOutput(summary)
+	m.finishOutput(false)
 	return m, nil
 }
 

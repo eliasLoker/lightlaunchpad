@@ -34,8 +34,8 @@ func TestBuildRequiresDiscovery(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("build must not start before discovery")
 	}
-	if m.focus != areaBuild {
-		t.Errorf("focus after b = %v, want build", m.focus)
+	if m.blocker == nil || !strings.Contains(m.blocker.reason, "Sync must discover") {
+		t.Fatalf("build before discovery should explain itself: %+v", m.blocker)
 	}
 }
 
@@ -51,9 +51,8 @@ func TestBuildBlockedShowsEnvironmentReason(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("blocked build should not start")
 	}
-	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	if !strings.Contains(text, "gradlew") || !strings.Contains(text, "Generate the Gradle wrapper") {
-		t.Errorf("build panel should show missing requirement:\n%s", text)
+	if m.blocker == nil || !strings.Contains(m.blocker.reason, "gradlew") || !strings.Contains(m.blocker.reason, "Generate the Gradle wrapper") {
+		t.Fatalf("build should explain the missing requirement: %+v", m.blocker)
 	}
 }
 
@@ -93,13 +92,12 @@ func TestBuildStartsForSelectedTarget(t *testing.T) {
 	}
 }
 
-func TestBuildEnterStartsFromFocusedPanel(t *testing.T) {
+func TestBuildEnterDoesNotStartFromMain(t *testing.T) {
 	m := readyBuildModel()
-	m.focus = areaBuild
 	next, cmd := m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
-	if !m.running || cmd == nil {
-		t.Fatal("enter in build panel should start build")
+	if m.running || cmd != nil {
+		t.Fatal("enter outside a drawer should not start build")
 	}
 }
 

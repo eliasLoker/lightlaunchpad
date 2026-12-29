@@ -18,8 +18,8 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | Task | Status | Notes |
 |------|--------|-------|
 | S0. Spike: single-frame prototype | Done | Prototype reviewed in a real terminal; layout and visual decisions recorded below |
-| S1. Drawers and Output presentation | Not started | Next task |
-| S2. Single-frame shell, responsive layout and footer | Not started | |
+| S1. Drawers and Output presentation | Done | Model and key dispatch migrated |
+| S2. Single-frame shell, responsive layout and footer | Done | Single-frame renderer, responsive header/actions/Output/drawers/footer and rendering tests |
 | S3. First-run screen, readiness and Environment | Not started | |
 | S4. Action bar states and Refresh dependencies | Not started | |
 | S5. Target drawer | Not started | |
@@ -30,9 +30,9 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S1 using the closed decisions from S0. Keep the throwaway
-prototype in `spikes/ui-simplification/` as a visual reference and remove it
-before merging the migration.
+**Next action:** start S3 on the first-run screen, readiness and Environment.
+Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
+reference and remove it before merging the migration.
 
 ## Goal
 
@@ -265,7 +265,11 @@ the open layout decisions are closed.
 
 ### S1. Replace focus state with drawers and Output presentation
 
-**Status:** Not started — next task; follow the decisions closed in S0.
+**Status:** Done — `focusArea`, panel focus mapping, the context picker and
+Setup view state are removed. Key dispatch now uses explicit drawer, Output
+mode, active action and blocker state with tests for every key transition and
+`esc` precedence. The legacy renderer was adapted minimally to read the new
+state; S2 replaces it.
 
 Rework the UI model around an explicit drawer state (none, target, device,
 environment), Output visibility (hidden, compact, expanded, full-screen) and the
@@ -281,7 +285,12 @@ key path depends on a focused permanent panel.
 
 ### S2. Single-frame shell, responsive layout and footer
 
-**Status:** Not started.
+**Status:** Done — the three-panel renderer, legacy layout modes and panel
+focus borders are replaced by the single-frame screen. Header breakpoints,
+tile and compact action bars, readiness area, Output region, drawers,
+Environment scrolling and priority footer hints are rendered from the new
+styles in `theme.go`. Rendering tests cover wide, narrow, short and resized
+screens with long content and verify exact frame bounds.
 
 Replace the three-panel renderer, layout modes and focus borders with the
 single-frame screen: header, action bar, readiness area, Output region and

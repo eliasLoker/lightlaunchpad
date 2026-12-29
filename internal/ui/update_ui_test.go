@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	"lightlaunchpad/internal/clipboard"
 	"lightlaunchpad/internal/update"
 	"lightlaunchpad/internal/version"
@@ -13,9 +15,9 @@ import (
 func TestHeaderShowsUpdateBadge(t *testing.T) {
 	m := dashboardModel()
 	m.updateLatest = "0.0.2"
-	lines := strings.Split(plain(renderHeader(m, 100)), "\n")
-	if !strings.Contains(lines[0], "↑ v0.0.2") {
-		t.Errorf("header should show update badge, got %q", lines[0])
+	text := plain(renderDashboard(m, 100, 24))
+	if !strings.Contains(text, "↑ v0.0.2") {
+		t.Errorf("header should show update badge:\n%s", text)
 	}
 }
 
@@ -23,24 +25,17 @@ func TestFooterShowsCopyUpdateHint(t *testing.T) {
 	m := dashboardModel()
 	m.updateLatest = "0.0.2"
 	for _, width := range []int{80, 100, 120} {
-		hints := m.footerHints(width)
-		if got := hintsWidth(hints); got > width {
-			t.Errorf("width %d: hints width = %d", width, got)
+		cw := width - 4
+		line := renderHints(m.footerHints(), cw)
+		if got := lipgloss.Width(line); got > cw {
+			t.Errorf("width %d: hint line width = %d", width, got)
 		}
-		var hasUpdate, hasOutput bool
-		for _, h := range hints {
-			if h.key == "u" && h.label == "copy update" {
-				hasUpdate = true
-			}
-			if h.key == "l" && h.label == "output" {
-				hasOutput = true
-			}
+		text := plain(line)
+		if !strings.Contains(text, "u copy update") {
+			t.Errorf("width %d: missing copy update hint: %q", width, text)
 		}
-		if !hasUpdate {
-			t.Errorf("width %d: missing copy update hint: %+v", width, hints)
-		}
-		if !hasOutput {
-			t.Errorf("width %d: missing output hint: %+v", width, hints)
+		if !strings.Contains(text, "l log") {
+			t.Errorf("width %d: missing log hint: %q", width, text)
 		}
 	}
 }

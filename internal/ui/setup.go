@@ -10,39 +10,37 @@ import (
 	"lightlaunchpad/internal/project"
 )
 
-func (m Model) handleSetupKey(key string) (tea.Model, tea.Cmd) {
+func (m *Model) handleEnvironmentDrawerKey(key string) tea.Cmd {
 	switch key {
-	case "e", "esc":
-		m.setupOpen = false
 	case "R":
-		return m, detectEnvCmd(m.projectDir, m.homeDir)
-	case "l":
-		m.setupOpen = false
-		m.outputFullscreen = true
-	case "pgup", "pgdown", "home", "end":
-		m.handleSetupScrollKey(key)
+		return detectEnvCmd(m.projectDir, m.homeDir)
+	case "up", "down", "pgup", "pgdown", "home", "end":
+		m.scrollEnvironmentKey(key)
 	}
-	return m, nil
+	return nil
 }
 
-func (m *Model) handleSetupScrollKey(key string) {
-	w, h := m.screenSize()
-	innerH := panelInnerH(m.bodyHeightFor(h))
+func (m *Model) scrollEnvironmentKey(key string) {
+	innerH := m.environmentViewportHeight()
 	if innerH <= 0 {
 		return
 	}
-	total := len(setupLines(*m, w))
+	total := len(m.environmentRows(m.contentWidth()))
 	maxOffset := max(total-innerH, 0)
 	page := max(innerH-1, 1)
 	switch key {
+	case "up":
+		m.envScroll = clamp(m.envScroll-1, 0, maxOffset)
+	case "down":
+		m.envScroll = clamp(m.envScroll+1, 0, maxOffset)
 	case "pgup":
-		m.setupScroll = clamp(m.setupScroll-page, 0, maxOffset)
+		m.envScroll = clamp(m.envScroll-page, 0, maxOffset)
 	case "pgdown":
-		m.setupScroll = clamp(m.setupScroll+page, 0, maxOffset)
+		m.envScroll = clamp(m.envScroll+page, 0, maxOffset)
 	case "home":
-		m.setupScroll = 0
+		m.envScroll = 0
 	case "end":
-		m.setupScroll = maxOffset
+		m.envScroll = maxOffset
 	}
 }
 
@@ -202,17 +200,4 @@ func (m Model) moduleSyncStatus(module project.Module) string {
 	default:
 		return "Sync needed"
 	}
-}
-
-func renderSetupPanel(m Model, width, height int) string {
-	lines := setupLines(m, width)
-	innerH := panelInnerH(height)
-	win := windowLines(lines, m.setupScroll, innerH)
-	return renderPanel(panelView{
-		title:   "Setup",
-		lines:   win.lines,
-		focused: true,
-		above:   win.above,
-		below:   win.below,
-	}, width, height)
 }

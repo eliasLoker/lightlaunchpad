@@ -33,42 +33,6 @@ const (
 	panelCount
 )
 
-type focusArea int
-
-const (
-	areaContext focusArea = iota
-	areaSync
-	areaBuild
-	areaRun
-	areaOutput
-	areaCount
-)
-
-func (a focusArea) actionPanel() (panel, bool) {
-	switch a {
-	case areaSync:
-		return panelSync, true
-	case areaBuild:
-		return panelBuild, true
-	case areaRun:
-		return panelRun, true
-	default:
-		return 0, false
-	}
-}
-
-func panelFocus(p panel) focusArea {
-	switch p {
-	case panelSync:
-		return areaSync
-	case panelBuild:
-		return areaBuild
-	case panelRun:
-		return areaRun
-	}
-	return areaContext
-}
-
 type splashDoneMsg struct{}
 
 type Model struct {
@@ -77,17 +41,18 @@ type Model struct {
 	projectDir string
 	homeDir    string
 
-	phase            phase
-	splashFrame      int
-	focus            focusArea
-	outputFullscreen bool
-	setupOpen        bool
+	phase       phase
+	splashFrame int
+	drawer      drawerKind
+	blocker     *blocker
 
 	runItems     []string
 	runTargets   []runItem
 	runSel       int
 	runSelKey    string
 	runSelManual bool
+	deviceCursor int
+	deviceNotice string
 	output       []string
 
 	devices       []run.Device
@@ -103,6 +68,7 @@ type Model struct {
 
 	envChecked bool
 	report     android.Report
+	envScroll  int
 
 	projectModel project.Model
 	selection    project.Target
@@ -111,17 +77,15 @@ type Model struct {
 	buildStates  map[targetKey]*buildState
 	activeKey    targetKey
 
-	pickerOpen    bool
-	contextColumn int
-	pickerIndex   int
+	targetCursor int
 
-	syncScroll   int
-	buildScroll  int
-	setupScroll  int
-	outputScroll int
-	outputFollow bool
+	outputMode       outputMode
+	fullscreenReturn outputMode
+	outputScroll     int
+	outputFollow     bool
 
 	running         bool
+	frozenActions   []actionKind
 	taskPanel       panel
 	syncRefresh     bool
 	syncRun         *sync.Run
@@ -141,7 +105,6 @@ func New(projectDir, homeDir string) Model {
 		projectDir:    projectDir,
 		homeDir:       homeDir,
 		phase:         phaseSplash,
-		focus:         areaRun,
 		selection:     project.DefaultSelection(),
 		remembered:    map[string]project.Target{},
 		targetStates:  map[targetKey]*targetState{},
@@ -263,8 +226,8 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "esc", "ctrl+c":
 			return m, m.cancelTask()
 		case "l":
-			m.outputFullscreen = !m.outputFullscreen
-		case "pgup", "pgdown", "home", "end":
+			m.toggleFullscreen()
+		case "up", "down", "pgup", "pgdown", "home", "end":
 			m.scrollOutputKey(key)
 		}
 		return m, nil
@@ -284,193 +247,55 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.copyUpdateCommand()
 	}
 
-	if m.pickerOpen {
-		return m.handlePickerKey(key)
+	if key == "esc" {
+		m.handleEscape()
+		return m, nil
 	}
 
-	if m.outputFullscreen {
+	if m.outputMode == outputFullscreen {
 		switch key {
-		case "l", "esc":
-			m.outputFullscreen = false
-		case "e":
-			m.outputFullscreen = false
-			m.setupOpen = true
-			m.setupScroll = 0
-		case "pgup", "pgdown", "home", "end":
-			m.handleScrollKey(key)
+		case "l":
+			m.toggleFullscreen()
+		case "up", "down", "pgup", "pgdown", "home", "end":
+			m.scrollOutputKey(key)
 		}
 		return m, nil
 	}
 
-	if m.setupOpen {
-		return m.handleSetupKey(key)
+	if m.drawer != drawerNone {
+		return m, m.handleDrawerKey(key)
 	}
 
 	switch key {
-	case "tab":
-		m.focus = (m.focus + 1) % areaCount
-		m.pickerOpen = false
-		if m.focus == areaRun {
-			cmd := m.refreshOnRunFocus()
-			return m, cmd
-		}
-	case "shift+tab":
-		m.focus = (m.focus + areaCount - 1) % areaCount
-		m.pickerOpen = false
-		if m.focus == areaRun {
-			cmd := m.refreshOnRunFocus()
-			return m, cmd
-		}
-	case "r":
-		m.focus = areaRun
-		return m, m.startAction(panelRun)
-	case "R":
-		if m.focus == areaRun {
-			cmd := m.refreshOnRunFocus()
-			return m, cmd
-		}
-	case "b":
-		m.focus = areaBuild
-		return m, m.startAction(panelBuild)
 	case "s":
-		m.focus = areaSync
-		return m, m.startAction(panelSync)
+		return m, m.pressAction(actionSync)
+	case "b":
+		return m, m.pressAction(actionBuild)
+	case "r":
+		return m, m.pressAction(actionRun)
 	case "d":
-		m.focus = areaSync
-		return m, m.startRefreshDependencies()
+		return m, m.pressAction(actionRefresh)
+	case "t":
+		m.toggleTargetDrawer()
+	case "R":
+		return m, m.openDeviceDrawer()
 	case "e":
-		m.setupOpen = true
-		m.setupScroll = 0
-		m.pickerOpen = false
-	case "enter":
-		if m.focus == areaContext {
-			m.openPicker()
-			return m, nil
-		}
-		if p, ok := m.focus.actionPanel(); ok {
-			return m, m.startAction(p)
-		}
-	case "left", "right":
-		if m.focus == areaContext {
-			if m.contextColumn == 0 {
-				m.contextColumn = 1
-			} else {
-				m.contextColumn = 0
-			}
-			m.pickerOpen = false
-		}
-	case "up", "down":
-		if m.focus == areaOutput {
-			m.scrollOutputKey(key)
-		} else {
-			delta := 1
-			if key == "up" {
-				delta = -1
-			}
-			m.moveSelection(delta)
-		}
-	case "pgup", "pgdown", "home", "end":
-		m.handleScrollKey(key)
+		m.toggleEnvironmentDrawer()
 	case "l":
-		m.outputFullscreen = !m.outputFullscreen
-		m.pickerOpen = false
-	case "esc":
-		if m.desktopRun != nil {
-			m.stopDesktop()
-		} else {
-			m.outputFullscreen = false
-		}
+		m.toggleFullscreen()
+	case "up", "down", "pgup", "pgdown", "home", "end":
+		m.scrollOutputKey(key)
 	}
 	return m, nil
 }
 
-func (m *Model) moveSelection(delta int) {
-	if m.focus != areaRun {
-		return
-	}
-	if delta != 0 && len(m.runItems) > 0 {
-		m.runSelManual = true
-	}
-	m.runSel = clampMove(m.runSel, delta, len(m.runItems))
-	m.syncRunSelKey()
-}
-
-func (m *Model) setSelection(index int) {
-	if m.focus != areaRun {
-		return
-	}
-	if len(m.runItems) > 0 {
-		m.runSelManual = true
-		m.runSel = clamp(index, 0, len(m.runItems)-1)
-		m.syncRunSelKey()
-	}
-}
-
-func (m *Model) handleScrollKey(key string) {
-	if m.outputFullscreen || m.focus == areaOutput {
-		m.scrollOutputKey(key)
-		return
-	}
-	innerH := m.focusInnerHeight()
-	if innerH <= 0 {
-		return
-	}
-	page := max(innerH-1, 1)
-
-	if m.focus == areaSync {
-		total := len(syncPanelLines(*m))
-		maxOffset := max(total-innerH, 0)
-		switch key {
-		case "pgup":
-			m.syncScroll = clamp(m.syncScroll-page, 0, maxOffset)
-		case "pgdown":
-			m.syncScroll = clamp(m.syncScroll+page, 0, maxOffset)
-		case "home":
-			m.syncScroll = 0
-		case "end":
-			m.syncScroll = maxOffset
-		}
-		return
-	}
-
-	if m.focus == areaBuild {
-		total := len(buildPanelLines(*m))
-		maxOffset := max(total-innerH, 0)
-		switch key {
-		case "pgup":
-			m.buildScroll = clamp(m.buildScroll-page, 0, maxOffset)
-		case "pgdown":
-			m.buildScroll = clamp(m.buildScroll+page, 0, maxOffset)
-		case "home":
-			m.buildScroll = 0
-		case "end":
-			m.buildScroll = maxOffset
-		}
-		return
-	}
-
-	if m.focus != areaRun {
-		return
-	}
-	switch key {
-	case "pgup":
-		m.moveSelection(-page)
-	case "pgdown":
-		m.moveSelection(page)
-	case "home":
-		m.setSelection(0)
-	case "end":
-		m.setSelection(len(m.runItems) - 1)
-	}
-}
-
 func (m *Model) scrollOutputKey(key string) {
-	l := m.layout()
-	innerH := panelInnerH(l.outputH)
-	if innerH <= 0 || len(m.output) == 0 {
+	innerH := m.outputViewportHeight()
+	rows := len(m.wrappedOutputRows(m.contentWidth()))
+	if innerH <= 0 || rows == 0 {
 		return
 	}
-	maxOffset := max(len(m.output)-innerH, 0)
+	maxOffset := max(rows-innerH, 0)
 	cur := m.outputScroll
 	if m.outputFollow {
 		cur = maxOffset
@@ -514,32 +339,6 @@ func (m Model) screenSize() (int, int) {
 	return w, h
 }
 
-func (m Model) bodyHeightFor(h int) int {
-	return max(h-headerHeight-1-m.contextHeightFor(h), 0)
-}
-
-func (m Model) layout() bodyLayout {
-	w, h := m.screenSize()
-	bodyH := m.bodyHeightFor(h)
-	focus := panelSync
-	if p, ok := m.focus.actionPanel(); ok {
-		focus = p
-	}
-	return computeLayout(w, bodyH, m.outputFullscreen, focus)
-}
-
-func (m Model) focusInnerHeight() int {
-	l := m.layout()
-	if m.focus == areaOutput {
-		return panelInnerH(l.outputH)
-	}
-	p, ok := m.focus.actionPanel()
-	if !ok {
-		return 0
-	}
-	return panelInnerH(l.heights[p])
-}
-
 func clampMove(current, delta, length int) int {
 	if length <= 0 {
 		return 0
@@ -561,7 +360,7 @@ func (m Model) View() tea.View {
 	if m.phase == phaseSplash {
 		content = renderSplash(w, h, m.splashFrame)
 	} else {
-		content = renderDashboard(m, w, h)
+		content = m.renderDashboard(w, h)
 	}
 
 	v := tea.NewView(content)

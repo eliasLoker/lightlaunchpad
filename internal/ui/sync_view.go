@@ -142,16 +142,3 @@ func syncPanelLines(m Model) []string {
 	}
 	return lines
 }
-
-func renderSyncPanel(m Model, width, height int) string {
-	lines := syncPanelLines(m)
-	innerH := panelInnerH(height)
-	win := windowLines(lines, m.syncScroll, innerH)
-	return renderPanel(panelView{
-		title:   syncPanelTitle(m),
-		lines:   win.lines,
-		focused: m.focus == areaSync,
-		above:   win.above,
-		below:   win.below,
-	}, width, height)
-}

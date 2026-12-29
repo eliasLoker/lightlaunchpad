@@ -1,0 +1,440 @@
+package ui
+
+import (
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"lightlaunchpad/internal/project"
+)
+
+type actionSpec struct {
+	action   actionKind
+	key      string
+	label    string
+	status   actionStatus
+	disabled bool
+}
+
+func actionKey(a actionKind) string {
+	switch a {
+	case actionSync:
+		return "s"
+	case actionBuild:
+		return "b"
+	case actionRun:
+		return "r"
+	case actionRefresh:
+		return "d"
+	}
+	return ""
+}
+
+func actionShortLabel(a actionKind) string {
+	switch a {
+	case actionSync:
+		return "Sync"
+	case actionBuild:
+		return "Build"
+	case actionRun:
+		return "Run"
+	case actionRefresh:
+		return "Refresh"
+	}
+	return "Action"
+}
+
+func (m Model) actionKinds() []actionKind {
+	if m.running && len(m.frozenActions) > 0 {
+		return append([]actionKind(nil), m.frozenActions...)
+	}
+	if !m.projectModel.TargetValid(m.selection) {
+		return []actionKind{actionSync}
+	}
+	return []actionKind{actionSync, actionBuild, actionRun, actionRefresh}
+}
+
+func (m *Model) freezeActions() {
+	if len(m.frozenActions) == 0 {
+		m.frozenActions = m.actionKinds()
+	}
+}
+
+func (m Model) actionState(a actionKind) (actionStatus, string) {
+	key := keyForSelection(m.selection)
+	switch a {
+	case actionSync, actionRefresh:
+		if st := m.targetStates[key]; st != nil {
+			return st.status, st.summary
+		}
+	case actionBuild:
+		if st := m.buildStates[key]; st != nil {
+			return st.status, st.summary
+		}
+	case actionRun:
+		if m.selection.Platform == project.PlatformDesktop {
+			if st := m.desktopStates[key]; st != nil {
+				return st.status, st.summary
+			}
+		} else if st := m.runStates[key]; st != nil {
+			return st.status, st.summary
+		}
+	}
+	return actionIdle, ""
+}
+
+func (m Model) actionSpecFor(a actionKind) actionSpec {
+	spec := actionSpec{
+		action: a,
+		key:    actionKey(a),
+		label:  actionShortLabel(a),
+	}
+	if m.running {
+		if m.activeAction() == a {
+			spec.status = actionRunning
+		} else {
+			spec.disabled = true
+		}
+		return spec
+	}
+	if ok, _ := m.actionAvailability(a); !ok {
+		spec.disabled = true
+		return spec
+	}
+	spec.status, _ = m.actionState(a)
+	return spec
+}
+
+func (m Model) actionSpecs() []actionSpec {
+	kinds := m.actionKinds()
+	specs := make([]actionSpec, 0, len(kinds))
+	for _, kind := range kinds {
+		specs = append(specs, m.actionSpecFor(kind))
+	}
+	return specs
+}
+
+func (m Model) actionLines(cw, h int) []string {
+	if h >= 16 && cw >= 72 {
+		return m.actionTiles(cw)
+	}
+	return m.actionCompactLines(cw)
+}
+
+func (m Model) actionTiles(cw int) []string {
+	specs := m.actionSpecs()
+	if len(specs) == 1 {
+		indent := "  "
+		tw := min(26, cw-2)
+		if tw < 10 {
+			indent = ""
+			tw = max(cw, 8)
+		}
+		tile := m.renderTile(specs[0], tw)
+		lines := make([]string, len(tile))
+		for i := range tile {
+			lines[i] = indent + tile[i]
+		}
+		return lines
+	}
+	if len(specs) != 4 {
+		return m.actionCompactLines(cw)
+	}
+	indent := "  "
+	gap := "  "
+	gapW := 2
+	secW := 23
+	if cw < 74 {
+		secW = 20
+	}
+	primaryW := (cw - 2 - 3*gapW - secW) / 3
+	if primaryW < 12 {
+		primaryW = 12
+	}
+	leftover := cw - 2 - 3*gapW - secW - 3*primaryW
+	if leftover > 0 {
+		secW += leftover
+	}
+	widths := []int{primaryW, primaryW, primaryW, secW}
+	tiles := make([][]string, len(specs))
+	height := 0
+	for i, spec := range specs {
+		tiles[i] = m.renderTile(spec, widths[i])
+		if len(tiles[i]) > height {
+			height = len(tiles[i])
+		}
+	}
+	lines := make([]string, height)
+	for row := 0; row < height; row++ {
+		line := indent
+		for i := range tiles {
+			if i > 0 {
+				line += Fill.Render(gap)
+			}
+			content := ""
+			if row < len(tiles[i]) {
+				content = tiles[i][row]
+			}
+			line += fitLine(content, widths[i])
+		}
+		lines[row] = line
+	}
+	return lines
+}
+
+func (m Model) renderTile(spec actionSpec, width int) []string {
+	if width < 8 {
+		return []string{renderCompactButton(spec)}
+	}
+	innerW := width - 2
+	borderStyle := TileBorderPrimary
+	baseStyle := TileBase
+	keyStyle := TileKeyPrimary
+	labelStyle := TileLabel
+	statusStyle := TileStatusBlue
+
+	switch {
+	case spec.disabled:
+		borderStyle = TileBorderDisabled
+		keyStyle = TileKeyDisabled
+		labelStyle = TileLabelDisabled
+		statusStyle = TileStatusDisabled
+	case spec.status == actionRunning:
+		borderStyle = TileBorderRunning
+		baseStyle = TileRunning
+		keyStyle = TileRunningKey
+		labelStyle = TileRunning
+		statusStyle = TileRunningStatus
+	case spec.status == actionSuccess:
+		borderStyle = TileBorderSuccess
+		keyStyle = TileKeySuccess
+		labelStyle = TileLabel
+		statusStyle = TileStatusGreen
+	case spec.status == actionFailure:
+		borderStyle = TileBorderFail
+		keyStyle = TileKeyFail
+		labelStyle = TileLabel
+		statusStyle = TileStatusRed
+	case spec.status == actionCanceled:
+		borderStyle = TileBorderCancel
+		keyStyle = TileKeyCancel
+		labelStyle = TileLabel
+		statusStyle = TileStatusOrange
+	case spec.action == actionRefresh:
+		borderStyle = TileBorderSecondary
+		keyStyle = TileKeySecondary
+		labelStyle = TileLabelSecondary
+		statusStyle = TileStatusMuted
+	}
+
+	status, tone := m.actionStatusLine(spec)
+	if spec.status != actionRunning && !spec.disabled {
+		statusStyle = tileStatusStyle(tone)
+	}
+	if spec.action == actionRefresh && spec.status == actionIdle && !spec.disabled {
+		statusStyle = TileStatusMuted
+	}
+
+	keycap := tileKeycap(spec.key)
+	label := strings.ToUpper(spec.label)
+	row1 := " " + keyStyle.Render(keycap) + " " + labelStyle.Render(label)
+	row2 := " " + statusStyle.Render(status)
+	borderTop := borderStyle.Render("╭" + strings.Repeat("─", innerW) + "╮")
+	borderBottom := borderStyle.Render("╰" + strings.Repeat("─", innerW) + "╯")
+	borderSide := borderStyle.Render("│")
+	return []string{
+		borderTop,
+		borderSide + fillTile(row1, innerW, baseStyle) + borderSide,
+		borderSide + fillTile(row2, innerW, baseStyle) + borderSide,
+		borderBottom,
+	}
+}
+
+func tileKeycap(key string) string {
+	upper := strings.ToUpper(key)
+	if len([]rune(upper)) == 1 {
+		return " " + upper + " "
+	}
+	return upper
+}
+
+func tileStatusStyle(kind textKind) lipgloss.Style {
+	switch kind {
+	case textOK:
+		return TileStatusGreen
+	case textWarning:
+		return TileStatusOrange
+	case textError:
+		return TileStatusRed
+	case textMuted:
+		return TileStatusMuted
+	}
+	return TileStatusBlue
+}
+
+func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
+	if spec.disabled {
+		if m.running {
+			return "locked", textMuted
+		}
+		return "blocked", textMuted
+	}
+	switch spec.status {
+	case actionRunning:
+		return "running…", textWarning
+	case actionSuccess:
+		switch spec.action {
+		case actionSync:
+			return "✓ synced", textOK
+		case actionBuild:
+			return "✓ built", textOK
+		case actionRun:
+			return "✓ launched", textOK
+		case actionRefresh:
+			return "✓ refreshed", textOK
+		}
+		return "✓ done", textOK
+	case actionFailure:
+		return "✗ failed", textError
+	case actionCanceled:
+		return "■ cancelled", textWarning
+	}
+	switch spec.action {
+	case actionSync:
+		if len(m.projectModel.Modules) == 0 {
+			return "● discover", textAccent
+		}
+		return "! needs sync", textWarning
+	case actionBuild:
+		return "○ not built", textMuted
+	case actionRun:
+		return m.runTileStatus()
+	case actionRefresh:
+		return "dependencies", textMuted
+	}
+	return "● ready", textAccent
+}
+
+func (m Model) runTileStatus() (string, textKind) {
+	if m.selection.Platform == project.PlatformDesktop {
+		if m.desktopRun != nil {
+			return "● running", textWarning
+		}
+		return "● ready", textAccent
+	}
+	if item, ok := m.selectedRunItem(); ok && item.kind == runItemDevice && item.state == "device" {
+		return "● " + runItemDisplayName(item), textAccent
+	}
+	if len(m.readyDeviceIndexes()) > 0 {
+		return "! choose device", textWarning
+	}
+	if len(m.runTargets) > 0 {
+		return "! no ready device", textWarning
+	}
+	return "✗ no device", textError
+}
+
+func fillTile(text string, width int, base lipgloss.Style) string {
+	if width <= 0 {
+		return ""
+	}
+	if ansi.StringWidth(text) > width {
+		text = ansi.Truncate(text, width, "…")
+	}
+	gap := width - ansi.StringWidth(text)
+	if gap < 0 {
+		gap = 0
+	}
+	return text + base.Render(strings.Repeat(" ", gap))
+}
+
+func (m Model) actionCompactLines(cw int) []string {
+	specs := m.actionSpecs()
+	indent := "  "
+	gap := "  "
+	if cw < 46 {
+		indent = ""
+	}
+	indentW := ansi.StringWidth(indent)
+	gapW := ansi.StringWidth(gap)
+	lines := []string{}
+	cur := indent
+	curW := indentW
+	has := false
+	for _, spec := range specs {
+		btn := renderCompactButton(spec)
+		bw := ansi.StringWidth(btn)
+		if has && curW+gapW+bw > cw {
+			lines = append(lines, cur)
+			cur = indent
+			curW = indentW
+			has = false
+		}
+		if has {
+			cur += Fill.Render(gap)
+			curW += gapW
+		}
+		cur += btn
+		curW += bw
+		has = true
+	}
+	if has {
+		lines = append(lines, cur)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, "")
+	}
+	return lines
+}
+
+func renderCompactButton(spec actionSpec) string {
+	keyStyle := CompactKeyPrimary
+	btnStyle := CompactBtnPrimary
+	label := compactButtonLabel(spec)
+	switch {
+	case spec.disabled:
+		keyStyle = CompactKeyDisabled
+		btnStyle = CompactBtnDisabled
+	case spec.status == actionRunning:
+		keyStyle = CompactKeyRunning
+		btnStyle = CompactBtnRunning
+	case spec.status == actionSuccess:
+		keyStyle = CompactKeySuccess
+		btnStyle = CompactBtnSuccess
+	case spec.status == actionFailure:
+		keyStyle = CompactKeyFail
+		btnStyle = CompactBtnFail
+	case spec.status == actionCanceled:
+		keyStyle = CompactKeyCancel
+		btnStyle = CompactBtnCancel
+	case spec.action == actionRefresh:
+		keyStyle = CompactKeySecondary
+		btnStyle = CompactBtnSecondary
+	}
+	return keyStyle.Render(tileKeycap(spec.key)) + btnStyle.Render(" "+label+" ")
+}
+
+func compactButtonLabel(spec actionSpec) string {
+	base := strings.ToUpper(spec.label)
+	switch spec.action {
+	case actionRefresh:
+		base = "REFRESH DEPS"
+	case actionRun:
+		base = "RUN"
+	}
+	if spec.disabled {
+		return base
+	}
+	switch spec.status {
+	case actionRunning:
+		return base + "…"
+	case actionSuccess:
+		return base + " ✓"
+	case actionFailure:
+		return base + " ✗"
+	case actionCanceled:
+		return base + " ■"
+	}
+	return base
+}

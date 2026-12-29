@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
@@ -159,7 +158,7 @@ func TestSetupViewScrolls(t *testing.T) {
 
 	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
 	m = next.(Model)
-	if m.setupScroll == 0 {
+	if m.envScroll == 0 {
 		t.Fatal("end should scroll setup view")
 	}
 	after := plain(renderDashboard(m, 60, 16))
@@ -175,7 +174,7 @@ func TestOutputFollowsTailAndScrollsFullscreen(t *testing.T) {
 		m.output = append(m.output, "line "+string(rune('a'+i)))
 	}
 	m.width, m.height = 80, 24
-	m.outputFullscreen = true
+	m.outputMode = outputFullscreen
 
 	text := plain(renderDashboard(m, 80, 24))
 	if !strings.Contains(text, "line t") {
@@ -208,13 +207,20 @@ func TestOutputPanelShowsMoreLinesAndScrollsInPlace(t *testing.T) {
 		m.output = append(m.output, fmt.Sprintf("log %02d", i))
 	}
 	m.width, m.height = 80, 24
-	m.focus = areaOutput
+	viewport := m.computeScreenPlan(80, 24).outputViewport
+	if viewport < 2 {
+		t.Fatalf("output viewport = %d", viewport)
+	}
 
 	text := plain(renderDashboard(m, 80, 24))
-	if !strings.Contains(text, "log 24") || !strings.Contains(text, "log 30") {
-		t.Errorf("output panel should show the tail with more lines:\n%s", text)
+	if !strings.Contains(text, "log 30") {
+		t.Errorf("output panel should show the tail:\n%s", text)
 	}
-	if strings.Contains(text, "log 23") {
+	firstVisible := 30 - viewport + 1
+	if !strings.Contains(text, fmt.Sprintf("log %02d", firstVisible)) {
+		t.Errorf("output panel should show line %d:\n%s", firstVisible, text)
+	}
+	if firstVisible > 1 && strings.Contains(text, fmt.Sprintf("log %02d", firstVisible-1)) {
 		t.Errorf("output panel should not show lines above the viewport:\n%s", text)
 	}
 
@@ -224,7 +230,7 @@ func TestOutputPanelShowsMoreLinesAndScrollsInPlace(t *testing.T) {
 		t.Fatal("pgup should detach output from tail")
 	}
 	text = plain(renderDashboard(m, 80, 24))
-	if strings.Contains(text, "log 30") || !strings.Contains(text, "log 23") {
+	if strings.Contains(text, "log 30") {
 		t.Errorf("pgup should scroll output panel in place:\n%s", text)
 	}
 
@@ -241,7 +247,6 @@ func TestRunningTaskScrollsOutputFromAnyFocus(t *testing.T) {
 		m.output = append(m.output, fmt.Sprintf("log %02d", i))
 	}
 	m.width, m.height = 80, 24
-	m.focus = areaRun
 	m.running = true
 
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
@@ -266,9 +271,8 @@ func TestStartSyncBlockedShowsReason(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("blocked sync should not start")
 	}
-	state := m.targetStates[keyForSelection(m.selection)]
-	if state == nil || state.status != actionFailure || !strings.Contains(state.summary, "gradlew") {
-		t.Errorf("sync state = %+v", state)
+	if m.blocker == nil || !strings.Contains(m.blocker.reason, "gradlew") || !strings.Contains(m.blocker.reason, "Generate the Gradle wrapper") {
+		t.Errorf("sync blocker = %+v", m.blocker)
 	}
 }
 
@@ -294,8 +298,8 @@ func TestStartSyncLocksActionsWhileRunning(t *testing.T) {
 
 	next, _ = m.Update(key("b"))
 	m = next.(Model)
-	if m.focus != areaSync {
-		t.Errorf("action keys must be ignored while running, focus = %v", m.focus)
+	if m.activeAction() != actionSync {
+		t.Errorf("action keys must be ignored while running, active = %v", m.activeAction())
 	}
 
 	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
@@ -307,6 +311,7 @@ func TestStartSyncLocksActionsWhileRunning(t *testing.T) {
 
 func TestRefreshDependenciesStartsSyncWithRefreshFlag(t *testing.T) {
 	m := dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
@@ -315,8 +320,8 @@ func TestRefreshDependenciesStartsSyncWithRefreshFlag(t *testing.T) {
 	if !m.running || cmd == nil {
 		t.Fatal("refresh dependencies should start")
 	}
-	if m.focus != areaSync || !m.syncRefresh {
-		t.Errorf("focus = %v, syncRefresh = %v", m.focus, m.syncRefresh)
+	if m.activeAction() != actionRefresh || !m.syncRefresh {
+		t.Errorf("active = %v, syncRefresh = %v", m.activeAction(), m.syncRefresh)
 	}
 	wantCommand := "$ ./gradlew llpSync --console=plain --refresh-dependencies"
 	if len(m.output) != 1 || m.output[0] != wantCommand {
@@ -493,7 +498,7 @@ func TestLongLinesStayInsidePanels(t *testing.T) {
 func TestOutputWrapsLongLines(t *testing.T) {
 	m := dashboardModel()
 	m.output = []string{"$ adb -s emulator-5554 shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.example/.MainActivity"}
-	m.outputFullscreen = true
+	m.outputMode = outputFullscreen
 	text := plain(renderDashboard(m, 40, 20))
 	for _, want := range []string{"$ adb", "resolve-activity", "LAUNCHER", "com.example/.MainActivity"} {
 		if !strings.Contains(text, want) {
@@ -505,7 +510,7 @@ func TestOutputWrapsLongLines(t *testing.T) {
 func TestLongOutputFullscreenStaysInBounds(t *testing.T) {
 	m := dashboardModel()
 	m.output = []string{strings.Repeat("word ", 300), "tab\there"}
-	m.outputFullscreen = true
+	m.outputMode = outputFullscreen
 	for _, size := range [][2]int{{80, 24}, {40, 20}, {20, 10}} {
 		content := renderDashboard(m, size[0], size[1])
 		assertScreenSize(t, content, size[0], size[1])
@@ -525,35 +530,29 @@ func narrowProjectModel() project.Model {
 	})
 }
 
-func TestNarrowContextKeepsSetupSummary(t *testing.T) {
+func TestNarrowHeaderStaysInBounds(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
 	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	m.updateLatest = "9.9.9"
 	report := readyReport()
 	report.Checks[1].OK = false
 	next, _ := m.Update(envMsg{report: report})
 	m = next.(Model)
 
 	for _, width := range []int{80, 60, 40, 30, 20} {
-		line := plain(m.contextLine(width))
-		if got := lipgloss.Width(line); got != width {
-			t.Errorf("width %d: context width = %d", width, got)
-		}
-		if !strings.Contains(line, "Setup ✗ 1") {
-			t.Errorf("width %d: setup summary missing: %q", width, line)
-		}
 		content := renderDashboard(m, width, 16)
 		assertScreenSize(t, content, width, 16)
 	}
 }
 
-func TestNarrowSetupUsesCompactModuleRows(t *testing.T) {
+func TestNarrowTargetDrawerUsesCompactRows(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
 	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	next, _ = m.Update(key("e"))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
 
 	for _, size := range [][2]int{{80, 24}, {60, 24}, {50, 20}, {40, 20}, {30, 12}} {
@@ -561,35 +560,31 @@ func TestNarrowSetupUsesCompactModuleRows(t *testing.T) {
 		assertScreenSize(t, content, size[0], size[1])
 	}
 
-	text := plain(renderDashboard(m, 50, 24))
+	text := plain(renderDashboard(m, 80, 24))
 	for _, want := range []string{
-		":feature:very-long-module-name",
+		"very-long-module-name",
 		"Android app",
-		"Sync needed",
-		"Variants:",
 		"FreeDebug",
 		"PaidRelease",
-		":desktop",
+		"desktop",
 		"Desktop app",
 	} {
 		if !strings.Contains(text, want) {
-			t.Errorf("narrow setup missing %q:\n%s", want, text)
+			t.Errorf("narrow target drawer missing %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestNarrowPickerStaysInBounds(t *testing.T) {
+func TestNarrowTargetDrawerStaysInBounds(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
 	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	m.focus = areaContext
-	m.contextColumn = contextColumnVariant
-	next, _ = m.Update(specialKey(tea.KeyEnter))
+	next, _ = m.Update(key("t"))
 	m = next.(Model)
-	if !m.pickerOpen {
-		t.Fatal("picker should open")
+	if m.drawer != drawerTarget {
+		t.Fatal("target drawer should open")
 	}
 	for _, size := range [][2]int{{60, 24}, {40, 20}, {30, 12}, {20, 8}} {
 		content := renderDashboard(m, size[0], size[1])

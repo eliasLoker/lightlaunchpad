@@ -1,12 +1,19 @@
 package ui
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"lightlaunchpad/internal/android"
+	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/run"
+	"lightlaunchpad/internal/sync"
 	"lightlaunchpad/internal/version"
 )
 
@@ -16,11 +23,38 @@ func plain(s string) string {
 	return ansiPattern.ReplaceAllString(s, "")
 }
 
+func plainStyled(lines []styledText) string {
+	parts := make([]string, len(lines))
+	for i, line := range lines {
+		parts[i] = styleText(line)
+	}
+	return plain(strings.Join(parts, "\n"))
+}
+
 func dashboardModel() Model {
 	m := New("/Users/dev/projects/app", "/Users/dev")
 	m.phase = phaseDashboard
 	m.output = []string{"> :app:assembleDebug", "BUILD SUCCESSFUL in 4s"}
+	m.outputMode = outputExpanded
 	return m
+}
+
+func richModel() Model {
+	m := dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
+	next, _ := m.Update(envMsg{report: readyRunReport()})
+	m = next.(Model)
+	m.devices = []run.Device{{Serial: "emulator-5554", State: "device"}}
+	m.avdNames = map[string]string{"emulator-5554": "Pixel 8"}
+	m.rebuildRunItems()
+	m.updateLatest = "0.4.0"
+	m.output = []string{"$ ./gradlew :app:assembleDebug", "BUILD SUCCESSFUL in 12s"}
+	m.outputMode = outputCompact
+	return m
+}
+
+func styledLinesContent(lines []string) string {
+	return plain(strings.Join(lines, "\n"))
 }
 
 func assertScreenSize(t *testing.T, content string, w, h int) {
@@ -51,172 +85,562 @@ func TestSplashFillsTerminal(t *testing.T) {
 }
 
 func TestDashboardFillsTerminal(t *testing.T) {
-	for _, size := range [][2]int{{120, 40}, {100, 30}, {80, 24}, {60, 24}, {40, 20}} {
+	sizes := [][2]int{{140, 48}, {120, 40}, {100, 30}, {80, 24}, {60, 24}, {40, 20}, {20, 8}, {20, 5}, {10, 4}, {4, 4}, {3, 3}, {2, 2}}
+	for _, size := range sizes {
 		w, h := size[0], size[1]
-		m := dashboardModel()
+		m := richModel()
 		content := renderDashboard(m, w, h)
 		assertScreenSize(t, content, w, h)
 		text := plain(content)
-		for _, want := range []string{"Run", "Build", "Sync", "Output", "q quit"} {
-			if !strings.Contains(text, want) {
-				t.Errorf("%dx%d dashboard missing %q", w, h, want)
+		if strings.Contains(text, "╭─ Sync") || strings.Contains(text, "╭─ Build") || strings.Contains(text, "╭─ Run") {
+			t.Errorf("%dx%d still renders legacy panels", w, h)
+		}
+		if w >= 4 && h >= 2 {
+			lines := strings.Split(text, "\n")
+			if !strings.HasPrefix(lines[0], "╭") || !strings.HasSuffix(lines[0], "╮") {
+				t.Errorf("%dx%d missing top border: %q", w, h, lines[0])
+			}
+			if !strings.HasPrefix(lines[h-1], "╰") || !strings.HasSuffix(lines[h-1], "╯") {
+				t.Errorf("%dx%d missing bottom border: %q", w, h, lines[h-1])
 			}
 		}
 	}
 }
 
-func TestDashboardFitsTinyHeights(t *testing.T) {
-	for _, size := range [][2]int{{40, 6}, {20, 5}, {20, 4}, {20, 3}} {
-		content := renderDashboard(dashboardModel(), size[0], size[1])
+func TestDashboardDefaultSize(t *testing.T) {
+	m := richModel()
+	content := m.View().Content
+	assertScreenSize(t, content, 80, 24)
+	if !strings.Contains(plain(content), "LightLaunchpad") {
+		t.Fatal("default view should render the brand header")
+	}
+}
+
+func TestHeaderBreakpoints(t *testing.T) {
+	m := richModel()
+	m.projectDir = "/Users/dev/projects/app"
+	m.homeDir = "/Users/dev"
+	m.updateLatest = "0.4.0"
+
+	wide := strings.Split(plain(renderDashboard(m, 100, 24)), "\n")
+	if !strings.Contains(wide[2], "LightLaunchpad") || !strings.Contains(wide[3], version.Label()) || !strings.Contains(wide[4], "~/projects/app") {
+		t.Fatalf("full lockup rows incorrect: %q %q %q", wide[2], wide[3], wide[4])
+	}
+	if strings.Contains(wide[1], "LightLaunchpad") || strings.Contains(wide[1], version.Label()) {
+		t.Fatalf("full header should start with a blank row: %q", wide[1])
+	}
+	if !strings.Contains(wide[5], "↑ v0.4.0") || !strings.Contains(wide[5], ":app · Debug") {
+		t.Fatalf("full header meta row = %q", wide[5])
+	}
+
+	medium := strings.Split(plain(renderDashboard(m, 100, 18)), "\n")
+	if !strings.Contains(medium[1], "LightLaunchpad") || !strings.Contains(medium[4], "↑ v0.4.0") {
+		t.Fatalf("medium header should start with the lockup: %q %q", medium[1], medium[4])
+	}
+
+	compact := strings.Split(plain(renderDashboard(m, 80, 12)), "\n")
+	line := compact[1]
+	for _, want := range []string{"LLP", "~/projects/app", version.Label(), "↑ v0.4.0", ":app · Debug"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("compact header missing %q: %q", want, line)
+		}
+	}
+
+	short := strings.Split(plain(renderDashboard(m, 80, 6)), "\n")
+	if strings.Contains(short[1], "LLP") || strings.Contains(short[1], "LightLaunchpad") {
+		t.Fatalf("header should be hidden on very short terminals: %q", short[1])
+	}
+	if !strings.Contains(plain(renderDashboard(m, 80, 6)), "SYNC") {
+		t.Fatal("actions should remain visible when the header is hidden")
+	}
+}
+
+func TestShortTerminalKeepsBlockerVisible(t *testing.T) {
+	m := richModel()
+	m.setBlocker(blocker{
+		title:  "Build blocked",
+		reason: "gradlew: Generate the Gradle wrapper",
+		fix:    "Install the Gradle wrapper, then recheck in Environment (e)",
+	})
+	content := renderDashboard(m, 80, 6)
+	assertScreenSize(t, content, 80, 6)
+	text := plain(content)
+	for _, want := range []string{"Build blocked", "gradlew", "Fix:", "Install the Gradle wrapper"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("short screen missing blocker text %q:\\n%s", want, text)
+		}
+	}
+}
+
+func TestActionBarTilesAndCompactButtons(t *testing.T) {
+	m := richModel()
+	tiles := styledLinesContent(m.actionLines(96, 24))
+	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH", "dependencies"} {
+		if !strings.Contains(tiles, want) {
+			t.Errorf("wide action tiles missing %q:\\n%s", want, tiles)
+		}
+	}
+	if strings.Count(tiles, "╭") < 4 {
+		t.Errorf("wide screen should render four action tiles:\\n%s", tiles)
+	}
+
+	compact := styledLinesContent(m.actionLines(56, 14))
+	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH DEPS"} {
+		if !strings.Contains(compact, want) {
+			t.Errorf("compact buttons missing %q:\\n%s", want, compact)
+		}
+	}
+
+	narrow := m.actionLines(26, 24)
+	if len(narrow) < 2 {
+		t.Fatalf("narrow action buttons should wrap: %q", styledLinesContent(narrow))
+	}
+	for _, line := range narrow {
+		if lipgloss.Width(line) > 26 {
+			t.Errorf("narrow action line exceeds width: %q", plain(line))
+		}
+	}
+	if !strings.HasPrefix(plain(narrow[0]), " S") || strings.HasPrefix(plain(narrow[0]), "   ") {
+		t.Errorf("action indent should be removed below 46 columns: %q", plain(narrow[0]))
+	}
+	joined := styledLinesContent(narrow)
+	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH DEPS"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("wrapped compact buttons missing %q:\\n%s", want, joined)
+		}
+	}
+}
+
+func TestFirstRunShowsOnlySync(t *testing.T) {
+	m := dashboardModel()
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	lines := styledLinesContent(m.actionLines(100, 24))
+	if !strings.Contains(lines, "SYNC") {
+		t.Fatalf("first run should show Sync:\\n%s", lines)
+	}
+	for _, unwanted := range []string{"BUILD", "RUN", "REFRESH"} {
+		if strings.Contains(lines, unwanted) {
+			t.Errorf("first run should not show %q:\\n%s", unwanted, lines)
+		}
+	}
+	text := plain(renderDashboard(m, 100, 24))
+	if !strings.Contains(text, "SYNC") || strings.Contains(text, "REFRESH") {
+		t.Errorf("first-run screen actions incorrect:\\n%s", text)
+	}
+}
+
+func TestActionSetFrozenWhileTaskRuns(t *testing.T) {
+	m := dashboardModel()
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	next, _ = m.Update(key("s"))
+	m = next.(Model)
+	m.syncRun = &sync.Run{}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventModel, Model: sampleModel()}, ok: true})
+	m = next.(Model)
+	if kinds := m.actionKinds(); len(kinds) != 1 || kinds[0] != actionSync {
+		t.Fatalf("action set changed during task: %v", kinds)
+	}
+	text := plain(renderDashboard(m, 120, 40))
+	for _, unwanted := range []string{"BUILD", "RUN", "REFRESH"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("running first Sync should not show %q:\\n%s", unwanted, text)
+		}
+	}
+	done := sync.Result{
+		Succeeded: true,
+		Duration:  1500 * time.Millisecond,
+		Target:    project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"},
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &done}, ok: true})
+	m = next.(Model)
+	text = plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"BUILD", "RUN", "REFRESH"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("discovered actions missing %q after Sync:\\n%s", want, text)
+		}
+	}
+}
+
+func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
+	m := richModel()
+	next, _ := m.Update(key("b"))
+	m = next.(Model)
+	m.buildRun = nil
+	specs := m.actionSpecs()
+	if len(specs) != 4 {
+		t.Fatalf("action specs = %d, want 4", len(specs))
+	}
+	for _, spec := range specs {
+		if spec.action == actionBuild {
+			if spec.disabled || spec.status != actionRunning {
+				t.Fatalf("active build spec = %+v", spec)
+			}
+			continue
+		}
+		if !spec.disabled {
+			t.Fatalf("non-active action %v should be disabled: %+v", spec.action, spec)
+		}
+	}
+	text := plain(renderDashboard(m, 100, 24))
+	if !strings.Contains(text, "running…") || strings.Count(text, "locked") < 3 {
+		t.Errorf("running screen should show active task and locked actions:\\n%s", text)
+	}
+}
+
+func TestReadinessAndBlockerRendering(t *testing.T) {
+	m := discoveredAndroidModel()
+	report := readyRunReport()
+	report.Checks[1] = android.Check{ID: android.CheckGradlew, Label: "gradlew", OK: false, Hint: "Generate the Gradle wrapper"}
+	next, _ := m.Update(envMsg{report: report})
+	m = next.(Model)
+	next, _ = m.Update(key("b"))
+	m = next.(Model)
+
+	for _, size := range [][2]int{{100, 30}, {80, 24}, {50, 18}} {
+		content := renderDashboard(m, size[0], size[1])
+		assertScreenSize(t, content, size[0], size[1])
+		text := plain(content)
+		for _, want := range []string{"Build blocked", "gradlew", "wrapper", "Fix:"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%dx%d readiness missing %q:\\n%s", size[0], size[1], want, text)
+			}
+		}
+		if strings.Contains(text, "Fix: Fix") {
+			t.Error("readiness duplicated the Fix label")
+		}
+	}
+
+	m.setBlocker(blocker{
+		title:  "Unavailable",
+		reason: strings.Repeat("very-long-blocker-reason ", 12),
+		fix:    strings.Repeat("very-long-fix-instruction ", 12),
+	})
+	for _, size := range [][2]int{{60, 20}, {40, 16}, {20, 10}} {
+		content := renderDashboard(m, size[0], size[1])
 		assertScreenSize(t, content, size[0], size[1])
 	}
 }
 
-func TestDashboardDefaultSize(t *testing.T) {
+func TestOutputRegions(t *testing.T) {
 	m := dashboardModel()
-	content := m.View().Content
-	assertScreenSize(t, content, 80, 24)
-}
-
-func TestDashboardPlaceholders(t *testing.T) {
-	m := dashboardModel()
-	content := renderDashboard(m, 100, 30)
-	for _, want := range []string{"No devices yet", "Debug", "Setup", "Sync needed", "BUILD SUCCESSFUL"} {
-		if !strings.Contains(content, want) {
-			t.Errorf("dashboard missing %q", want)
-		}
-	}
-}
-
-func TestDashboardEmptyOutputPlaceholder(t *testing.T) {
-	m := dashboardModel()
-	m.output = nil
-	content := renderDashboard(m, 100, 30)
-	if !strings.Contains(content, "No output yet") {
-		t.Error("empty output should show placeholder")
-	}
-}
-
-func TestFooterHintsFit(t *testing.T) {
-	m := dashboardModel()
-	for _, width := range []int{80, 60, 40, 32} {
-		hints := m.footerHints(width)
-		if got := hintsWidth(hints); got > width {
-			t.Errorf("width %d: hints width = %d", width, got)
-		}
-		if len(hints) == 0 || hints[len(hints)-1].label != "quit" {
-			t.Errorf("width %d: quit hint must always be present", width)
-		}
-	}
-	var hasOutput, hasRefreshDeps bool
-	for _, h := range m.footerHints(80) {
-		if h.key == "l" && h.label == "output" {
-			hasOutput = true
-		}
-		if h.key == "d" && h.label == "refresh deps" {
-			hasRefreshDeps = true
-		}
-	}
-	if !hasOutput {
-		t.Error("80-column footer should keep the output hint")
-	}
-	if !hasRefreshDeps {
-		t.Error("80-column footer should keep the refresh deps hint")
+	m.outputMode = outputHidden
+	hidden := plain(renderDashboard(m, 80, 24))
+	if strings.Contains(hidden, "Output") || strings.Contains(hidden, "BUILD SUCCESSFUL") {
+		t.Errorf("hidden output should not render:\\n%s", hidden)
 	}
 
-	var hasDevices bool
-	for _, h := range m.footerHints(120) {
-		if h.key == "R" && h.label == "devices" {
-			hasDevices = true
-		}
-		if h.key == "R" && h.label == "refresh" {
-			t.Error("dashboard footer should not label R as refresh")
-		}
-	}
-	if !hasDevices {
-		t.Error("Run-focused footer should show the devices refresh hint")
-	}
-
-	m.focus = areaOutput
-	for _, h := range m.footerHints(120) {
-		if h.key == "R" {
-			t.Error("R hint should not be shown when another panel is focused")
-		}
-	}
-
-	m.focus = areaOutput
-	var hasScroll bool
-	for _, h := range m.footerHints(80) {
-		if h.key == "pgup/pgdn" && h.label == "scroll" {
-			hasScroll = true
-		}
-	}
-	if !hasScroll {
-		t.Error("focused output footer should show the scroll hint")
-	}
-}
-
-func TestOutputFullscreenRendersOnlyOutput(t *testing.T) {
-	m := dashboardModel()
-	m.outputFullscreen = true
+	m.output = []string{"$ ./gradlew :app:assembleDebug", "line 1", "line 2", "line 3", "line 4", "line 5"}
+	m.outputMode = outputCompact
 	content := renderDashboard(m, 80, 24)
+	lines := strings.Split(plain(content), "\n")
+	if !strings.Contains(lines[20], "line 5") || !strings.Contains(lines[19], "line 4") {
+		t.Errorf("compact tail should sit above the footer: %q %q", lines[19], lines[20])
+	}
+	compact := strings.Join(lines, "\n")
+	if strings.Contains(compact, "line 3") {
+		t.Errorf("compact output should show only the last lines:\\n%s", compact)
+	}
+	if !strings.Contains(compact, "Output") {
+		t.Error("compact output missing its divider label")
+	}
+
+	oneLine := renderDashboard(m, 100, 7)
+	oneText := plain(oneLine)
+	if !strings.Contains(oneText, "line 5") || strings.Contains(oneText, "line 4") {
+		t.Errorf("tight compact output should show one line:\\n%s", oneText)
+	}
+	assertScreenSize(t, oneLine, 100, 7)
+
+	m.output = nil
+	for i := 1; i <= 12; i++ {
+		m.output = append(m.output, fmt.Sprintf("line %02d", i))
+	}
+	m.outputMode = outputExpanded
+	expandedPlan := m.computeScreenPlan(80, 24)
+	content = renderDashboard(m, 80, 24)
 	assertScreenSize(t, content, 80, 24)
-	text := plain(content)
-	if !strings.Contains(text, "Output") {
-		t.Error("fullscreen output missing title")
+	expanded := plain(content)
+	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 03") || !strings.Contains(expanded, "▲") {
+		t.Errorf("expanded output should scroll to the tail with an overflow marker:\\n%s", expanded)
 	}
-	if strings.Contains(text, "Build") {
-		t.Error("fullscreen output should not render action panels")
+	if expandedPlan.outputViewport < 3 {
+		t.Fatalf("expanded output viewport = %d", expandedPlan.outputViewport)
 	}
-	if !strings.Contains(text, "l back") {
-		t.Error("fullscreen footer should include close hint")
+
+	m.output = nil
+	for i := 1; i <= 40; i++ {
+		m.output = append(m.output, fmt.Sprintf("log %02d", i))
+	}
+	m.outputMode = outputExpanded
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = next.(Model)
+	scrolled := plain(renderDashboard(m, 80, 24))
+	if !strings.Contains(scrolled, "▲▼") {
+		t.Errorf("scrolled output should show both overflow markers:\\n%s", scrolled)
+	}
+
+	m.outputMode = outputFullscreen
+	fullPlan := m.computeScreenPlan(80, 24)
+	full := plain(renderDashboard(m, 80, 24))
+	if !strings.Contains(full, "Output · full-screen") || !strings.Contains(full, "LightLaunchpad") {
+		t.Errorf("fullscreen output missing header or label:\\n%s", full)
+	}
+	if strings.Contains(full, "REFRESH") || strings.Contains(full, "SYNC") {
+		t.Errorf("fullscreen output should replace the action area:\\n%s", full)
+	}
+	if fullPlan.outputViewport <= expandedPlan.outputViewport {
+		t.Errorf("fullscreen viewport = %d, expanded = %d", fullPlan.outputViewport, expandedPlan.outputViewport)
 	}
 }
 
-func TestHeaderInfoMatchesMarkHeight(t *testing.T) {
-	m := dashboardModel()
-	lines := strings.Split(plain(renderHeader(m, 100)), "\n")
-	if len(lines) != headerHeight {
-		t.Fatalf("header lines = %d, want %d", len(lines), headerHeight)
-	}
-	if !strings.Contains(lines[0], "LightLaunchpad") || strings.Contains(lines[0], version.Label()) {
-		t.Errorf("title should be alone on the first row, got %q", lines[0])
-	}
-	if !strings.Contains(lines[1], version.Label()) || strings.Contains(lines[1], "~/projects/app") {
-		t.Errorf("version should be alone on the second row, got %q", lines[1])
-	}
-	if !strings.Contains(lines[2], "~/projects/app") || strings.Contains(lines[2], version.Label()) {
-		t.Errorf("path should be alone on the third row, got %q", lines[2])
-	}
-}
+func TestSelectionDrawersReplaceActionsAndKeepOutput(t *testing.T) {
+	m := richModel()
+	m.output = []string{"task finished", "ok"}
+	m.outputMode = outputCompact
 
-func TestDashboardPanelOrder(t *testing.T) {
-	m := dashboardModel()
-	text := plain(renderDashboard(m, 100, 30))
-	syncAt := strings.Index(text, "╭─ Sync ")
-	buildAt := strings.Index(text, "╭─ Build ")
-	runAt := strings.Index(text, "╭─ Run ")
-	if syncAt < 0 || buildAt < 0 || runAt < 0 {
-		t.Fatalf("panels missing: sync=%d build=%d run=%d", syncAt, buildAt, runAt)
-	}
-	if !(syncAt < buildAt && buildAt < runAt) {
-		t.Errorf("panel order sync=%d build=%d run=%d, want sync < build < run", syncAt, buildAt, runAt)
-	}
-	if strings.Index(plain(renderDashboard(m, 100, 30)), "s sync") > strings.Index(plain(renderDashboard(m, 100, 30)), "r run") {
-		t.Error("footer hints should follow panel order")
-	}
-}
-
-func TestNarrowDashboardStacksPanels(t *testing.T) {
-	m := dashboardModel()
-	content := plain(renderDashboard(m, 60, 30))
-	if strings.Count(content, "╭─ Run ") != 1 {
-		t.Error("run panel missing")
-	}
-	lines := strings.Split(content, "\n")
-	for i, line := range lines {
-		if strings.Contains(line, "Run") && strings.Contains(line, "Build") && strings.Contains(line, "Sync") {
-			t.Errorf("panels share a row at narrow width on line %d", i)
+	next, _ := m.Update(key("t"))
+	m = next.(Model)
+	target := plain(renderDashboard(m, 100, 24))
+	for _, want := range []string{"Targets", "app (Android app) · Debug", "Output", "task finished", "ok", "enter choose target"} {
+		if !strings.Contains(target, want) {
+			t.Errorf("target drawer missing %q:\\n%s", want, target)
 		}
+	}
+	for _, unwanted := range []string{"SYNC", "BUILD", "RUN", "REFRESH"} {
+		if strings.Contains(target, unwanted) {
+			t.Errorf("target drawer should replace actions, found %q:\\n%s", unwanted, target)
+		}
+	}
+
+	next, _ = m.Update(key("esc"))
+	m = next.(Model)
+	m.drawer = drawerDevice
+	m.deviceCursor = 0
+	m.deviceNotice = "Unauthorized — accept the USB debugging prompt"
+	device := plain(renderDashboard(m, 100, 24))
+	for _, want := range []string{"Devices", "Pixel", "Unauthorized", "Output", "task finished"} {
+		if !strings.Contains(device, want) {
+			t.Errorf("device drawer missing %q:\\n%s", want, device)
+		}
+	}
+	if strings.Contains(device, "SYNC") || strings.Contains(device, "REFRESH") {
+		t.Errorf("device drawer should replace actions:\\n%s", device)
+	}
+}
+
+func TestSelectionDrawersScroll(t *testing.T) {
+	var modules []project.Module
+	for i := 0; i < 10; i++ {
+		name := fmt.Sprintf("mod%02d", i)
+		modules = append(modules, project.NewModule(":"+name, name, project.KindAndroidApp, project.Variant{Name: "debug"}))
+	}
+	m := dashboardModel()
+	m.applyDiscoveredModel(project.NewModel(modules))
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	m.output = []string{"task finished"}
+	m.outputMode = outputCompact
+	next, _ = m.Update(key("t"))
+	m = next.(Model)
+
+	content := renderDashboard(m, 50, 16)
+	assertScreenSize(t, content, 50, 16)
+	start := plain(content)
+	if !strings.Contains(start, "mod00") || !strings.Contains(start, "▼") {
+		t.Fatalf("target drawer should show overflow marker at top:\\n%s", start)
+	}
+	if strings.Contains(start, "mod09") {
+		t.Fatalf("last target should be hidden before scrolling:\\n%s", start)
+	}
+	next, _ = m.Update(specialKey(tea.KeyEnd))
+	m = next.(Model)
+	content = renderDashboard(m, 50, 16)
+	assertScreenSize(t, content, 50, 16)
+	end := plain(content)
+	if !strings.Contains(end, "mod09") || !strings.Contains(end, "▲") {
+		t.Fatalf("end should reveal the last target and top marker:\\n%s", end)
+	}
+
+	m = richModel()
+	devices := make([]run.Device, 0, 8)
+	for i := 0; i < 8; i++ {
+		devices = append(devices, run.Device{Serial: fmt.Sprintf("device-%02d", i), State: "device"})
+	}
+	m.devices = devices
+	m.rebuildRunItems()
+	m.output = []string{"task finished"}
+	m.outputMode = outputCompact
+	m.drawer = drawerDevice
+	m.deviceCursor = len(m.runTargets) - 1
+	content = renderDashboard(m, 50, 16)
+	assertScreenSize(t, content, 50, 16)
+	deviceText := plain(content)
+	if !strings.Contains(deviceText, "device-07") || !strings.Contains(deviceText, "▲") {
+		t.Fatalf("device drawer should window around the cursor:\\n%s", deviceText)
+	}
+}
+
+func TestEnvironmentDrawerKeepsActionsAndReplacesReadiness(t *testing.T) {
+	m := richModel()
+	report := readyRunReport()
+	for i := 0; i < 8; i++ {
+		report.Checks = append(report.Checks, android.Check{ID: "extra", Label: "extra", OK: false, Hint: "extra hint"})
+	}
+	m.width, m.height = 60, 20
+	next, _ := m.Update(envMsg{report: report})
+	m = next.(Model)
+	m.output = []string{"task finished", "ok"}
+	m.outputMode = outputCompact
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
+
+	content := renderDashboard(m, 60, 20)
+	assertScreenSize(t, content, 60, 20)
+	text := plain(content)
+	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH DEPS", "Environment · Android", "gradlew", "Output", "task finished"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("environment drawer missing %q:\\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "!SYNC needed") || strings.Contains(text, "●SYNC synced") {
+		t.Errorf("environment drawer should replace readiness:\\n%s", text)
+	}
+	if !strings.Contains(text, "▼") {
+		t.Fatalf("environment drawer should show overflow marker:\\n%s", text)
+	}
+	next, _ = m.Update(specialKey(tea.KeyEnd))
+	m = next.(Model)
+	after := plain(renderDashboard(m, 60, 20))
+	if !strings.Contains(after, "▲") || !strings.Contains(after, "environment") && !strings.Contains(after, "Fix:") {
+		t.Errorf("environment scroll should reveal later checks:\\n%s", after)
+	}
+	if !strings.Contains(after, "SYNC") || !strings.Contains(after, "REFRESH DEPS") {
+		t.Error("environment scrolling should keep the action bar visible")
+	}
+}
+
+func TestFooterHeightsAndPriority(t *testing.T) {
+	m := richModel()
+	if plan := m.computeScreenPlan(80, 24); plan.footerH != 2 {
+		t.Errorf("footer height at 80x24 = %d, want 2", plan.footerH)
+	}
+	if plan := m.computeScreenPlan(80, 10); plan.footerH != 1 {
+		t.Errorf("footer height at 80x10 = %d, want 1", plan.footerH)
+	}
+	if plan := m.computeScreenPlan(80, 5); plan.footerH != 0 {
+		t.Errorf("footer height at 80x5 = %d, want 0", plan.footerH)
+	}
+	short := plain(renderDashboard(m, 80, 5))
+	if strings.Contains(short, "q quit") {
+		t.Errorf("footer should be hidden below inner height 4:\\n%s", short)
+	}
+	lines := strings.Split(plain(renderDashboard(m, 80, 24)), "\n")
+	if !strings.Contains(lines[22], "q quit") || !strings.Contains(lines[21], "├") {
+		t.Errorf("footer should render a divider and hint row: %q %q", lines[21], lines[22])
+	}
+
+	narrow := plain(renderHints(m.footerHints(), 30))
+	for _, want := range []string{"u copy update", "l log", "q quit"} {
+		if !strings.Contains(narrow, want) {
+			t.Errorf("narrow footer missing high-priority hint %q: %q", want, narrow)
+		}
+	}
+	for _, unwanted := range []string{"t target", "b build", "r run"} {
+		if strings.Contains(narrow, unwanted) {
+			t.Errorf("narrow footer should drop %q: %q", unwanted, narrow)
+		}
+	}
+	mid := plain(renderHints(m.footerHints(), 60))
+	for _, want := range []string{"u copy update", "l log", "q quit", "t target", "R device"} {
+		if !strings.Contains(mid, want) {
+			t.Errorf("medium footer missing %q: %q", want, mid)
+		}
+	}
+	wide := plain(renderHints(m.footerHints(), 120))
+	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "q quit"} {
+		if !strings.Contains(wide, want) {
+			t.Errorf("wide footer missing %q: %q", want, wide)
+		}
+	}
+
+	running, _ := m.Update(key("s"))
+	rm := running.(Model)
+	runningFooter := plain(renderHints(rm.footerHints(), 100))
+	if !strings.Contains(runningFooter, "esc cancel") || !strings.Contains(runningFooter, "l log") {
+		t.Errorf("running footer missing cancel/log: %q", runningFooter)
+	}
+	if strings.Contains(runningFooter, "u copy update") {
+		t.Errorf("running footer should not advertise update copy: %q", runningFooter)
+	}
+
+	full := richModel()
+	full.outputMode = outputFullscreen
+	fullFooter := plain(renderHints(full.footerHints(), 100))
+	for _, want := range []string{"esc close", "l toggle", "q quit"} {
+		if !strings.Contains(fullFooter, want) {
+			t.Errorf("fullscreen footer missing %q: %q", want, fullFooter)
+		}
+	}
+}
+
+func TestLongContentNeverEscapesRegion(t *testing.T) {
+	longPath := "/Users/dev/" + strings.Repeat("very-long-project-segment/", 12) + "app"
+	longName := "very-long-module-name-" + strings.Repeat("x", 40)
+	longVariant := "variantWithAReallyLongName" + strings.Repeat("y", 30)
+	module := project.NewModule(":feature:long", longName, project.KindAndroidApp, project.Variant{Name: longVariant})
+	m := dashboardModel()
+	m.projectDir = longPath
+	m.homeDir = "/Users/dev"
+	m.applyDiscoveredModel(project.NewModel([]project.Module{
+		module,
+		project.NewModule(":desktop", "desktop-"+strings.Repeat("z", 30), project.KindDesktopApp),
+	}))
+	next, _ := m.Update(envMsg{report: readyRunReport()})
+	m = next.(Model)
+	m.updateLatest = "10.20.30-" + strings.Repeat("beta", 20)
+	m.devices = []run.Device{
+		{Serial: "emulator-" + strings.Repeat("9", 40), State: "device"},
+		{Serial: "R58M" + strings.Repeat("1", 40), State: "unauthorized"},
+	}
+	m.rebuildRunItems()
+	m.output = []string{
+		"$ ./gradlew :feature:long:assemble" + longVariant,
+		strings.Repeat("word ", 200),
+		"What went wrong:",
+		strings.Repeat("error ", 120),
+		"FAILED",
+	}
+	m.outputMode = outputExpanded
+	m.setBlocker(blocker{
+		title:  "Unavailable " + longName,
+		reason: strings.Repeat("long reason ", 30),
+		fix:    strings.Repeat("long fix ", 30),
+	})
+
+	sizes := [][2]int{{140, 48}, {100, 30}, {80, 24}, {60, 24}, {40, 20}, {30, 12}, {20, 8}, {20, 5}, {10, 4}, {4, 3}}
+	for _, size := range sizes {
+		w, h := size[0], size[1]
+		for _, setup := range []func(Model) Model{
+			func(m Model) Model { return m },
+			func(m Model) Model { m.drawer = drawerTarget; return m },
+			func(m Model) Model { m.drawer = drawerDevice; m.deviceCursor = 0; return m },
+			func(m Model) Model { m.drawer = drawerEnvironment; return m },
+			func(m Model) Model { m.outputMode = outputFullscreen; return m },
+		} {
+			content := setup(m).renderDashboard(w, h)
+			assertScreenSize(t, content, w, h)
+			assertTerminalFrame(t, content, w, h)
+		}
+	}
+
+	resized := richModel()
+	resized.projectDir = longPath
+	for _, size := range sizes {
+		next, _ := resized.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		resized = next.(Model)
+		content := resized.View().Content
+		assertScreenSize(t, content, size[0], size[1])
 	}
 }

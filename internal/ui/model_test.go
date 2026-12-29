@@ -79,68 +79,40 @@ func TestSplashIgnoresTicksAfterSkip(t *testing.T) {
 	}
 }
 
-func TestTabCyclesFocus(t *testing.T) {
-	m := New("/tmp/app", "/tmp")
-	m.phase = phaseDashboard
-
-	if m.focus != areaRun {
-		t.Fatalf("default focus = %v, want run", m.focus)
-	}
+func TestTabAndEnterDoNotMoveFocus(t *testing.T) {
+	m := dashboardModel()
 
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != areaOutput {
-		t.Fatalf("focus after tab = %v, want output", got)
-	}
-
-	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != areaContext {
-		t.Fatalf("focus after two tabs = %v, want context", got)
-	}
-
-	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != areaSync {
-		t.Fatalf("focus after three tabs = %v, want sync", got)
-	}
-
-	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != areaBuild {
-		t.Fatalf("focus after four tabs = %v, want build", got)
-	}
-
-	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != areaRun {
-		t.Fatalf("focus after five tabs = %v, want run", got)
-	}
-
-	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
-	if got := next.(Model).focus; got != areaBuild {
-		t.Fatalf("focus after shift+tab = %v, want build", got)
-	}
-}
-
-func TestActionKeysFocusPanels(t *testing.T) {
-	m := New("/tmp/app", "/tmp")
-	m.phase = phaseDashboard
-
-	for k, want := range map[string]focusArea{"b": areaBuild, "s": areaSync, "r": areaRun} {
-		next, _ := m.Update(key(k))
-		if got := next.(Model).focus; got != want {
-			t.Errorf("focus after %q = %v, want %v", k, got, want)
-		}
+	m = next.(Model)
+	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyEnter))
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyLeft))
+	m = next.(Model)
+	next, _ = m.Update(specialKey(tea.KeyRight))
+	m = next.(Model)
+	if m.running || m.drawer != drawerNone || m.blocker != nil {
+		t.Fatalf("navigation keys should not change interaction state: %+v", m)
 	}
 }
 
 func TestOutputFullscreenToggle(t *testing.T) {
 	m := New("/tmp/app", "/tmp")
 	m.phase = phaseDashboard
-
 	next, _ := m.Update(key("l"))
-	if !next.(Model).outputFullscreen {
+	if next.(Model).outputMode != outputHidden {
+		t.Fatal("l without output should not open fullscreen")
+	}
+
+	m = dashboardModel()
+	next, _ = m.Update(key("l"))
+	if next.(Model).outputMode != outputFullscreen {
 		t.Fatal("l should open output fullscreen")
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if next.(Model).outputFullscreen {
+	if next.(Model).outputMode == outputFullscreen {
 		t.Fatal("esc should close output fullscreen")
 	}
 }

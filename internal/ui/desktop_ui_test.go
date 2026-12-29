@@ -40,18 +40,23 @@ func TestMixedModuleOffersDesktopAndAndroidTargets(t *testing.T) {
 	if m.selection != (project.Target{Module: ":composeApp", Platform: project.PlatformAndroid, Variant: "debug"}) {
 		t.Fatalf("default selection = %+v", m.selection)
 	}
-	m.focus = areaContext
-	m.contextColumn = contextColumnVariant
-	next, _ := m.Update(specialKey(tea.KeyEnter))
+	next, _ := m.Update(key("t"))
 	m = next.(Model)
-	if !m.pickerOpen {
-		t.Fatal("target picker should open")
+	if m.drawer != drawerTarget {
+		t.Fatal("target drawer should open")
 	}
-	items := strings.Join(m.pickerItems(), "|")
-	if items != "Desktop|Debug|Release" {
-		t.Fatalf("picker items = %q", items)
+	labels := make([]string, 0, len(m.targetDrawerEntries()))
+	for _, entry := range m.targetDrawerEntries() {
+		labels = append(labels, entry.label())
 	}
-	m.pickerIndex = 0
+	joined := strings.Join(labels, "|")
+	for _, want := range []string{"Desktop", "Debug", "Release"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("target drawer missing %q: %q", want, joined)
+		}
+	}
+	next, _ = m.Update(specialKey(tea.KeyHome))
+	m = next.(Model)
 	next, _ = m.Update(specialKey(tea.KeyEnter))
 	m = next.(Model)
 	if m.selection != (project.Target{Module: ":composeApp", Platform: project.PlatformDesktop}) {
@@ -180,15 +185,15 @@ func TestEnvironmentPreconditionsFollowSelectedTarget(t *testing.T) {
 	m.applyDiscoveredModel(mixedModel())
 	next, _ := m.Update(envMsg{report: desktopOnlyReport()})
 	m = next.(Model)
-	if got := plain(m.setupSummary()); !strings.Contains(got, "Setup ✗ 3") {
-		t.Fatalf("android setup summary = %q", got)
+	androidText := plainStyled(m.environmentRows(120))
+	for _, want := range []string{"SDK", "adb", "emulator"} {
+		if !strings.Contains(androidText, want) {
+			t.Errorf("android environment missing %q:\n%s", want, androidText)
+		}
 	}
 	m.selection = project.Target{Module: ":composeApp", Platform: project.PlatformDesktop}
-	if got := plain(m.setupSummary()); !strings.Contains(got, "Setup ✓") {
-		t.Fatalf("desktop setup summary = %q", got)
-	}
-	lines := plain(strings.Join(setupLines(m, 120), "\n"))
-	if strings.Contains(lines, "SDK") || strings.Contains(lines, "adb") || strings.Contains(lines, "emulator") {
-		t.Errorf("desktop setup should not require Android tools:\n%s", lines)
+	desktopText := plainStyled(m.environmentRows(120))
+	if strings.Contains(desktopText, "SDK") || strings.Contains(desktopText, "adb") || strings.Contains(desktopText, "emulator") {
+		t.Errorf("desktop environment should not require Android tools:\n%s", desktopText)
 	}
 }
