@@ -1,21 +1,38 @@
 package ui
 
 import (
+	"path/filepath"
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/version"
 )
 
 const AppName = "LightLaunchpad"
 
 type Model struct {
-	width  int
-	height int
+	width      int
+	height     int
+	projectDir string
+	homeDir    string
 }
 
-func New() Model {
-	return Model{}
+func New(projectDir, homeDir string) Model {
+	return Model{
+		projectDir: projectDir,
+		homeDir:    homeDir,
+	}
+}
+
+func splitPath(path string) (prefix, base string) {
+	i := strings.LastIndex(path, string(filepath.Separator))
+	if i < 0 {
+		return "", path
+	}
+	return path[:i+1], path[i+1:]
 }
 
 func (m Model) Init() tea.Cmd {
@@ -54,8 +71,26 @@ func (m Model) View() tea.View {
 		)
 	}
 
-	versionLine := Hint.Render("v" + version.String())
-	header := lipgloss.JoinVertical(lipgloss.Center, brand, versionLine)
+	brandWidth := lipgloss.Width(brand)
+	versionLine := lipgloss.PlaceHorizontal(
+		brandWidth,
+		lipgloss.Center,
+		Hint.Render("v"+version.String()),
+	)
+
+	headerLines := []string{brand, versionLine}
+	if m.projectDir != "" {
+		pathMax := min(brandWidth, max(w-2, 1))
+		prefix, base := splitPath(project.ShortPath(m.projectDir, m.homeDir, pathMax))
+		pathLine := lipgloss.PlaceHorizontal(
+			brandWidth,
+			lipgloss.Left,
+			Hint.Render(prefix)+AccentText.Render(base),
+		)
+		headerLines = append(headerLines, "", pathLine)
+	}
+
+	header := lipgloss.JoinVertical(lipgloss.Left, headerLines...)
 
 	bodyHeight := max(h-1, 1)
 	body := lipgloss.Place(
