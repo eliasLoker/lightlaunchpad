@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"time"
@@ -131,9 +132,14 @@ type Model struct {
 	runRun          *run.Run
 	cancelRequested bool
 	spinnerFrame    int
+
+	updateCtx    context.Context
+	updateCancel context.CancelFunc
+	updateLatest string
 }
 
 func New(projectDir, homeDir string) Model {
+	updateCtx, updateCancel := context.WithCancel(context.Background())
 	return Model{
 		projectDir:    projectDir,
 		homeDir:       homeDir,
@@ -147,6 +153,8 @@ func New(projectDir, homeDir string) Model {
 		desktopStates: map[targetKey]*desktopState{},
 		avdNames:      map[string]string{},
 		outputFollow:  true,
+		updateCtx:     updateCtx,
+		updateCancel:  updateCancel,
 	}
 }
 
@@ -160,6 +168,9 @@ func splitPath(path string) (prefix, base string) {
 
 func (m Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{detectEnvCmd(m.projectDir, m.homeDir)}
+	if cmd := m.updateCheckCmd(); cmd != nil {
+		cmds = append(cmds, cmd)
+	}
 	if m.phase == phaseSplash {
 		cmds = append(cmds, tea.Tick(splashDuration, func(time.Time) tea.Msg {
 			return splashDoneMsg{}
@@ -177,6 +188,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.phase = phaseDashboard
 	case envMsg:
 		return m.handleEnv(msg)
+	case updateAvailableMsg:
+		if msg.latest != "" {
+			m.updateLatest = msg.latest
+		}
 	case taskStartedMsg:
 		return m.handleTaskStarted(msg)
 	case taskStartFailedMsg:
@@ -228,6 +243,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.tracker.Cancel()
 				m.tracker = nil
 			}
+			m.cancelUpdate()
 			return m, tea.Quit
 		}
 		m.phase = phaseDashboard
@@ -252,7 +268,12 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.tracker.Cancel()
 			m.tracker = nil
 		}
+		m.cancelUpdate()
 		return m, tea.Quit
+	}
+
+	if key == "u" && m.updateLatest != "" {
+		return m, m.copyUpdateCommand()
 	}
 
 	if m.pickerOpen {
@@ -565,7 +586,7 @@ func renderSplash(w, h int) string {
 	versionLine := lipgloss.PlaceHorizontal(
 		brandWidth,
 		lipgloss.Center,
-		Hint.Render("v"+version.String()),
+		Hint.Render(version.Label()),
 	)
 
 	content := lipgloss.JoinVertical(lipgloss.Left, brand, "", versionLine)

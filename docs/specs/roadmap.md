@@ -41,6 +41,11 @@ v1 product is complete and consists of:
   through `:<module>:install<Variant>` and launch via the resolved activity.
   Desktop: launch the selected target as a background `java` app session that
   leaves the dashboard usable, shows exit status and can be stopped with `esc`.
+- **Update check** — release builds check the latest GitHub release once at
+  session start, show an `↑ vX.Y.Z` header badge and a `u copy update` footer
+  hint, and copy the installer command to the clipboard; the command is also
+  printed to Output. No automatic download or install, no cache and silent
+  failure; dev builds skip the check. Details live in [update.md](update.md).
 - **Execution model** — one task at a time with action keys locked while it
   runs; streamed output and cancellation of the whole process group; short
   failure reasons in panels with the full log and Gradle `What went wrong` in

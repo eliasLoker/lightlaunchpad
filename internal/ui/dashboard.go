@@ -107,7 +107,10 @@ func renderHeader(m Model, w int) string {
 	markRows := strings.Split(AndroidHead(), "\n")
 	info := [headerHeight]string{
 		Title.Render(AppName),
-		Hint.Render("v" + version.String()),
+		Hint.Render(version.Label()),
+	}
+	if m.updateLatest != "" {
+		info[0] += Fill.Render("  ") + AccentText.Render("↑ v"+m.updateLatest)
 	}
 	if m.projectDir != "" {
 		avail := max(w-1-lipgloss.Width(markRows[0])-2, 1)
@@ -177,6 +180,16 @@ func (m Model) footerHints(width int) []hint {
 	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"l", "output"}, {"e", "setup"}}
 	if m.focus == areaOutput {
 		extras = []hint{{"tab", "focus"}, {"pgup/pgdn", "scroll"}, {"l", "output"}, {"e", "setup"}}
+	}
+	if m.updateLatest != "" {
+		rest := make([]hint, 0, len(extras))
+		for _, h := range extras {
+			if h.key == "l" {
+				continue
+			}
+			rest = append(rest, h)
+		}
+		extras = append([]hint{{"u", "copy update"}, {"l", "output"}}, rest...)
 	}
 	if m.focus == areaRun {
 		extras = append(extras, hint{"R", "devices"})

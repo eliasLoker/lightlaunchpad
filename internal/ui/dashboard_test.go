@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
+
+	"lightlaunchpad/internal/version"
 )
 
 var ansiPattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -39,7 +41,7 @@ func TestSplashFillsTerminal(t *testing.T) {
 		w, h := size[0], size[1]
 		content := renderSplash(w, h)
 		assertScreenSize(t, content, w, h)
-		if !strings.Contains(content, "v0.1.0") {
+		if !strings.Contains(plain(content), version.Label()) {
 			t.Errorf("%dx%d splash missing version", w, h)
 		}
 	}
@@ -174,13 +176,13 @@ func TestHeaderInfoMatchesMarkHeight(t *testing.T) {
 	if len(lines) != headerHeight {
 		t.Fatalf("header lines = %d, want %d", len(lines), headerHeight)
 	}
-	if !strings.Contains(lines[0], "LightLaunchpad") || strings.Contains(lines[0], "v0.1.0") {
+	if !strings.Contains(lines[0], "LightLaunchpad") || strings.Contains(lines[0], version.Label()) {
 		t.Errorf("title should be alone on the first row, got %q", lines[0])
 	}
-	if !strings.Contains(lines[1], "v0.1.0 (1)") || strings.Contains(lines[1], "~/projects/app") {
+	if !strings.Contains(lines[1], version.Label()) || strings.Contains(lines[1], "~/projects/app") {
 		t.Errorf("version should be alone on the second row, got %q", lines[1])
 	}
-	if !strings.Contains(lines[2], "~/projects/app") || strings.Contains(lines[2], "v0.1.0") {
+	if !strings.Contains(lines[2], "~/projects/app") || strings.Contains(lines[2], version.Label()) {
 		t.Errorf("path should be alone on the third row, got %q", lines[2])
 	}
 }

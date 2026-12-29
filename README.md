@@ -10,19 +10,46 @@ A terminal launchpad for Android and desktop projects: sync, build, install and 
 
 ## Requirements
 
+- macOS arm64 or Linux x86_64 to run the prebuilt binaries
 - Go 1.27 or newer, to build from source
 - JDK 17 or newer
 - Gradle 8.0 or newer through the project's wrapper
 - Android targets: Android Gradle Plugin 8.0 or newer and the Android SDK for the project's compile SDK
 - Desktop targets: a JVM `application` or Compose Desktop setup; desktop targets do not require the Android SDK, `adb`, a device or an AVD
 
-## Build & run
+## Install
 
 ```sh
-make run       # run from source
-make build     # build to bin/lightlaunchpad
-make install   # install to ~/.local/bin/lightlaunchpad
+curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
 ```
+
+The installer detects the platform (macOS arm64 or Linux x86_64), downloads the
+latest GitHub release, verifies its SHA-256 checksum and installs
+`lightlaunchpad` to `~/.local/bin`. Set `INSTALL_DIR` to install elsewhere. If
+`~/.local/bin` is not in `PATH`, the installer prints the line to add.
+
+## Update
+
+Release builds check the latest GitHub release once when a session starts. If a
+newer version exists, the header shows a badge such as `↑ v0.0.2` and the footer
+shows `u copy update`.
+
+Press `u` to copy the update command to the clipboard; the command is also
+printed to the Output panel so it can be copied manually. Then run it in a
+terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
+```
+
+The installer replaces the binary in `~/.local/bin`; restart LightLaunchpad to
+use the new version. Updates are not downloaded or applied automatically, and
+the check is skipped in local development builds. Network failures are ignored
+silently. See [docs/specs/update.md](docs/specs/update.md) for the exact
+behavior.
+
+The Linux x86_64 build is produced from macOS and has not been verified in a
+real terminal yet; validate it on a Linux machine before relying on it.
 
 ## Usage
 
@@ -57,10 +84,38 @@ select an item in the focused panel or scroll Output when it is focused;
 dependencies; `b` focuses Build and starts it when ready; `r` focuses Run and
 starts it when ready; `R` refreshes the focused Run devices and AVDs or rechecks
 the Setup environment; `e` toggles the Setup view; `l` toggles fullscreen
-Output; `esc` closes a view, stops a running desktop app or cancels a running
-task; `q` quits when no task is running and is ignored during a task; `ctrl+c`
-cancels a running task or quits.
+Output; `u` copies the update command when a newer release is available; `esc`
+closes a view, stops a running desktop app or cancels a running task; `q` quits
+when no task is running and is ignored during a task; `ctrl+c` cancels a running
+task or quits.
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
+
+## Build from source
+
+```sh
+make run           # run from source
+make build         # build to bin/lightlaunchpad
+make install       # install to ~/.local/bin/lightlaunchpad
+make build-linux   # cross-compile to bin/lightlaunchpad-linux-amd64
+```
+
+Local builds without a release tag report `dev (<commit hash>)` as their
+version and skip the update check. Building at an exact `vX.Y.Z` tag injects the
+release version; `make dist` and `make release` describe the release flow in
+[docs/releasing.md](docs/releasing.md).
+
+Manual Linux cross-compile from macOS:
+
+```sh
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+  -o bin/lightlaunchpad-linux-amd64 ./cmd/lightlaunchpad
+```
+
+## Releasing
+
+Repository maintainers: see [docs/releasing.md](docs/releasing.md) for the local
+release flow, versioning rules and the post-release checklist. Releases are
+built and published locally; GitHub Actions are not used.
 
 Product specs and roadmap live in [docs/specs](docs/specs).

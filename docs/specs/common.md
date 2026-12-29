@@ -32,7 +32,7 @@ environment handling. Feature specs build on this document.
 
 ```
  ╲▄▄▄╱  LightLaunchpad
- ▐● ●▌  v0.1.0 (1)
+ ▐● ●▌  v0.0.1 (12)
  ▀▀▀▀▀  ~/projects/app
  app (Android) ▾  ·  Debug ▾                        Setup ✓
 ┌─ Sync · app:Debug ──────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
@@ -50,7 +50,8 @@ environment handling. Feature specs build on this document.
 ```
 
 - **Header** — three lines matching the Android mark rows: app name, version, path
-  to the project.
+  to the project. When a newer release is known, the title row also shows an
+  `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
 - **Context bar** — one line under the header: the selected launch module with
   its kind, its target (`Desktop`, `Debug`, `Release`, …) and a compact Setup
   summary (`Setup ✓` or `Setup ✗ N`). It is part of the focus cycle; selection
@@ -83,7 +84,9 @@ environment handling. Feature specs build on this document.
   (selection, running task, picker-free dashboard). During a running task
   `esc cancel` is shown. Colors come from `theme.go`. The dashboard footer
   shows `d refresh deps` after `s sync` and drops it only when the terminal is
-  too narrow for even the core action hints.
+  too narrow for even the core action hints. When an update is available it
+  also shows `u copy update`; on narrow terminals it stays visible together
+  with `l output` while less important hints are dropped first.
 - On narrow terminals the action panels stack vertically, the context bar
   keeps the Setup summary visible while truncating the target text, and Setup
   switches its module table to compact rows. When content does not fit, panels
@@ -121,6 +124,8 @@ panel so it cannot shift or overwrite neighboring panels.
   `R devices` in the footer only while Run is focused), Setup rechecks the
   environment.
 - `l` toggles the Output panel full-screen.
+- `u` copies the update command to the clipboard and prints it to Output when
+  a newer release is available; otherwise it does nothing.
 - `esc` closes a full-screen view or cancels a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
 - Default focus on launch is the Run panel.
