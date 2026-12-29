@@ -57,6 +57,51 @@ func TestCopyUpdateCommandShowsCommandAndCopies(t *testing.T) {
 	}
 }
 
+func TestUpdateRevealsHiddenOutputWithCommandAndResult(t *testing.T) {
+	m := dashboardModel()
+	m.output = nil
+	m.outputMode = outputHidden
+	m.updateLatest = "0.0.2"
+	m.width, m.height = 80, 24
+
+	next, _ := m.Update(key("u"))
+	m = next.(Model)
+	if m.outputMode != outputExpanded || !m.outputFollow {
+		t.Fatalf("u should expand hidden output at the tail, mode=%v follow=%v", m.outputMode, m.outputFollow)
+	}
+	next, _ = m.Update(updateCopiedMsg{backend: "pbcopy"})
+	m = next.(Model)
+	text := plain(renderDashboard(m, 80, 24))
+	for _, want := range []string{"Output", "Update to v0.0.2:", "curl -fsSL", "Copied update command to clipboard"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("revealed hidden output missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestUpdateRevealsCompactOutputWithCommandAndResult(t *testing.T) {
+	m := dashboardModel()
+	m.output = outputLines(20)
+	m.outputMode = outputCompact
+	m.outputFollow = true
+	m.updateLatest = "0.0.2"
+	m.width, m.height = 80, 24
+
+	next, _ := m.Update(key("u"))
+	m = next.(Model)
+	if m.outputMode != outputExpanded || !m.outputFollow {
+		t.Fatalf("u should expand compact output at the tail, mode=%v follow=%v", m.outputMode, m.outputFollow)
+	}
+	next, _ = m.Update(updateCopiedMsg{backend: "pbcopy"})
+	m = next.(Model)
+	text := plain(renderDashboard(m, 80, 24))
+	for _, want := range []string{"Update to v0.0.2:", "curl -fsSL", "Copied update command to clipboard"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("revealed compact output missing %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestUpdateCopiedSuccessMessage(t *testing.T) {
 	m := dashboardModel()
 	m.updateLatest = "0.0.2"
@@ -101,12 +146,18 @@ func TestUpdateCopiedFailureFallsBackToTerminal(t *testing.T) {
 
 func TestUpdateKeyIgnoredWithoutUpdate(t *testing.T) {
 	m := dashboardModel()
+	m.output = nil
+	m.outputMode = outputHidden
 	next, cmd := m.Update(key("u"))
 	if cmd != nil {
 		t.Fatal("u without an available update should do nothing")
 	}
-	if len(next.(Model).output) != len(m.output) {
+	got := next.(Model)
+	if len(got.output) != 0 {
 		t.Error("u without an available update should not change output")
+	}
+	if got.outputMode != outputHidden {
+		t.Errorf("u without an available update should keep output hidden, mode=%v", got.outputMode)
 	}
 }
 

@@ -98,6 +98,13 @@ func (m *Model) toggleFullscreen() {
 	m.outputMode = outputFullscreen
 }
 
+func (m *Model) revealOutput() {
+	if m.outputMode == outputHidden || m.outputMode == outputCompact {
+		m.outputMode = outputExpanded
+		m.outputFollow = true
+	}
+}
+
 func (m *Model) finishOutput(ok bool) {
 	target := outputExpanded
 	if ok && m.outputFollow {

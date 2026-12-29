@@ -45,6 +45,7 @@ func (m *Model) cancelUpdate() {
 
 func (m *Model) copyUpdateCommand() tea.Cmd {
 	command := update.InstallCommand
+	m.revealOutput()
 	m.appendOutput("Update to v" + m.updateLatest + ":")
 	m.appendOutput("  " + command)
 	return func() tea.Msg {
@@ -54,6 +55,7 @@ func (m *Model) copyUpdateCommand() tea.Cmd {
 }
 
 func (m Model) handleUpdateCopied(msg updateCopiedMsg) (tea.Model, tea.Cmd) {
+	m.revealOutput()
 	if msg.err == nil {
 		if msg.backend == clipboard.BackendTmux {
 			m.appendOutput("Copied update command to the tmux buffer (paste with prefix + ])")

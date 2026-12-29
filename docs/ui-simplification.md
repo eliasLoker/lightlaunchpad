@@ -25,12 +25,12 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S5. Target drawer | Done | Module paths, kinds, targets and per-target sync status; keyboard switching and selection recovery covered by tests |
 | S6. Run selection, device drawer and desktop stop | Done | Drawer refresh, sole-device and manual readiness rules, every device state and desktop Stop app covered by tests |
 | S7. Output lifecycle and scrolling | Done | Output visibility across task outcomes, compact `↑` expansion, scroll preservation across drawers and full-screen, tiny-height rendering and tests |
-| S8. Update flow and secondary controls | Not started | |
+| S8. Update flow and secondary controls | Done | Update copy reveals hidden and compact Output; header badge, footer priority, copy messages and dev-build behavior covered by tests |
 | S9. Remove legacy UI and replace UI tests | Not started | |
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S8 on the update flow and remaining secondary controls.
+**Next action:** start S9 by removing the legacy UI and replacing its tests.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -419,7 +419,7 @@ scrolled log that must not collapse, full-screen transitions and tiny heights.
 
 ### S8. Update flow and remaining secondary controls
 
-**Status:** Not started.
+**Status:** Done — `u copy update` now expands hidden or compact Output and follows the tail so the command and copy result stay visible, including tmux and terminal fallbacks. Update tests cover the header badge, narrow footer priority, hidden and compact Output, copy success, both fallbacks and dev-build skipping.
 
 Keep the release check, badge, `u copy update`, clipboard fallbacks and the
 `Update to ...` command written to Output. If Output is hidden or compact when
