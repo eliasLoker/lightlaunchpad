@@ -64,7 +64,7 @@ func TestStartValidatesOptions(t *testing.T) {
 		Dir:         t.TempDir(),
 		GradlewPath: "/bin/sh",
 		AdbPath:     "/bin/sh",
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 		Device:      Device{Serial: "emulator-5554", State: "device"},
 	}
 	tests := []struct {
@@ -125,7 +125,7 @@ exit 0
 		Dir:         dir,
 		GradlewPath: gradlew,
 		AdbPath:     adb,
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 		Device:      Device{Serial: "emulator-5554", State: "device"},
 	})
 	if err != nil {
@@ -168,7 +168,7 @@ func TestRunFailsWhenDeviceVanishes(t *testing.T) {
 		Dir:         dir,
 		GradlewPath: gradlew,
 		AdbPath:     adb,
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 		Device:      Device{Serial: "emulator-5554", State: "device"},
 	})
 	if err != nil {
@@ -198,7 +198,7 @@ exit 1
 		Dir:         dir,
 		GradlewPath: gradlew,
 		AdbPath:     adb,
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 		Device:      Device{Serial: "emulator-5554", State: "device"},
 	})
 	if err != nil {
@@ -248,7 +248,7 @@ exit 0
 		GradlewPath:  gradlew,
 		AdbPath:      adb,
 		EmulatorPath: emulator,
-		Target:       project.Selection{Module: ":app", Variant: "debug"},
+		Target:       project.Target{Module: ":app", Variant: "debug"},
 		StartAVD:     "Pixel_8_API_34",
 		PollInterval: 10 * time.Millisecond,
 		BootTimeout:  2 * time.Second,
@@ -277,7 +277,7 @@ func TestRunCancelKillsInstall(t *testing.T) {
 		Dir:         dir,
 		GradlewPath: gradlew,
 		AdbPath:     adb,
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 		Device:      Device{Serial: "emulator-5554", State: "device"},
 	})
 	if err != nil {

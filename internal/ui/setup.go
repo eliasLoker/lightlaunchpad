@@ -56,7 +56,7 @@ func setupLines(m Model, width int) []string {
 		if !r.IsProject {
 			lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render("Not an Android project"))
 		}
-		for _, check := range r.Checks {
+		for _, check := range r.ChecksFor(m.selection.Platform) {
 			mark := CheckOK.Render("✓")
 			if !check.OK {
 				mark = CheckFail.Render("✗")
@@ -97,8 +97,8 @@ func moduleTableLines(m Model, width int) []string {
 	rows := make([]moduleRow, 0, len(m.projectModel.Modules))
 	for _, module := range m.projectModel.Modules {
 		row := moduleRow{path: module.Path, kind: kindLabel(module.Kind)}
-		for _, variant := range module.Variants {
-			row.variants = append(row.variants, variant.Title())
+		for _, target := range module.Targets() {
+			row.variants = append(row.variants, targetLabel(target))
 		}
 		if module.Path == m.selection.Module {
 			row.status = m.moduleSyncStatus(module)
@@ -183,13 +183,10 @@ func wrapItems(items []string, separator string, width int) []string {
 }
 
 func (m Model) moduleSyncStatus(module project.Module) string {
-	if module.Kind == project.KindDesktopApp {
-		return "Not supported"
-	}
-	if module.Kind != project.KindAndroidApp {
+	if module.Path != m.selection.Module || m.selection.Module == "" {
 		return ""
 	}
-	state := m.targetStates[targetKey{Module: module.Path, Variant: m.selection.Variant}]
+	state := m.targetStates[keyForSelection(m.selection)]
 	if state == nil {
 		return "Sync needed"
 	}

@@ -69,13 +69,13 @@ type Event struct {
 	Line   string
 	Phase  PhaseUpdate
 	Model  project.Model
-	Target project.Selection
+	Target project.Target
 	Result *Result
 }
 
 type Result struct {
 	Model       project.Model
-	Target      project.Selection
+	Target      project.Target
 	Phases      []PhaseResult
 	Succeeded   bool
 	NoTarget    bool

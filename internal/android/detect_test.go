@@ -306,3 +306,27 @@ func findCheck(t *testing.T, r Report, id string) Check {
 	t.Fatalf("check %q not found", id)
 	return Check{}
 }
+
+func TestDesktopReadySkipsSDKAndAndroidTools(t *testing.T) {
+	report := Report{
+		IsProject: true,
+		Checks: []Check{
+			{ID: CheckGradlew, Label: "gradlew", OK: true},
+			{ID: CheckJDK, Label: "JDK", OK: true},
+			{ID: CheckSDK, Label: "SDK", Hint: "Set ANDROID_HOME"},
+			{ID: CheckAdb, Label: "adb", Hint: "Install platform-tools"},
+			{ID: CheckEmulator, Label: "emulator", Hint: "Install emulator"},
+		},
+	}
+	if ok, reason := report.DesktopReady(); !ok {
+		t.Fatalf("desktop ready = false: %s", reason)
+	}
+	if ok, _ := report.SyncReady(); ok {
+		t.Fatal("Android sync must still require the SDK")
+	}
+	report.Checks[1].OK = false
+	report.Checks[1].Hint = "Set JAVA_HOME or install a JDK"
+	if ok, reason := report.DesktopReady(); ok || !strings.Contains(reason, "JDK") {
+		t.Fatalf("desktop readiness without JDK = %v, %q", ok, reason)
+	}
+}

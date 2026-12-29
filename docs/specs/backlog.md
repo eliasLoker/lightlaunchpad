@@ -7,9 +7,6 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 
 ## Deferred features
 
-- **Desktop launch support** — desktop modules are detected and shown, but
-  Build and Run report them as unsupported. Planned rework is tracked in
-  [desktop-support.md](desktop-support.md).
 - **Syncing all launchable modules at once** — Sync resolves only the selected
   target, so a broken dependency in another module or variant is reported only
   after that target is synced. A full project sync would resolve every

@@ -12,7 +12,7 @@ import (
 )
 
 func TestArgsForDefaultTarget(t *testing.T) {
-	args := Args(project.Selection{Module: ":app", Variant: "debug"})
+	args := Args(project.Target{Module: ":app", Variant: "debug"})
 	want := []string{":app:assembleDebug", "--console=plain"}
 	if strings.Join(args, "|") != strings.Join(want, "|") {
 		t.Fatalf("args = %q, want %q", args, want)
@@ -20,7 +20,7 @@ func TestArgsForDefaultTarget(t *testing.T) {
 }
 
 func TestArgsForNamedModuleAndFlavor(t *testing.T) {
-	target := project.Selection{Module: ":mobile:client", Variant: "freeDebug"}
+	target := project.Target{Module: ":mobile:client", Variant: "freeDebug"}
 	if got := Task(target); got != ":mobile:client:assembleFreeDebug" {
 		t.Errorf("task = %q", got)
 	}
@@ -30,7 +30,7 @@ func TestArgsForNamedModuleAndFlavor(t *testing.T) {
 }
 
 func TestTaskKeepsUppercaseVariant(t *testing.T) {
-	if got := Task(project.Selection{Module: ":app", Variant: "Release"}); got != ":app:assembleRelease" {
+	if got := Task(project.Target{Module: ":app", Variant: "Release"}); got != ":app:assembleRelease" {
 		t.Errorf("task = %q", got)
 	}
 }
@@ -39,7 +39,7 @@ func TestStartValidatesOptions(t *testing.T) {
 	valid := Options{
 		Dir:         t.TempDir(),
 		GradlewPath: "/bin/sh",
-		Target:      project.Selection{Module: ":app", Variant: "debug"},
+		Target:      project.Target{Module: ":app", Variant: "debug"},
 	}
 	tests := []struct {
 		name   string
@@ -72,7 +72,7 @@ func TestStartRunsAssembleTask(t *testing.T) {
 	run, err := Start(Options{
 		Dir:         t.TempDir(),
 		GradlewPath: script,
-		Target:      project.Selection{Module: ":app", Variant: "freeDebug"},
+		Target:      project.Target{Module: ":app", Variant: "freeDebug"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -118,4 +118,14 @@ func eventChannel(run *Run) <-chan runner.Event {
 		}
 	}()
 	return out
+}
+
+func TestDesktopBuildTask(t *testing.T) {
+	target := project.Target{Module: ":desktop", Platform: project.PlatformDesktop}
+	if got := Task(target); got != ":desktop:llpDesktopBuild" {
+		t.Errorf("task = %q", got)
+	}
+	if got := Args(target); strings.Join(got, "|") != ":desktop:llpDesktopBuild|--console=plain" {
+		t.Errorf("args = %q", got)
+	}
 }

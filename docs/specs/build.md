@@ -9,7 +9,8 @@ deferred work lives in [backlog.md](backlog.md).
 - Build is the second stage of the pipeline and operates on the selected launch
   target from the context bar.
 - It runs `./gradlew :<module>:assemble<Variant> --console=plain` for the
-  selected Android application module and variant.
+  selected Android application target, or compiles the JVM artifact of the
+  selected desktop target through a generated init script.
 - Output streams into the Output panel; the Build panel shows the selected
   target and the last build result with duration.
 - Build does not own variant storage and does not replace Sync. A discovered
@@ -19,16 +20,16 @@ deferred work lives in [backlog.md](backlog.md).
 
 ## Preconditions
 
-- Android project root, `gradlew`, JDK and Android SDK are required; see the
-  resolution rules in [common.md](common.md).
+- Project root, `gradlew` and JDK are required; Android targets also require
+  the Android SDK. Desktop targets do not require the SDK, `adb` or an emulator.
+  See the resolution rules in [common.md](common.md).
 - Discovery happens only inside Sync. Before the first successful discovery the
   model is empty and Build does not start: it explains `Sync first to discover
   the project`.
-- The selected target must be a discovered Android application module with a
-  discovered variant. A successful Sync is not required: Gradle resolves
-  dependencies during the build.
-- Desktop modules and non-application modules are not buildable in v1; the
-  Build panel explains that the module is unsupported.
+- The selected target must be a discovered Android application target with a
+  discovered variant, or a discovered desktop target. A successful Sync is not
+  required: Gradle resolves dependencies during the build.
+- Non-application modules are not buildable.
 - When a precondition is missing, pressing `b` or `enter` in the Build panel
   explains the reason instead of starting a build.
 
@@ -38,10 +39,11 @@ deferred work lives in [backlog.md](backlog.md).
   runs all other action keys are locked, `esc` cancels, and cancellation kills
   the process group.
 - Output starts with the command line
-  (`$ ./gradlew :<module>:assemble<Variant> --console=plain`) and streams live
+  (`$ ./gradlew :<module>:assemble<Variant> --console=plain` or
+  `$ ./gradlew :<module>:llpDesktopBuild --console=plain`) and streams live
   into Output; `What went wrong` is highlighted as in Sync.
 - The Build panel shows:
-  - selected target as `<module> · <Variant>`;
+  - selected target as `<module> · <target>` (`Debug`, or `Desktop`);
   - `Not built yet` for a discovered target without a build in this session;
   - spinner with `Building…` while running;
   - `✓ Built · <duration>` on success;
@@ -49,7 +51,7 @@ deferred work lives in [backlog.md](backlog.md).
     first line of Gradle's `What went wrong` section when present, otherwise
     `Exit code <N>`;
   - `■ Canceled` after cancellation.
-- Build results are stored per target. Switching module or variant shows the
+- Build results are stored per target. Switching module, platform or variant shows the
   matching session result, or `Not built yet` if that target has not been built.
 - Build failure keeps the dashboard usable; the full log stays in Output.
 

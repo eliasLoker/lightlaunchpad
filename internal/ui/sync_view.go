@@ -8,8 +8,9 @@ import (
 )
 
 type targetKey struct {
-	Module  string
-	Variant string
+	Module   string
+	Platform project.Platform
+	Variant  string
 }
 
 type targetState struct {
@@ -19,8 +20,16 @@ type targetState struct {
 	failedPhase sync.Phase
 }
 
-func keyForSelection(selection project.Selection) targetKey {
-	return targetKey{Module: selection.Module, Variant: selection.Variant}
+func keyForSelection(selection project.Target) targetKey {
+	platform := selection.Platform
+	if platform == "" {
+		platform = project.PlatformAndroid
+	}
+	variant := selection.Variant
+	if platform == project.PlatformDesktop {
+		variant = ""
+	}
+	return targetKey{Module: selection.Module, Platform: platform, Variant: variant}
 }
 
 func pendingPhaseResults() []sync.PhaseResult {
@@ -80,13 +89,7 @@ func syncPanelTitle(m Model) string {
 	if m.selection.Module == "" {
 		return "Sync"
 	}
-	name := m.moduleName(m.selection.Module)
-	if m.selection.Variant != "" {
-		if module, ok := m.selectedModule(); !ok || module.Kind == project.KindAndroidApp {
-			return "Sync · " + name + ":" + displayVariant(m.selection.Variant)
-		}
-	}
-	return "Sync · " + name
+	return "Sync · " + m.moduleName(m.selection.Module) + ":" + targetLabel(m.selection)
 }
 
 func (m Model) selectedTargetState() *targetState {
@@ -99,9 +102,6 @@ func (m Model) selectedTargetState() *targetState {
 }
 
 func syncPanelLines(m Model) []string {
-	if module, ok := m.selectedModule(); ok && module.Kind == project.KindDesktopApp {
-		return []string{Hint.Render(unsupportedReason(module.Kind))}
-	}
 	state := m.selectedTargetState()
 	phases := pendingPhaseResults()
 	if state != nil && len(state.phases) > 0 {

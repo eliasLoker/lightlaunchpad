@@ -33,6 +33,13 @@ func displayVariant(name string) string {
 	return project.Variant{Name: name}.Title()
 }
 
+func targetLabel(target project.Target) string {
+	if target.Platform == project.PlatformDesktop {
+		return "Desktop"
+	}
+	return displayVariant(target.Variant)
+}
+
 func shortKindLabel(kind project.Kind) string {
 	switch kind {
 	case project.KindAndroidApp:
@@ -43,6 +50,8 @@ func shortKindLabel(kind project.Kind) string {
 		return "Feature"
 	case project.KindDesktopApp:
 		return "Desktop"
+	case project.KindComposeMultiplatform:
+		return "Compose"
 	default:
 		return "Other"
 	}
@@ -58,16 +67,11 @@ func kindLabel(kind project.Kind) string {
 		return "Android dynamic feature"
 	case project.KindDesktopApp:
 		return "Desktop app"
+	case project.KindComposeMultiplatform:
+		return "Compose Multiplatform"
 	default:
 		return "Other"
 	}
-}
-
-func unsupportedReason(kind project.Kind) string {
-	if kind == project.KindDesktopApp {
-		return "Desktop modules not supported yet"
-	}
-	return "This module is not supported yet"
 }
 
 func (m Model) selectedModule() (project.Module, bool) {
@@ -88,22 +92,17 @@ func (m Model) contextModuleText() string {
 }
 
 func (m Model) contextVariantText() string {
-	if module, ok := m.selectedModule(); ok && module.Kind != project.KindAndroidApp {
+	if m.selection.Module == "" {
 		return "—"
 	}
-	return displayVariant(m.selection.Variant)
+	return targetLabel(m.selection)
 }
 
 func (m Model) setupSummary() string {
 	if !m.envChecked {
 		return Hint.Render("Setup …")
 	}
-	failed := 0
-	for _, check := range m.report.Checks {
-		if !check.OK {
-			failed++
-		}
-	}
+	failed := m.report.FailedChecks(m.selection.Platform)
 	if failed == 0 {
 		return CheckOK.Render("Setup ✓")
 	}
@@ -155,12 +154,13 @@ func (m Model) pickerItems() []string {
 		return items
 	}
 	module, ok := m.selectedModule()
-	if !ok || module.Kind != project.KindAndroidApp {
+	if !ok {
 		return nil
 	}
-	items := make([]string, 0, len(module.Variants))
-	for _, variant := range module.Variants {
-		items = append(items, variant.Title())
+	targets := module.Targets()
+	items := make([]string, 0, len(targets))
+	for _, target := range targets {
+		items = append(items, targetLabel(target))
 	}
 	return items
 }
@@ -231,9 +231,9 @@ func (m *Model) openPicker() {
 				break
 			}
 		}
-	} else if module, ok := m.selectedModule(); ok && module.Kind == project.KindAndroidApp {
-		for i, variant := range module.Variants {
-			if strings.EqualFold(variant.Name, m.selection.Variant) {
+	} else if module, ok := m.selectedModule(); ok {
+		for i, target := range module.Targets() {
+			if target == m.selection {
 				m.pickerIndex = i
 				break
 			}
@@ -257,31 +257,28 @@ func (m *Model) handlePickerKey(key string) (Model, tea.Cmd) {
 	return *m, nil
 }
 
-func (m *Model) rememberCurrentVariant() {
-	if m.selection.Module == "" || m.selection.Variant == "" {
-		return
-	}
-	if module, ok := m.selectedModule(); !ok || module.Kind != project.KindAndroidApp {
+func (m *Model) rememberCurrentTarget() {
+	if m.selection.Module == "" {
 		return
 	}
 	if m.remembered == nil {
-		m.remembered = map[string]string{}
+		m.remembered = map[string]project.Target{}
 	}
-	m.remembered[m.selection.Module] = m.selection.Variant
+	m.remembered[m.selection.Module] = m.selection
 }
 
 func (m *Model) confirmPicker() {
 	if m.contextColumn == contextColumnModule {
 		launchable := m.projectModel.Launchable()
 		if m.pickerIndex >= 0 && m.pickerIndex < len(launchable) {
-			m.rememberCurrentVariant()
+			m.rememberCurrentTarget()
 			if m.remembered == nil {
-				m.remembered = map[string]string{}
+				m.remembered = map[string]project.Target{}
 			}
 			target := launchable[m.pickerIndex].Path
-			m.selection = project.ReconcileSelection(m.projectModel, project.Selection{Module: target}, m.remembered)
-			if m.selection.Variant != "" {
-				m.remembered[m.selection.Module] = m.selection.Variant
+			m.selection = project.ReconcileSelection(m.projectModel, project.Target{Module: target}, m.remembered)
+			if m.selection.Module != "" {
+				m.remembered[m.selection.Module] = m.selection
 			}
 		}
 		m.pickerOpen = false
@@ -289,13 +286,13 @@ func (m *Model) confirmPicker() {
 	}
 
 	module, ok := m.selectedModule()
-	if ok && module.Kind == project.KindAndroidApp && m.pickerIndex >= 0 && m.pickerIndex < len(module.Variants) {
-		variant := module.Variants[m.pickerIndex].Name
-		m.selection.Variant = variant
+	if ok && m.pickerIndex >= 0 && m.pickerIndex < len(module.Targets()) {
+		target := module.Targets()[m.pickerIndex]
+		m.selection = target
 		if m.remembered == nil {
-			m.remembered = map[string]string{}
+			m.remembered = map[string]project.Target{}
 		}
-		m.remembered[m.selection.Module] = variant
+		m.remembered[m.selection.Module] = target
 	}
 	m.pickerOpen = false
 }

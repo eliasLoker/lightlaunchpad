@@ -9,22 +9,26 @@ deferred work lives in [backlog.md](backlog.md).
 - Run is the last stage of the pipeline and operates on the selected launch
   target from the context bar and the selected row in the Run panel.
 - It installs and launches the selected Android application variant on a
-  connected device or on an AVD started from the Run panel.
+  connected device or on an AVD started from the Run panel, or launches a
+  desktop target as a background app session.
 - Device state is streamed by a long-lived `adb track-devices` process; the
   device and AVD lists are refreshed on focus, on manual `R`, and after any
   run/start action completes.
 - No project files are modified and no config file is added.
-- v1 runs Android application modules. Desktop modules show an unsupported
-  message.
+- Desktop targets run as a `java` process launched from the resolved desktop
+  main class and runtime classpath. The process is detached from the launch
+  task so the dashboard stays usable, its exit status is shown, and `esc` stops
+  it.
 
 ## Preconditions
 
-- Android project root, `gradlew`, JDK, Android SDK and `adb` are required; see
-  the resolution rules in [common.md](common.md).
+- Project root, `gradlew` and JDK are required. Android targets also require the
+  Android SDK and `adb`; desktop targets do not require the SDK, `adb`, a
+  device or an AVD. See the resolution rules in [common.md](common.md).
 - Discovery happens only inside Sync. Before the first successful discovery Run
   explains `Sync first to discover the project`.
-- The selected target must be a discovered Android application module with a
-  discovered variant.
+- The selected target must be a discovered Android application target with a
+  discovered variant, or a discovered desktop target.
 - A connected device or a stopped AVD must be selected. Starting a stopped AVD
   also requires `emulator`.
 - An `unauthorized` device explains that the debugging prompt must be accepted;
@@ -34,8 +38,11 @@ deferred work lives in [backlog.md](backlog.md).
 
 ## Run panel
 
-- The panel lists connected devices and stopped AVDs. Connected devices come
-  first, then stopped AVDs.
+- For Android targets the panel lists connected devices and stopped AVDs.
+  Connected devices come first, then stopped AVDs.
+- For desktop targets the panel shows the selected target, its running state
+  (`Preparing…`, `Running…`, `Stopping…`) and the last result (`Exited ·
+  <duration>`, `✗ <reason>`, `■ Stopped`), without listing devices or AVDs.
 - Device rows render their state explicitly:
   - ready emulator: `<AVD name or serial> (emulator)`;
   - ready physical device: `<serial> (ready)`;
@@ -62,6 +69,19 @@ deferred work lives in [backlog.md](backlog.md).
   (`emulator -list-avds`, falling back to AVD files under `~/.android/avd`),
   and resolution of unknown emulator AVD names.
 - There is no periodic polling for device changes.
+
+## Desktop action
+
+- `r` from anywhere and `enter` in the Run panel resolve the desktop main class
+  and runtime classpath through a generated Gradle init script, compile the
+  target's main classes, then start the app as a background `java -cp ...
+  <mainClass>` process.
+- Once the app process starts, the launch task finishes and the dashboard
+  becomes usable again. The process continues in the background and reports
+  normal exit, failure with a short reason, or cancellation.
+- While a desktop app is running, `esc` stops its process group; `r` reports
+  that an app is already running instead of starting a second session.
+- Desktop output streams into Output and is not blocked by the background app.
 
 ## Action
 

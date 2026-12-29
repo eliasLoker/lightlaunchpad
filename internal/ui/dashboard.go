@@ -175,6 +175,9 @@ func (m Model) footerHints(width int) []hint {
 	}
 
 	base := []hint{{"s", "sync"}, {"b", "build"}, {"r", "run"}}
+	if m.desktopRunning() {
+		base = append(base, hint{"esc", "stop app"})
+	}
 	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"e", "setup"}, {"R", "refresh"}, {"l", "output"}}
 	quit := hint{"q", "quit"}
 

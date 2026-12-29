@@ -1,0 +1,104 @@
+import groovy.json.JsonOutput
+
+def markerPrefix = "@@LIGHLLAUNCHPAD_INFO@@"
+def requestedModule = gradle.startParameter.projectProperties["llpModule"] ?: ""
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def project = root.findProject(requestedModule)
+    if (project == null) {
+        return
+    }
+    project.tasks.register("llpDesktopInfo") {
+        dependsOn {
+            def dependencies = []
+            def runTask = project.tasks.findByName("run")
+            if (runTask != null) {
+                dependencies.addAll(runTask.taskDependencies.getDependencies(runTask))
+            }
+            if (dependencies.isEmpty()) {
+                def mainClasses = project.tasks.findAll {
+                    it.name.endsWith("MainClasses") || it.name == "classes" ||
+                        it.name == "compileKotlin" || it.name == "compileJava"
+                }
+                dependencies.addAll(mainClasses)
+            }
+            if (dependencies.isEmpty()) {
+                def jar = project.tasks.findByName("jar")
+                if (jar != null) {
+                    dependencies << jar
+                }
+            }
+            dependencies
+        }
+        doLast {
+            def runTask = project.tasks.findByName("run")
+            def mainClass = null
+            def classpath = []
+            if (runTask != null) {
+                if (runTask.hasProperty("classpath")) {
+                    classpath = runTask.classpath.files.collect { it.absolutePath }
+                }
+                if (runTask.hasProperty("mainClass")) {
+                    def value = null
+                    try {
+                        value = runTask.mainClass.getOrNull()
+                    } catch (Throwable ignored) {
+                        value = runTask.mainClass
+                    }
+                    if (value != null && !value.toString().trim().isEmpty()) {
+                        mainClass = value.toString().trim()
+                    }
+                }
+            }
+            if (mainClass == null) {
+                def compose = project.extensions.findByName("compose")
+                if (compose != null && compose.hasProperty("desktop")) {
+                    def desktop = compose.desktop
+                    if (desktop != null && desktop.hasProperty("application")) {
+                        def application = desktop.application
+                        if (application != null && application.hasProperty("mainClass")) {
+                            def value = null
+                            try {
+                                value = application.mainClass.getOrNull()
+                            } catch (Throwable ignored) {
+                                value = application.mainClass
+                            }
+                            if (value != null && !value.toString().trim().isEmpty()) {
+                                mainClass = value.toString().trim()
+                            }
+                        }
+                    }
+                }
+            }
+            if (mainClass == null) {
+                def application = project.extensions.findByName("application")
+                if (application != null && application.hasProperty("mainClass")) {
+                    def value = null
+                    try {
+                        value = application.mainClass.getOrNull()
+                    } catch (Throwable ignored) {
+                        value = application.mainClass
+                    }
+                    if (value != null && !value.toString().trim().isEmpty()) {
+                        mainClass = value.toString().trim()
+                    }
+                }
+            }
+            if (classpath.isEmpty()) {
+                def configuration = project.configurations.findByName("runtimeClasspath")
+                if (configuration != null && configuration.canBeResolved) {
+                    classpath = configuration.files.collect { it.absolutePath }
+                }
+            }
+            if (mainClass == null) {
+                throw new GradleException("No desktop main class found for ${requestedModule}")
+            }
+            if (classpath.isEmpty()) {
+                throw new GradleException("No desktop runtime classpath found for ${requestedModule}")
+            }
+            println(markerPrefix + JsonOutput.toJson([mainClass: mainClass, classpath: classpath]))
+            System.out.flush()
+        }
+    }
+}

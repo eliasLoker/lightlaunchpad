@@ -1,0 +1,32 @@
+def requestedModule = gradle.startParameter.projectProperties["llpModule"] ?: ""
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def project = root.findProject(requestedModule)
+    if (project == null) {
+        return
+    }
+    project.tasks.register("llpDesktopBuild") {
+        dependsOn {
+            def dependencies = []
+            def runTask = project.tasks.findByName("run")
+            if (runTask != null) {
+                dependencies.addAll(runTask.taskDependencies.getDependencies(runTask))
+            }
+            if (dependencies.isEmpty()) {
+                def mainClasses = project.tasks.findAll {
+                    it.name.endsWith("MainClasses") || it.name == "classes" ||
+                        it.name == "compileKotlin" || it.name == "compileJava"
+                }
+                dependencies.addAll(mainClasses)
+            }
+            if (dependencies.isEmpty()) {
+                def jar = project.tasks.findByName("jar")
+                if (jar != null) {
+                    dependencies << jar
+                }
+            }
+            dependencies
+        }
+    }
+}

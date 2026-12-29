@@ -93,7 +93,7 @@ func writeGradlew(t *testing.T, lines []string, exitCode int) string {
 	return path
 }
 
-func startRun(t *testing.T, path string, target project.Selection) *Run {
+func startRun(t *testing.T, path string, target project.Target) *Run {
 	t.Helper()
 	run, err := Start(Options{
 		Dir:         t.TempDir(),
@@ -168,11 +168,12 @@ func TestEmbeddedInitScriptRefinesDesktopDetection(t *testing.T) {
 }
 
 func TestInvocationArgs(t *testing.T) {
-	args := invocationArgs("/tmp/init.gradle", project.Selection{Module: ":app", Variant: "debug"})
+	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
 	want := []string{
 		"--console=plain",
 		"--init-script", "/tmp/init.gradle",
 		"-PllpModule=:app",
+		"-PllpPlatform=android",
 		"-PllpVariant=debug",
 		"llpSync",
 	}
@@ -199,13 +200,13 @@ func TestRunSuccessParsesMarkersAndModel(t *testing.T) {
 		"BUILD SUCCESSFUL",
 	)
 	path := writeGradlew(t, lines, 0)
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "debug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
 
 	events, result := collectRun(t, run)
 	if !result.Succeeded || result.Canceled || result.NoTarget || result.FailedPhase != "" {
 		t.Fatalf("result = %+v", result)
 	}
-	if result.Target != (project.Selection{Module: ":app", Variant: "debug"}) {
+	if result.Target != (project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}) {
 		t.Errorf("target = %+v", result.Target)
 	}
 	if len(result.Model.Modules) != 2 {
@@ -289,13 +290,13 @@ func TestRunDiscoversMultipleAppsAndFlavors(t *testing.T) {
 		payload(t, map[string]any{"type": "phase", "phase": "resolve_dependencies", "status": "done"}),
 	}
 	path := writeGradlew(t, lines, 0)
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "freeDebug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "freeDebug"})
 
 	_, result := collectRun(t, run)
 	if !result.Succeeded || result.FailedPhase != "" {
 		t.Fatalf("result = %+v", result)
 	}
-	if result.Target != (project.Selection{Module: ":app", Variant: "freeDebug"}) {
+	if result.Target != (project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "freeDebug"}) {
 		t.Errorf("target = %+v", result.Target)
 	}
 	app, ok := result.Model.Module(":app")
@@ -373,7 +374,7 @@ func TestRunCancelDuringEachPhase(t *testing.T) {
 			if err := os.WriteFile(path, []byte(body.String()), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			run := startRun(t, path, project.Selection{Module: ":app", Variant: "Debug"})
+			run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "Debug"})
 			events := startReader(run)
 
 			for {
@@ -451,7 +452,7 @@ func TestRunReportsFailedPhaseAndKeepsLog(t *testing.T) {
 		"Run with --stacktrace",
 	)
 	path := writeGradlew(t, lines, 1)
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "debug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
 
 	events, result := collectRun(t, run)
 	if result.Succeeded || result.NoTarget || result.Canceled {
@@ -488,7 +489,7 @@ func TestRunAttributesConfigurationFailure(t *testing.T) {
 		"* Try:",
 	}
 	path := writeGradlew(t, lines, 1)
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "Debug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "Debug"})
 
 	_, result := collectRun(t, run)
 	if result.Succeeded || result.FailedPhase != PhaseConfigure {
@@ -524,7 +525,7 @@ func TestRunReportsNoSyncableTarget(t *testing.T) {
 		payload(t, map[string]any{"type": "no_target", "reason": "No syncable target"}),
 	}
 	path := writeGradlew(t, lines, 0)
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "Debug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "Debug"})
 
 	_, result := collectRun(t, run)
 	if result.Succeeded || !result.NoTarget || result.Canceled {
@@ -557,7 +558,7 @@ func TestRunCancelDuringResolve(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body.String()), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	run := startRun(t, path, project.Selection{Module: ":app", Variant: "debug"})
+	run := startRun(t, path, project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
 	events := startReader(run)
 
 	for {

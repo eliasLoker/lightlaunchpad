@@ -94,7 +94,10 @@ type Model struct {
 	devices       []run.Device
 	avds          []run.AVD
 	avdNames      map[string]string
-	runState      *runState
+	runStates     map[targetKey]*runState
+	desktopStates map[targetKey]*desktopState
+	desktopRun    *run.Desktop
+	desktopKey    targetKey
 	tracker       *run.Tracker
 	trackerAdb    string
 	runRefreshGen int
@@ -103,8 +106,8 @@ type Model struct {
 	report     android.Report
 
 	projectModel project.Model
-	selection    project.Selection
-	remembered   map[string]string
+	selection    project.Target
+	remembered   map[string]project.Target
 	targetStates map[targetKey]*targetState
 	buildStates  map[targetKey]*buildState
 	activeKey    targetKey
@@ -130,16 +133,18 @@ type Model struct {
 
 func New(projectDir, homeDir string) Model {
 	return Model{
-		projectDir:   projectDir,
-		homeDir:      homeDir,
-		phase:        phaseSplash,
-		focus:        areaRun,
-		selection:    project.DefaultSelection(),
-		remembered:   map[string]string{},
-		targetStates: map[targetKey]*targetState{},
-		buildStates:  map[targetKey]*buildState{},
-		avdNames:     map[string]string{},
-		outputFollow: true,
+		projectDir:    projectDir,
+		homeDir:       homeDir,
+		phase:         phaseSplash,
+		focus:         areaRun,
+		selection:     project.DefaultSelection(),
+		remembered:    map[string]project.Target{},
+		targetStates:  map[targetKey]*targetState{},
+		buildStates:   map[targetKey]*buildState{},
+		runStates:     map[targetKey]*runState{},
+		desktopStates: map[targetKey]*desktopState{},
+		avdNames:      map[string]string{},
+		outputFollow:  true,
 	}
 }
 
@@ -186,6 +191,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleRunStartFailed(msg)
 	case runEventMsg:
 		return m.handleRunEvent(msg)
+	case desktopStartMsg:
+		return m.handleDesktopStart(msg)
+	case desktopEventMsg:
+		return m.handleDesktopEvent(msg)
 	case trackerStartedMsg:
 		return m.handleTrackerStarted(msg)
 	case trackerSnapshotMsg:
@@ -236,6 +245,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if key == "q" || key == "ctrl+c" {
+		m.stopDesktop()
 		if m.tracker != nil {
 			m.tracker.Cancel()
 			m.tracker = nil
@@ -325,7 +335,11 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.outputFullscreen = !m.outputFullscreen
 		m.pickerOpen = false
 	case "esc":
-		m.outputFullscreen = false
+		if m.desktopRun != nil {
+			m.stopDesktop()
+		} else {
+			m.outputFullscreen = false
+		}
 	}
 	return m, nil
 }

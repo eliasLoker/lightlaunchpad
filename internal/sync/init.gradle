@@ -38,6 +38,7 @@ gradle.rootProject { root ->
         doLast {
             def properties = gradle.startParameter.projectProperties
             def requestedModule = properties["llpModule"] ?: ""
+            def requestedPlatform = (properties["llpPlatform"] ?: "android").toLowerCase()
             def requestedVariant = properties["llpVariant"] ?: ""
             def modules = []
             def variantRows = []
@@ -64,7 +65,14 @@ gradle.rootProject { root ->
             emit([type: "phase", phase: "configure", status: "done"])
 
             def moduleKind = { candidate ->
-                if (candidate.plugins.hasPlugin("com.android.application")) {
+                def androidApp = candidate.plugins.hasPlugin("com.android.application")
+                def desktop = candidate.plugins.hasPlugin("application") ||
+                    (candidate.plugins.hasPlugin("org.jetbrains.compose") &&
+                        candidate.tasks.names.contains("unpackDefaultComposeDesktopJvmApplicationResources"))
+                if (androidApp && desktop) {
+                    return "compose_multiplatform"
+                }
+                if (androidApp) {
                     return "android_app"
                 }
                 if (candidate.plugins.hasPlugin("com.android.library") ||
@@ -74,11 +82,7 @@ gradle.rootProject { root ->
                 if (candidate.plugins.hasPlugin("com.android.dynamic-feature")) {
                     return "android_dynamic_feature"
                 }
-                if (candidate.plugins.hasPlugin("application")) {
-                    return "desktop_app"
-                }
-                if (candidate.plugins.hasPlugin("org.jetbrains.compose") &&
-                    candidate.tasks.names.contains("unpackDefaultComposeDesktopJvmApplicationResources")) {
+                if (desktop) {
                     return "desktop_app"
                 }
                 return "other"
@@ -97,7 +101,7 @@ gradle.rootProject { root ->
             })
 
             runPhase("discover_variants", {
-                modules.findAll { it.kind == "android_app" }.each { module ->
+                modules.findAll { it.kind == "android_app" || it.kind == "compose_multiplatform" }.each { module ->
                     def variants = variantsByModule.get(module.path)
                     def names = variants == null ? [] : variants.collect { it.name }
                     variantRows << [module: module.path, variants: names]
@@ -106,27 +110,42 @@ gradle.rootProject { root ->
                 return variantRows.inject(0) { total, row -> total + row.variants.size() }
             })
 
-            def launchable = modules.findAll { it.kind == "android_app" || it.kind == "desktop_app" }
+            def launchable = modules.findAll {
+                it.kind == "android_app" || it.kind == "desktop_app" || it.kind == "compose_multiplatform"
+            }
+            def supportsPlatform = { module, platform ->
+                if (platform == "desktop") {
+                    return module.kind == "desktop_app" || module.kind == "compose_multiplatform"
+                }
+                return module.kind == "android_app" || module.kind == "compose_multiplatform"
+            }
             def selected = null
             if (requestedModule != "") {
-                selected = launchable.find { it.path == requestedModule }
+                def candidate = launchable.find { it.path == requestedModule }
+                if (candidate != null && supportsPlatform(candidate, requestedPlatform)) {
+                    selected = candidate
+                }
             }
             if (selected == null) {
-                selected = launchable.find { it.path == ":app" || it.name == "app" }
+                def preferred = launchable.find { it.path == ":app" || it.name == "app" }
+                if (preferred != null && supportsPlatform(preferred, requestedPlatform)) {
+                    selected = preferred
+                }
             }
-            if (selected == null && launchable.size() == 1) {
+            if (selected == null && launchable.size() == 1 && supportsPlatform(launchable[0], requestedPlatform)) {
                 selected = launchable[0]
             }
-            if (selected == null && !launchable.isEmpty()) {
-                selected = launchable[0]
+            if (selected == null) {
+                selected = launchable.find { supportsPlatform(it, requestedPlatform) }
             }
             if (selected == null) {
                 emit([type: "no_target", reason: "No syncable target"])
                 return
             }
 
+            def selectedPlatform = (requestedPlatform == "desktop" && supportsPlatform(selected, "desktop")) ? "desktop" : "android"
             def selectedVariant = ""
-            if (selected.kind == "android_app") {
+            if (selectedPlatform == "android") {
                 def selectedVariants = variantRows.find { it.module == selected.path }?.variants ?: []
                 if (requestedVariant != "") {
                     selectedVariant = selectedVariants.find { it.equalsIgnoreCase(requestedVariant) } ?: ""
@@ -139,18 +158,45 @@ gradle.rootProject { root ->
                 }
             }
 
-            emit([type: "target", module: selected.path, variant: selectedVariant])
+            emit([type: "target", module: selected.path, platform: selectedPlatform, variant: selectedVariant])
 
-            if (selected.kind != "android_app") {
-                emit([type: "no_target", reason: "Desktop modules are not supported yet"])
-                return
-            }
-            if (selectedVariant == "") {
+            if (selectedPlatform == "android" && selectedVariant == "") {
                 emit([type: "no_target", reason: "No build variant found for ${selected.path}"])
                 return
             }
 
             runPhase("resolve_dependencies", {
+                if (selectedPlatform == "desktop") {
+                    def candidate = root.allprojects.find { it.path == selected.path }
+                    if (candidate == null) {
+                        throw new GradleException("Module ${selected.path} not found")
+                    }
+                    def resolved = false
+                    def runTask = candidate.tasks.findByName("run")
+                    if (runTask != null && runTask.hasProperty("classpath")) {
+                        try {
+                            runTask.classpath.files
+                            resolved = true
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    candidate.configurations.findAll { config ->
+                        def name = config.name.toLowerCase()
+                        if (!config.canBeResolved || name.contains("test")) {
+                            return false
+                        }
+                        return name == "runtimeclasspath" || name == "compileclasspath" ||
+                            ((name.startsWith("jvm") || name.startsWith("desktop")) &&
+                                (name.endsWith("runtimeclasspath") || name.endsWith("compileclasspath")))
+                    }.each { config ->
+                        config.resolve()
+                        resolved = true
+                    }
+                    if (!resolved) {
+                        throw new GradleException("No resolvable desktop classpath for ${selected.path}")
+                    }
+                    return null
+                }
                 def selectedVariants = variantsByModule.get(selected.path) ?: []
                 def variant = selectedVariants.find { it.name == selectedVariant }
                 if (variant == null) {

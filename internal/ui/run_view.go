@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -420,10 +421,66 @@ func (m *Model) syncRunSelKey() {
 	}
 }
 
-func (m *Model) setRunFailure(reason string) {
-	m.runState = &runState{
+func (m *Model) setRunFailure(key targetKey, reason string) {
+	m.ensureRunMaps()
+	m.runStates[key] = &runState{
 		status:  actionFailure,
 		summary: reason,
+	}
+}
+
+func (m *Model) ensureRunMaps() {
+	if m.runStates == nil {
+		m.runStates = map[targetKey]*runState{}
+	}
+	if m.desktopStates == nil {
+		m.desktopStates = map[targetKey]*desktopState{}
+	}
+}
+
+func (m *Model) setDesktopState(key targetKey, state *desktopState) {
+	m.ensureRunMaps()
+	m.desktopStates[key] = state
+}
+
+type desktopState struct {
+	status     actionStatus
+	summary    string
+	stage      string
+	showOutput bool
+}
+
+type desktopStartMsg struct {
+	key targetKey
+	run *run.Desktop
+	err error
+}
+
+type desktopEventMsg struct {
+	key   targetKey
+	run   *run.Desktop
+	event run.Event
+	ok    bool
+}
+
+func startDesktopCmd(key targetKey, options run.DesktopOptions) tea.Cmd {
+	return func() tea.Msg {
+		desktop, err := run.StartDesktop(options)
+		return desktopStartMsg{key: key, run: desktop, err: err}
+	}
+}
+
+func waitDesktopCmd(key targetKey, desktop *run.Desktop) tea.Cmd {
+	return func() tea.Msg {
+		event, ok := desktop.Next()
+		return desktopEventMsg{key: key, run: desktop, event: event, ok: ok}
+	}
+}
+
+func cancelDesktopCmd(desktop *run.Desktop) tea.Cmd {
+	return func() tea.Msg {
+		desktop.Cancel()
+		return nil
 	}
 }
 
@@ -432,35 +489,39 @@ func (m *Model) startRun() tea.Cmd {
 		return nil
 	}
 	target := m.selection
+	if target.Platform == project.PlatformDesktop {
+		return m.startDesktopRun(target)
+	}
+	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setRunFailure("Not an Android project")
+		m.setRunFailure(key, "Not an Android project")
 		return nil
 	}
 	if ok, reason := m.report.RunReady(); !ok {
-		m.setRunFailure(reason)
+		m.setRunFailure(key, reason)
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
-		m.setRunFailure("Sync first to discover the project")
+		m.setRunFailure(key, "Sync first to discover the project")
 		return nil
 	}
 	module, ok := m.selectedModule()
 	if !ok {
-		m.setRunFailure("No Android application module")
+		m.setRunFailure(key, "No Android application module")
 		return nil
 	}
-	if !module.Capabilities.Run {
+	if !module.TargetCapabilities(target).Run {
 		return nil
 	}
 	if target.Variant == "" {
-		m.setRunFailure("No build variant discovered")
+		m.setRunFailure(key, "No build variant discovered")
 		return nil
 	}
 	if m.runSel < 0 || m.runSel >= len(m.runTargets) {
 		if len(m.runItems) == 0 {
-			m.setRunFailure("No device or AVD available")
+			m.setRunFailure(key, "No device or AVD available")
 		} else {
-			m.setRunFailure("No device or AVD selected")
+			m.setRunFailure(key, "No device or AVD selected")
 		}
 		return nil
 	}
@@ -469,17 +530,17 @@ func (m *Model) startRun() tea.Cmd {
 		switch item.state {
 		case "device":
 		case "unauthorized":
-			m.setRunFailure("Device unauthorized · accept the debugging prompt")
+			m.setRunFailure(key, "Device unauthorized · accept the debugging prompt")
 			return nil
 		case "offline":
-			m.setRunFailure("Device offline")
+			m.setRunFailure(key, "Device offline")
 			return nil
 		default:
-			m.setRunFailure("Device " + item.state)
+			m.setRunFailure(key, "Device "+item.state)
 			return nil
 		}
 	} else if m.report.EmulatorPath == "" {
-		m.setRunFailure("emulator: Install emulator")
+		m.setRunFailure(key, "emulator: Install emulator")
 		return nil
 	}
 
@@ -491,10 +552,12 @@ func (m *Model) startRun() tea.Cmd {
 	m.runRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
+	m.activeKey = key
 	m.output = nil
 	m.outputScroll = 0
 	m.outputFollow = true
-	m.runState = &runState{status: actionRunning, stage: "Preparing"}
+	m.ensureRunMaps()
+	m.runStates[key] = &runState{status: actionRunning, stage: "Preparing"}
 
 	options := run.Options{
 		Dir:          m.projectDir,
@@ -509,8 +572,62 @@ func (m *Model) startRun() tea.Cmd {
 	} else {
 		options.Device = run.Device{Serial: item.serial, State: item.state}
 	}
-	log.Printf("start Run: target=%s:%s device=%s avd=%s", target.Module, target.Variant, item.serial, item.avd)
+	log.Printf("start Run: target=%s:%s:%s device=%s avd=%s", target.Module, target.Platform, target.Variant, item.serial, item.avd)
 	return tea.Batch(startRunCmd(panelRun, options), spinnerTickCmd())
+}
+
+func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
+	key := keyForSelection(target)
+	if !m.report.IsProject {
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "Not an Android project"})
+		return nil
+	}
+	if ok, reason := m.report.DesktopReady(); !ok {
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: reason})
+		return nil
+	}
+	if len(m.projectModel.Modules) == 0 {
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "Sync first to discover the project"})
+		return nil
+	}
+	module, ok := m.selectedModule()
+	if !ok || !module.TargetCapabilities(target).Run || !module.HasDesktop() {
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "No desktop target"})
+		return nil
+	}
+	if m.desktopRun != nil {
+		m.appendOutput("Desktop app is already running · esc to stop")
+		return nil
+	}
+	javaPath := "java"
+	if m.report.JDKHome != "" {
+		javaPath = filepath.Join(m.report.JDKHome, "bin", "java")
+	}
+
+	m.running = true
+	m.pickerOpen = false
+	m.taskPanel = panelRun
+	m.syncRun = nil
+	m.buildRun = nil
+	m.runRun = nil
+	m.desktopRun = nil
+	m.cancelRequested = false
+	m.spinnerFrame = 0
+	m.activeKey = key
+	m.desktopKey = key
+	m.output = []string{"$ ./gradlew " + target.Module + ":llpDesktopInfo --console=plain"}
+	m.outputScroll = 0
+	m.outputFollow = true
+	m.setDesktopState(key, &desktopState{status: actionRunning, stage: "Preparing"})
+	options := run.DesktopOptions{
+		Dir:         m.projectDir,
+		GradlewPath: m.report.GradlewPath,
+		JavaPath:    javaPath,
+		Env:         m.toolEnv(),
+		Target:      target,
+	}
+	log.Printf("start Run: target=%s:%s desktop", target.Module, target.Platform)
+	return tea.Batch(startDesktopCmd(key, options), spinnerTickCmd())
 }
 
 func startRunCmd(p panel, options run.Options) tea.Cmd {
@@ -538,6 +655,125 @@ func cancelRunCmd(runner *run.Run) tea.Cmd {
 	}
 }
 
+func (m Model) handleDesktopStart(msg desktopStartMsg) (tea.Model, tea.Cmd) {
+	if msg.key != m.activeKey || !m.running || m.taskPanel != panelRun {
+		if msg.run != nil {
+			return m, cancelDesktopCmd(msg.run)
+		}
+		return m, nil
+	}
+	if msg.err != nil {
+		m.running = false
+		m.cancelRequested = false
+		m.setDesktopState(msg.key, &desktopState{status: actionFailure, summary: msg.err.Error()})
+		m.appendOutput(msg.err.Error())
+		return m, nil
+	}
+	m.desktopRun = msg.run
+	cmds := []tea.Cmd{waitDesktopCmd(msg.key, msg.run)}
+	if m.cancelRequested {
+		cmds = append(cmds, cancelDesktopCmd(msg.run))
+	}
+	return m, batchOrNil(cmds)
+}
+
+func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
+	if msg.run == nil || m.desktopRun != msg.run {
+		return m, nil
+	}
+	if !msg.ok {
+		m.finishDesktop(msg.key, run.Result{Err: errors.New("desktop app closed unexpectedly")})
+		return m, nil
+	}
+	switch msg.event.Kind {
+	case run.EventOutput:
+		m.appendOutput(msg.event.Line)
+		return m, waitDesktopCmd(msg.key, msg.run)
+	case run.EventStage:
+		if m.running && m.taskPanel == panelRun && m.activeKey == msg.key {
+			if state := m.desktopStates[msg.key]; state != nil {
+				state.stage = msg.event.Stage.Label()
+			}
+		}
+		return m, waitDesktopCmd(msg.key, msg.run)
+	case run.EventStarted:
+		if m.running && m.taskPanel == panelRun && m.activeKey == msg.key {
+			m.running = false
+			m.cancelRequested = false
+		}
+		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: "Running"})
+		return m, waitDesktopCmd(msg.key, msg.run)
+	case run.EventFinished:
+		if msg.event.Result != nil {
+			m.finishDesktop(msg.key, *msg.event.Result)
+		} else {
+			m.finishDesktop(msg.key, run.Result{Err: errors.New("desktop app finished without result")})
+		}
+		return m, nil
+	default:
+		return m, waitDesktopCmd(msg.key, msg.run)
+	}
+}
+
+func (m *Model) finishDesktop(key targetKey, res run.Result) {
+	if m.running && m.taskPanel == panelRun && m.activeKey == key {
+		m.running = false
+		m.cancelRequested = false
+	}
+	if m.desktopRun != nil && m.desktopKey == key {
+		m.desktopRun = nil
+	}
+	state := m.desktopStates[key]
+	if state == nil {
+		state = &desktopState{}
+	}
+	state.stage = ""
+	state.showOutput = false
+	switch {
+	case res.Canceled:
+		state.status = actionCanceled
+		state.summary = "Stopped"
+		m.appendOutput("Stopped")
+	case res.Err != nil:
+		reason := res.Reason
+		if reason == "" {
+			reason = res.Err.Error()
+		}
+		state.status = actionFailure
+		state.summary = reason
+		state.showOutput = true
+		if !outputContains(m.output, res.Err.Error()) {
+			m.appendOutput(res.Err.Error())
+		}
+	case res.ExitCode != 0 || res.Reason != "":
+		reason := res.Reason
+		if reason == "" {
+			reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+		}
+		state.status = actionFailure
+		state.summary = reason
+		state.showOutput = true
+	default:
+		state.status = actionSuccess
+		state.summary = "Exited · " + shortDuration(res.Duration)
+	}
+	m.setDesktopState(key, state)
+}
+
+func (m *Model) stopDesktop() {
+	if m.desktopRun == nil {
+		return
+	}
+	if state := m.desktopStates[m.desktopKey]; state != nil && state.status == actionRunning && !m.running {
+		state.stage = "Stopping"
+	}
+	m.desktopRun.Cancel()
+}
+
+func (m Model) desktopRunning() bool {
+	return m.desktopRun != nil && !m.running
+}
+
 func (m Model) handleRunStarted(msg runStartedMsg) (tea.Model, tea.Cmd) {
 	if !m.running || m.taskPanel != panelRun || msg.panel != m.taskPanel {
 		return m, cancelRunCmd(msg.run)
@@ -557,7 +793,7 @@ func (m Model) handleRunStartFailed(msg runStartFailedMsg) (tea.Model, tea.Cmd) 
 	m.running = false
 	m.runRun = nil
 	m.cancelRequested = false
-	m.runState = &runState{status: actionFailure, summary: msg.err.Error()}
+	m.setRunFailure(m.activeKey, msg.err.Error())
 	m.appendOutput(msg.err.Error())
 	cmd := m.refreshAfterRun()
 	return m, cmd
@@ -577,10 +813,11 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 		m.appendOutput(msg.event.Line)
 		return m, waitRunCmd(msg.panel, m.runRun)
 	case run.EventStage:
-		if m.runState == nil {
-			m.runState = &runState{status: actionRunning}
+		m.ensureRunMaps()
+		if m.runStates[m.activeKey] == nil {
+			m.runStates[m.activeKey] = &runState{status: actionRunning}
 		}
-		m.runState.stage = msg.event.Stage.Label()
+		m.runStates[m.activeKey].stage = msg.event.Stage.Label()
 		return m, waitRunCmd(msg.panel, m.runRun)
 	case run.EventFinished:
 		if msg.event.Result != nil {
@@ -599,8 +836,10 @@ func (m *Model) finishRun(res run.Result) {
 	m.running = false
 	m.runRun = nil
 	m.cancelRequested = false
+	key := m.activeKey
 	log.Printf("task Run finished: exit=%d canceled=%v duration=%v err=%v", res.ExitCode, res.Canceled, res.Duration, res.Err)
-	state := m.runState
+	m.ensureRunMaps()
+	state := m.runStates[key]
 	if state == nil {
 		state = &runState{}
 	}
@@ -638,7 +877,7 @@ func (m *Model) finishRun(res run.Result) {
 		state.status = actionSuccess
 		state.summary = "Launched · " + shortDuration(res.Duration)
 	}
-	m.runState = state
+	m.runStates[key] = state
 }
 
 func outputContains(lines []string, text string) bool {
@@ -654,8 +893,7 @@ func (m *Model) refreshAfterRun() tea.Cmd {
 	return m.refreshOnRunFocus()
 }
 
-func (m Model) runStatusLines() []string {
-	state := m.runState
+func (m Model) runStatusLines(state *runState) []string {
 	if state == nil {
 		return nil
 	}
@@ -681,6 +919,35 @@ func (m Model) runStatusLines() []string {
 	return nil
 }
 
+func (m Model) desktopStatusLines(state *desktopState) []string {
+	if state == nil {
+		return nil
+	}
+	lines := []string{PanelText.Render(m.moduleName(m.selection.Module) + " · Desktop")}
+	switch state.status {
+	case actionRunning:
+		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
+		label := state.stage
+		if label == "" {
+			label = "Running"
+		}
+		lines = append(lines, AccentText.Render(frame+" "+label+"…"))
+		if !m.running {
+			lines = append(lines, Hint.Render("esc stop app"))
+		}
+	case actionSuccess:
+		lines = append(lines, CheckOK.Render("✓")+Fill.Render(" ")+PanelText.Render(state.summary))
+	case actionFailure:
+		lines = append(lines, CheckFail.Render("✗")+Fill.Render(" ")+PanelText.Render(state.summary))
+		if state.showOutput {
+			lines = append(lines, Hint.Render("See Output"))
+		}
+	case actionCanceled:
+		lines = append(lines, Hint.Render("■ "+state.summary))
+	}
+	return lines
+}
+
 func (m Model) runPreconditionHint() string {
 	if !m.envChecked {
 		return ""
@@ -694,9 +961,29 @@ func (m Model) runPreconditionHint() string {
 	return ""
 }
 
+func (m Model) desktopPreconditionHint() string {
+	if !m.envChecked {
+		return ""
+	}
+	if !m.report.IsProject {
+		return "Not an Android project"
+	}
+	if ok, reason := m.report.DesktopReady(); !ok {
+		return reason
+	}
+	return ""
+}
+
 func (m Model) runPanelDisplayLines() []string {
-	if module, ok := m.selectedModule(); ok && module.Kind == project.KindDesktopApp {
-		return []string{Hint.Render(unsupportedReason(module.Kind))}
+	if m.selection.Platform == project.PlatformDesktop {
+		if state := m.desktopStates[keyForSelection(m.selection)]; state != nil {
+			return m.desktopStatusLines(state)
+		}
+		lines := []string{PanelText.Render(m.moduleName(m.selection.Module) + " · Desktop"), Hint.Render("Not running")}
+		if hint := m.desktopPreconditionHint(); hint != "" {
+			lines = append(lines, Hint.Render(hint))
+		}
+		return lines
 	}
 	var lines []string
 	if len(m.runItems) == 0 {
@@ -707,6 +994,6 @@ func (m Model) runPanelDisplayLines() []string {
 	} else {
 		lines = renderList(m.runItems, m.runSel, m.focus == areaRun)
 	}
-	lines = append(lines, m.runStatusLines()...)
+	lines = append(lines, m.runStatusLines(m.runStates[keyForSelection(m.selection)])...)
 	return lines
 }

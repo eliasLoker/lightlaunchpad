@@ -38,7 +38,7 @@ func (m *Model) startBuild() tea.Cmd {
 		m.buildScroll = 0
 		return nil
 	}
-	if ok, reason := m.report.SyncReady(); !ok {
+	if ok, reason := m.gradleReady(target.Platform); !ok {
 		m.setBuildFailure(key, reason)
 		m.buildScroll = 0
 		return nil
@@ -54,10 +54,10 @@ func (m *Model) startBuild() tea.Cmd {
 		m.buildScroll = 0
 		return nil
 	}
-	if !module.Capabilities.Build {
+	if !module.TargetCapabilities(target).Build {
 		return nil
 	}
-	if target.Variant == "" {
+	if target.Platform == project.PlatformAndroid && target.Variant == "" {
 		m.setBuildFailure(key, "No build variant discovered")
 		m.buildScroll = 0
 		return nil
@@ -190,9 +190,6 @@ func (m Model) selectedBuildState() *buildState {
 }
 
 func buildPanelLines(m Model) []string {
-	if module, ok := m.selectedModule(); ok && module.Kind == project.KindDesktopApp {
-		return []string{Hint.Render(unsupportedReason(module.Kind))}
-	}
 	if m.selection.Module == "" {
 		lines := []string{Hint.Render("No target")}
 		if state := m.selectedBuildState(); state != nil && state.status == actionFailure {
@@ -203,11 +200,7 @@ func buildPanelLines(m Model) []string {
 		}
 		return append(lines, Hint.Render("No Android application module"))
 	}
-	variant := displayVariant(m.selection.Variant)
-	if module, ok := m.selectedModule(); ok && module.Kind != project.KindAndroidApp {
-		variant = "—"
-	}
-	lines := []string{PanelText.Render(m.moduleName(m.selection.Module) + " · " + variant)}
+	lines := []string{PanelText.Render(m.moduleName(m.selection.Module) + " · " + targetLabel(m.selection))}
 	discovered := len(m.projectModel.Modules) > 0
 	state := m.selectedBuildState()
 	if !discovered && (state == nil || state.status == actionIdle) {

@@ -149,7 +149,7 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	done := sync.Result{
 		Succeeded: true,
 		Duration:  2 * time.Second,
-		Target:    project.Selection{Module: ":app", Variant: "debug"},
+		Target:    project.Target{Module: ":app", Variant: "debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseDone},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhaseDone, Count: 3},
@@ -167,7 +167,7 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 		}
 	}
 
-	m.selection = project.Selection{Module: ":app", Variant: "release"}
+	m.selection = project.Target{Module: ":app", Variant: "release"}
 	text = plain(strings.Join(syncPanelLines(m), "\n"))
 	if !strings.Contains(text, "Sync needed") {
 		t.Errorf("unsynced variant should show Sync needed:\n%s", text)
@@ -176,13 +176,13 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 		t.Errorf("unsynced variant should not inherit status:\n%s", text)
 	}
 
-	m.selection = project.Selection{Module: ":wear", Variant: "debug"}
+	m.selection = project.Target{Module: ":wear", Variant: "debug"}
 	text = plain(strings.Join(syncPanelLines(m), "\n"))
 	if !strings.Contains(text, "Sync needed") {
 		t.Errorf("unsynced module should show Sync needed:\n%s", text)
 	}
 
-	m.selection = project.Selection{Module: ":app", Variant: "debug"}
+	m.selection = project.Target{Module: ":app", Variant: "debug"}
 	text = plain(strings.Join(syncPanelLines(m), "\n"))
 	if !strings.Contains(text, "Synced · 2s") {
 		t.Errorf("synced target should keep status:\n%s", text)
@@ -222,7 +222,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		summary: "Synced · 1s",
 		phases:  initialPhaseResults(),
 	}
-	m.selection = project.Selection{Module: ":app", Variant: "paidDebug"}
+	m.selection = project.Target{Module: ":app", Variant: "paidDebug"}
 	text = plain(strings.Join(syncPanelLines(m), "\n"))
 	if !strings.Contains(text, "Sync needed") || strings.Contains(text, "Synced") {
 		t.Errorf("paidDebug should need sync:\n%s", text)
@@ -231,7 +231,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		t.Errorf("context line should show flavored variant: %q", got)
 	}
 
-	m.selection = project.Selection{Module: ":app", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":app", Variant: "freeDebug"}
 	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Synced · 1s") {
 		t.Errorf("freeDebug should keep status:\n%s", text)
 	}
@@ -266,7 +266,7 @@ func TestSyncEventsStreamPhasesAndModel(t *testing.T) {
 	m = next.(Model)
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{
 		Kind:   sync.EventTarget,
-		Target: project.Selection{Module: ":app", Variant: "debug"},
+		Target: project.Target{Module: ":app", Variant: "debug"},
 	}, ok: true})
 	m = next.(Model)
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{
@@ -287,7 +287,7 @@ func TestSyncEventsStreamPhasesAndModel(t *testing.T) {
 	}
 }
 
-func TestDesktopModuleShowsUnsupported(t *testing.T) {
+func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 	model := project.NewModel([]project.Module{
 		project.NewModule(":app", "app", project.KindAndroidApp, project.Variant{Name: "debug"}),
 		project.NewModule(":desktop", "desktop", project.KindDesktopApp),
@@ -296,24 +296,24 @@ func TestDesktopModuleShowsUnsupported(t *testing.T) {
 	m.applyDiscoveredModel(model)
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	m.selection = project.ReconcileSelection(model, project.Selection{Module: ":desktop"}, m.remembered)
-	if m.selection.Module != ":desktop" || m.selection.Variant != "" {
+	m.selection = project.ReconcileSelection(model, project.Target{Module: ":desktop"}, m.remembered)
+	if m.selection.Module != ":desktop" || m.selection.Platform != project.PlatformDesktop || m.selection.Variant != "" {
 		t.Fatalf("desktop selection = %+v", m.selection)
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"desktop (Desktop)", "—", "Desktop modules not supported yet"} {
+	for _, want := range []string{"desktop (Desktop)", "Desktop"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q for desktop module:\n%s", want, text)
 		}
 	}
 	buildLines := buildPanelLines(m)
-	if !strings.Contains(plain(strings.Join(buildLines, "\n")), "Desktop modules not supported yet") {
-		t.Error("build panel should explain desktop is unsupported")
+	if !strings.Contains(plain(strings.Join(buildLines, "\n")), "desktop · Desktop") {
+		t.Error("build panel should show desktop target")
 	}
 	runLines, _ := runPanelLines(m)
-	if !strings.Contains(plain(strings.Join(runLines, "\n")), "Desktop modules not supported yet") {
-		t.Error("run panel should explain desktop is unsupported")
+	if !strings.Contains(plain(strings.Join(runLines, "\n")), "Not running") {
+		t.Error("run panel should show desktop idle state")
 	}
 
 	next, _ = m.Update(key("e"))
@@ -327,8 +327,8 @@ func TestDesktopModuleShowsUnsupported(t *testing.T) {
 	m = next.(Model)
 	next, cmd := m.Update(key("s"))
 	m = next.(Model)
-	if m.running || cmd != nil {
-		t.Fatal("desktop sync must not start")
+	if !m.running || cmd == nil {
+		t.Fatal("desktop sync should start")
 	}
 }
 

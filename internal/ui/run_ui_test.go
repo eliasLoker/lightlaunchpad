@@ -155,8 +155,8 @@ func TestRunAVDRequiresEmulator(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("AVD must not start without emulator")
 	}
-	if m.runState == nil || !strings.Contains(m.runState.summary, "emulator") {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || !strings.Contains(m.runStates[keyForSelection(m.selection)].summary, "emulator") {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 }
 
@@ -172,8 +172,8 @@ func TestRunStartsForSelectedDeviceAndCancels(t *testing.T) {
 	if m.taskPanel != panelRun {
 		t.Errorf("task panel = %v, want run", m.taskPanel)
 	}
-	if m.runState == nil || m.runState.status != actionRunning {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionRunning {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 
 	next, _ = m.Update(key("q"))
@@ -210,8 +210,8 @@ func TestRunEventsStageOutputAndSuccess(t *testing.T) {
 
 	next, _ = m.Update(runEventMsg{panel: panelRun, event: run.Event{Kind: run.EventStage, Stage: run.StageInstalling}, ok: true})
 	m = next.(Model)
-	if m.runState == nil || m.runState.stage != "Installing" {
-		t.Fatalf("stage = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].stage != "Installing" {
+		t.Fatalf("stage = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "Installing…") {
 		t.Errorf("run panel should show stage:\n%s", text)
@@ -229,8 +229,8 @@ func TestRunEventsStageOutputAndSuccess(t *testing.T) {
 	if m.running {
 		t.Error("run should stop")
 	}
-	if m.runState == nil || m.runState.status != actionSuccess || m.runState.summary != "Launched · 1.5s" {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionSuccess || m.runStates[keyForSelection(m.selection)].summary != "Launched · 1.5s" {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	if cmd == nil {
 		t.Error("completion should refresh the run panel")
@@ -262,8 +262,8 @@ func TestRunFailureUsesWhatWentWrong(t *testing.T) {
 		Result: &run.Result{ExitCode: 1, Reason: "Installation failed for ':app:installDebug'."},
 	}, ok: true})
 	m = next.(Model)
-	if m.runState == nil || m.runState.status != actionFailure || m.runState.summary != "Installation failed for ':app:installDebug'." {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionFailure || m.runStates[keyForSelection(m.selection)].summary != "Installation failed for ':app:installDebug'." {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	text := plain(strings.Join(m.runPanelDisplayLines(), "\n"))
 	for _, want := range []string{"✗", "Installation failed", "See Output"} {
@@ -286,8 +286,8 @@ func TestRunFailureFromEngineError(t *testing.T) {
 		Result: &run.Result{Err: err, Reason: err.Error()},
 	}, ok: true})
 	m = next.(Model)
-	if m.runState == nil || m.runState.status != actionFailure || m.runState.summary != err.Error() {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionFailure || m.runStates[keyForSelection(m.selection)].summary != err.Error() {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	if got := m.output[len(m.output)-1]; got != err.Error() {
 		t.Errorf("failure should be written to Output, got %q", got)
@@ -310,8 +310,8 @@ func TestRunCanceledState(t *testing.T) {
 	if m.running {
 		t.Error("task should stop")
 	}
-	if m.runState == nil || m.runState.status != actionCanceled || m.runState.summary != "Canceled" {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionCanceled || m.runStates[keyForSelection(m.selection)].summary != "Canceled" {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	if text := plain(strings.Join(m.runPanelDisplayLines(), "\n")); !strings.Contains(text, "■ Canceled") {
 		t.Errorf("run panel should show cancellation:\n%s", text)
@@ -330,8 +330,8 @@ func TestRunStartsSelectedAVD(t *testing.T) {
 	if !m.running || cmd == nil {
 		t.Fatal("run should start selected AVD")
 	}
-	if m.runState == nil || m.runState.status != actionRunning {
-		t.Fatalf("run state = %+v", m.runState)
+	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionRunning {
+		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 }
 

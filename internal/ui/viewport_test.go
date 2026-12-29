@@ -268,7 +268,7 @@ func TestTaskEventsUpdateOutputAndFinish(t *testing.T) {
 	done := sync.Result{
 		Succeeded: true,
 		Duration:  1500 * time.Millisecond,
-		Target:    project.Selection{Module: ":app", Variant: "Debug"},
+		Target:    project.Target{Module: ":app", Variant: "Debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseDone},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhaseDone, Count: 4},
@@ -310,7 +310,7 @@ func TestTaskFailureUsesPhaseReason(t *testing.T) {
 		ExitCode:    1,
 		FailedPhase: sync.PhaseConfigure,
 		Reason:      "SDK location not found.",
-		Target:      project.Selection{Module: ":app", Variant: "Debug"},
+		Target:      project.Target{Module: ":app", Variant: "Debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseFailed},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhasePending},
@@ -348,7 +348,7 @@ func TestTaskCanceledState(t *testing.T) {
 	canceled := sync.Result{
 		Canceled: true,
 		Reason:   "Canceled",
-		Target:   project.Selection{Module: ":app", Variant: "Debug"},
+		Target:   project.Target{Module: ":app", Variant: "Debug"},
 		Phases: []sync.PhaseResult{
 			{Phase: sync.PhaseConfigure, Status: sync.PhaseFailed},
 			{Phase: sync.PhaseDiscoverModules, Status: sync.PhasePending},
@@ -424,7 +424,7 @@ func narrowProjectModel() project.Model {
 func TestNarrowContextKeepsSetupSummary(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
-	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
 	report := readyReport()
 	report.Checks[1].OK = false
 	next, _ := m.Update(envMsg{report: report})
@@ -446,7 +446,7 @@ func TestNarrowContextKeepsSetupSummary(t *testing.T) {
 func TestNarrowSetupUsesCompactModuleRows(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
-	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	next, _ = m.Update(key("e"))
@@ -477,7 +477,7 @@ func TestNarrowSetupUsesCompactModuleRows(t *testing.T) {
 func TestNarrowPickerStaysInBounds(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
-	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	m.focus = areaContext

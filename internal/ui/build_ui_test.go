@@ -112,7 +112,7 @@ func TestBuildUsesDifferentModuleAndFlavor(t *testing.T) {
 	m.applyDiscoveredModel(model)
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	m.selection = project.ReconcileSelection(model, project.Selection{Module: ":mobile"}, m.remembered)
+	m.selection = project.ReconcileSelection(model, project.Target{Module: ":mobile"}, m.remembered)
 
 	next, _ = m.Update(key("b"))
 	m = next.(Model)
@@ -152,13 +152,13 @@ func TestBuildEventsSuccessAndPerTargetState(t *testing.T) {
 		}
 	}
 
-	m.selection = project.Selection{Module: ":app", Variant: "release"}
+	m.selection = project.Target{Module: ":app", Variant: "release"}
 	text = plain(strings.Join(buildPanelLines(m), "\n"))
 	if !strings.Contains(text, "Not built yet") || strings.Contains(text, "Built · 1.5s") {
 		t.Errorf("other variant should not inherit build result:\n%s", text)
 	}
 
-	m.selection = project.Selection{Module: ":app", Variant: "debug"}
+	m.selection = project.Target{Module: ":app", Variant: "debug"}
 	if text := plain(strings.Join(buildPanelLines(m), "\n")); !strings.Contains(text, "Built · 1.5s") {
 		t.Errorf("original target should keep build result:\n%s", text)
 	}
@@ -233,7 +233,7 @@ func TestBuildCanceledState(t *testing.T) {
 	}
 }
 
-func TestBuildDesktopUnsupported(t *testing.T) {
+func TestBuildDesktopStarts(t *testing.T) {
 	model := project.NewModel([]project.Module{
 		project.NewModule(":app", "app", project.KindAndroidApp, project.Variant{Name: "debug"}),
 		project.NewModule(":desktop", "desktop", project.KindDesktopApp),
@@ -242,15 +242,15 @@ func TestBuildDesktopUnsupported(t *testing.T) {
 	m.applyDiscoveredModel(model)
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
-	m.selection = project.ReconcileSelection(model, project.Selection{Module: ":desktop"}, m.remembered)
+	m.selection = project.ReconcileSelection(model, project.Target{Module: ":desktop"}, m.remembered)
 
 	next, cmd := m.Update(key("b"))
 	m = next.(Model)
-	if m.running || cmd != nil {
-		t.Fatal("desktop build must not start")
+	if !m.running || cmd == nil {
+		t.Fatal("desktop build should start")
 	}
 	text := plain(strings.Join(buildPanelLines(m), "\n"))
-	if !strings.Contains(text, "Desktop modules not supported yet") {
-		t.Errorf("build panel should explain desktop is unsupported:\n%s", text)
+	if !strings.Contains(text, "desktop · Desktop") {
+		t.Errorf("build panel should show desktop target:\n%s", text)
 	}
 }

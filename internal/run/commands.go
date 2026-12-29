@@ -158,16 +158,16 @@ func StartActivity(adbPath, serial, component string, env []string) (string, err
 	return out, nil
 }
 
-func InstallTask(target project.Selection) string {
+func InstallTask(target project.Target) string {
 	variant := project.Variant{Name: target.Variant}.Title()
 	return target.Module + ":install" + variant
 }
 
-func InstallArgs(target project.Selection) []string {
+func InstallArgs(target project.Target) []string {
 	return []string{InstallTask(target), "--console=plain"}
 }
 
-func InstallCommandLine(target project.Selection) string {
+func InstallCommandLine(target project.Target) string {
 	return "./gradlew " + strings.Join(InstallArgs(target), " ")
 }
 
@@ -184,7 +184,7 @@ type outputMetadata struct {
 	VariantName   string `json:"variantName"`
 }
 
-func ApplicationID(dir string, target project.Selection) (string, error) {
+func ApplicationID(dir string, target project.Target) (string, error) {
 	moduleDir := ModuleDir(dir, target.Module)
 	apkDir := filepath.Join(moduleDir, "build", "outputs", "apk")
 

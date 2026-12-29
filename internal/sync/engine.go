@@ -20,7 +20,7 @@ type Options struct {
 	Dir         string
 	GradlewPath string
 	Env         []string
-	Target      project.Selection
+	Target      project.Target
 }
 
 type Run struct {
@@ -78,14 +78,22 @@ func Start(options Options) (*Run, error) {
 	return run, nil
 }
 
-func invocationArgs(scriptPath string, target project.Selection) []string {
+func invocationArgs(scriptPath string, target project.Target) []string {
 	return []string{
 		"--console=plain",
 		"--init-script", scriptPath,
 		"-PllpModule=" + target.Module,
+		"-PllpPlatform=" + platformProperty(target.Platform),
 		"-PllpVariant=" + target.Variant,
 		"llpSync",
 	}
+}
+
+func platformProperty(platform project.Platform) string {
+	if platform == "" {
+		return string(project.PlatformAndroid)
+	}
+	return string(platform)
 }
 
 func (r *Run) cleanup() {

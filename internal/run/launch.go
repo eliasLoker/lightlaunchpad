@@ -16,6 +16,7 @@ import (
 type Stage string
 
 const (
+	StagePreparing   Stage = "preparing"
 	StageStartingAVD Stage = "starting-avd"
 	StageWaitingBoot Stage = "waiting-boot"
 	StageInstalling  Stage = "installing"
@@ -24,6 +25,8 @@ const (
 
 func (s Stage) Label() string {
 	switch s {
+	case StagePreparing:
+		return "Preparing"
 	case StageStartingAVD:
 		return "Starting AVD"
 	case StageWaitingBoot:
@@ -42,6 +45,7 @@ type EventKind int
 const (
 	EventOutput EventKind = iota
 	EventStage
+	EventStarted
 	EventFinished
 )
 
@@ -66,7 +70,7 @@ type Options struct {
 	AdbPath      string
 	EmulatorPath string
 	Env          []string
-	Target       project.Selection
+	Target       project.Target
 	Device       Device
 	StartAVD     string
 	PollInterval time.Duration

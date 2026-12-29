@@ -111,12 +111,52 @@ func Detect(dir, home string, env Env) Report {
 	return r
 }
 
+func (r Report) ChecksFor(platform project.Platform) []Check {
+	if platform != project.PlatformDesktop {
+		return r.Checks
+	}
+	out := make([]Check, 0, len(r.Checks))
+	for _, c := range r.Checks {
+		if c.ID == CheckSDK || c.ID == CheckAdb || c.ID == CheckEmulator {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (r Report) FailedChecks(platform project.Platform) int {
+	failed := 0
+	for _, c := range r.ChecksFor(platform) {
+		if !c.OK {
+			failed++
+		}
+	}
+	return failed
+}
+
 func (r Report) SyncReady() (bool, string) {
 	if !r.IsProject {
 		return false, "Not an Android project"
 	}
 	for _, c := range r.Checks {
 		if c.ID == CheckAdb || c.ID == CheckEmulator || c.OK {
+			continue
+		}
+		if c.Hint != "" {
+			return false, c.Label + ": " + c.Hint
+		}
+		return false, c.Label + " missing"
+	}
+	return true, ""
+}
+
+func (r Report) DesktopReady() (bool, string) {
+	if !r.IsProject {
+		return false, "Not an Android project"
+	}
+	for _, c := range r.Checks {
+		if c.ID == CheckSDK || c.ID == CheckAdb || c.ID == CheckEmulator || c.OK {
 			continue
 		}
 		if c.Hint != "" {

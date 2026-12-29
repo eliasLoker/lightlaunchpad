@@ -10,8 +10,8 @@ import (
 	"lightlaunchpad/internal/project"
 )
 
-func structSelection(module, variant string) project.Selection {
-	return project.Selection{Module: module, Variant: variant}
+func structSelection(module, variant string) project.Target {
+	return project.Target{Module: module, Variant: variant}
 }
 
 func writeScript(t *testing.T, dir, name, body string) string {
@@ -58,7 +58,7 @@ func TestApplicationIDSelectsMatchingVariant(t *testing.T) {
 	writeMetadata(t, dir, "app", "freeDebug", "com.example.free")
 	writeMetadata(t, dir, "app", "paidDebug", "com.example.paid")
 
-	got, err := ApplicationID(dir, project.Selection{Module: ":app", Variant: "paidDebug"})
+	got, err := ApplicationID(dir, project.Target{Module: ":app", Variant: "paidDebug"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestApplicationIDModulePathAndSingleFallback(t *testing.T) {
 	dir := t.TempDir()
 	writeMetadata(t, dir, "mobile/client", "debug", "com.example.client")
 
-	got, err := ApplicationID(dir, project.Selection{Module: ":mobile:client", Variant: "debug"})
+	got, err := ApplicationID(dir, project.Target{Module: ":mobile:client", Variant: "debug"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestApplicationIDModulePathAndSingleFallback(t *testing.T) {
 }
 
 func TestApplicationIDMissing(t *testing.T) {
-	_, err := ApplicationID(t.TempDir(), project.Selection{Module: ":app", Variant: "debug"})
+	_, err := ApplicationID(t.TempDir(), project.Target{Module: ":app", Variant: "debug"})
 	if err == nil || !strings.Contains(err.Error(), "output-metadata.json") {
 		t.Fatalf("error = %v", err)
 	}

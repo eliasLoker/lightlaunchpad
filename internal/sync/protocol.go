@@ -32,6 +32,7 @@ type marker struct {
 	Modules  []markerModule   `json:"modules"`
 	Variants []markerVariants `json:"variants"`
 	Module   string           `json:"module"`
+	Platform string           `json:"platform"`
 	Variant  string           `json:"variant"`
 }
 
@@ -55,7 +56,7 @@ type parserState struct {
 	phases         map[Phase]phaseEntry
 	modules        []project.Module
 	model          project.Model
-	target         project.Selection
+	target         project.Target
 	hasTarget      bool
 	noTarget       bool
 	noTargetReason string
@@ -127,7 +128,7 @@ func (p *parserState) apply(m marker) (Event, bool) {
 		p.rebuildModel()
 		return Event{Kind: EventModel, Model: p.model}, true
 	case markerTypeTarget:
-		p.target = project.Selection{Module: m.Module, Variant: m.Variant}
+		p.target = project.Target{Module: m.Module, Platform: project.ParsePlatform(m.Platform), Variant: m.Variant}
 		p.hasTarget = true
 		return Event{Kind: EventTarget, Target: p.target}, true
 	case markerTypeNoTarget:

@@ -14,8 +14,25 @@ const (
 	KindAndroidLibrary        Kind = "android_library"
 	KindAndroidDynamicFeature Kind = "android_dynamic_feature"
 	KindDesktopApp            Kind = "desktop_app"
+	KindComposeMultiplatform  Kind = "compose_multiplatform"
 	KindOther                 Kind = "other"
 )
+
+type Platform string
+
+const (
+	PlatformAndroid Platform = "android"
+	PlatformDesktop Platform = "desktop"
+)
+
+func ParsePlatform(value string) Platform {
+	switch Platform(value) {
+	case PlatformAndroid, PlatformDesktop:
+		return Platform(value)
+	default:
+		return PlatformAndroid
+	}
+}
 
 type Capabilities struct {
 	Launchable bool
@@ -26,7 +43,7 @@ type Capabilities struct {
 
 func ParseKind(value string) Kind {
 	switch Kind(value) {
-	case KindAndroidApp, KindAndroidLibrary, KindAndroidDynamicFeature, KindDesktopApp:
+	case KindAndroidApp, KindAndroidLibrary, KindAndroidDynamicFeature, KindDesktopApp, KindComposeMultiplatform:
 		return Kind(value)
 	default:
 		return KindOther
@@ -35,10 +52,8 @@ func ParseKind(value string) Kind {
 
 func (k Kind) Capabilities() Capabilities {
 	switch k {
-	case KindAndroidApp:
+	case KindAndroidApp, KindDesktopApp, KindComposeMultiplatform:
 		return Capabilities{Launchable: true, Sync: true, Build: true, Run: true}
-	case KindDesktopApp:
-		return Capabilities{Launchable: true}
 	default:
 		return Capabilities{}
 	}
@@ -62,6 +77,27 @@ type Module struct {
 	Kind         Kind
 	Capabilities Capabilities
 	Variants     []Variant
+}
+
+func (m Module) HasAndroid() bool {
+	return m.Kind == KindAndroidApp || m.Kind == KindComposeMultiplatform
+}
+
+func (m Module) HasDesktop() bool {
+	return m.Kind == KindDesktopApp || m.Kind == KindComposeMultiplatform
+}
+
+func (m Module) Targets() []Target {
+	var targets []Target
+	if m.HasDesktop() {
+		targets = append(targets, Target{Module: m.Path, Platform: PlatformDesktop})
+	}
+	if m.HasAndroid() {
+		for _, variant := range m.Variants {
+			targets = append(targets, Target{Module: m.Path, Platform: PlatformAndroid, Variant: variant.Name})
+		}
+	}
+	return targets
 }
 
 type Model struct {
@@ -115,6 +151,37 @@ func (m Model) Launchable() []Module {
 	return out
 }
 
+func (m Module) TargetCapabilities(target Target) Capabilities {
+	if target.Module != m.Path {
+		return Capabilities{}
+	}
+	switch target.Platform {
+	case PlatformDesktop:
+		if m.HasDesktop() {
+			return Capabilities{Launchable: true, Sync: true, Build: true, Run: true}
+		}
+	case PlatformAndroid:
+		if m.HasAndroid() && target.Variant != "" {
+			if _, ok := matchesVariant(m, target.Variant); ok {
+				return Capabilities{Launchable: true, Sync: true, Build: true, Run: true}
+			}
+		}
+	}
+	return Capabilities{}
+}
+
+func (m Model) TargetCapabilities(target Target) Capabilities {
+	module, ok := m.Module(target.Module)
+	if !ok {
+		return Capabilities{}
+	}
+	return module.TargetCapabilities(target)
+}
+
+func (m Model) TargetValid(target Target) bool {
+	return m.TargetCapabilities(target).Launchable
+}
+
 func matchesVariant(module Module, name string) (string, bool) {
 	if name == "" {
 		return "", false
@@ -127,38 +194,61 @@ func matchesVariant(module Module, name string) (string, bool) {
 	return "", false
 }
 
-func preferredVariant(module Module, previous string, remembered string) string {
-	if module.Kind != KindAndroidApp {
-		return ""
+func normalizeTarget(module Module, target Target) (Target, bool) {
+	if target.Module != module.Path {
+		return Target{}, false
 	}
-	if name, ok := matchesVariant(module, previous); ok {
-		return name
+	switch target.Platform {
+	case PlatformDesktop:
+		if module.HasDesktop() {
+			return Target{Module: module.Path, Platform: PlatformDesktop}, true
+		}
+	case PlatformAndroid:
+		if !module.HasAndroid() {
+			return Target{}, false
+		}
+		if name, ok := matchesVariant(module, target.Variant); ok {
+			return Target{Module: module.Path, Platform: PlatformAndroid, Variant: name}, true
+		}
 	}
-	if name, ok := matchesVariant(module, remembered); ok {
-		return name
-	}
-	if name, ok := matchesVariant(module, "Debug"); ok {
-		return name
-	}
-	if len(module.Variants) == 0 {
-		return ""
-	}
-	return module.Variants[0].Name
+	return Target{}, false
 }
 
-type Selection struct {
-	Module  string
-	Variant string
+func preferredTarget(module Module, previous Target, remembered Target) Target {
+	if target, ok := normalizeTarget(module, previous); ok {
+		return target
+	}
+	if target, ok := normalizeTarget(module, remembered); ok {
+		return target
+	}
+	if module.HasAndroid() {
+		if name, ok := matchesVariant(module, "Debug"); ok {
+			return Target{Module: module.Path, Platform: PlatformAndroid, Variant: name}
+		}
+	}
+	if module.HasDesktop() {
+		return Target{Module: module.Path, Platform: PlatformDesktop}
+	}
+	if module.HasAndroid() && len(module.Variants) > 0 {
+		return Target{Module: module.Path, Platform: PlatformAndroid, Variant: module.Variants[0].Name}
+	}
+	return Target{}
 }
 
-func DefaultSelection() Selection {
-	return Selection{Module: ":app", Variant: "Debug"}
+type Target struct {
+	Module   string
+	Platform Platform
+	Variant  string
 }
 
-func ReconcileSelection(model Model, previous Selection, remembered map[string]string) Selection {
+func DefaultSelection() Target {
+	return Target{Module: ":app", Platform: PlatformAndroid, Variant: "Debug"}
+}
+
+func ReconcileSelection(model Model, previous Target, remembered map[string]Target) Target {
 	launchable := model.Launchable()
 	if len(launchable) == 0 {
-		return Selection{}
+		return Target{}
 	}
 
 	var selected Module
@@ -186,16 +276,13 @@ func ReconcileSelection(model Model, previous Selection, remembered map[string]s
 		selected = launchable[0]
 	}
 
-	rememberedVariant := ""
+	var rememberedTarget Target
 	if remembered != nil {
-		rememberedVariant = remembered[selected.Path]
+		rememberedTarget = remembered[selected.Path]
 	}
-	previousVariant := ""
+	previousTarget := Target{}
 	if previous.Module == selected.Path {
-		previousVariant = previous.Variant
+		previousTarget = previous
 	}
-	return Selection{
-		Module:  selected.Path,
-		Variant: preferredVariant(selected, previousVariant, rememberedVariant),
-	}
+	return preferredTarget(selected, previousTarget, rememberedTarget)
 }

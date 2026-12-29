@@ -5,8 +5,8 @@ environment handling. Feature specs build on this document.
 
 ## Scope (v1)
 
-- Android projects only, any number of modules and Android app modules; desktop
-  modules are detected but not supported.
+- Android and desktop projects: Android app modules, JVM/Compose Desktop
+  modules and mixed Compose Multiplatform modules with both platforms.
 - No config file. Selections and last results are remembered in-session only.
 - All repository content is in English.
 
@@ -52,12 +52,12 @@ environment handling. Feature specs build on this document.
 - **Header** — three lines matching the Android mark rows: app name, version, path
   to the project.
 - **Context bar** — one line under the header: the selected launch module with
-  its kind, its build variant (if any) and a compact Setup summary (`Setup ✓` or
-  `Setup ✗ N`). It is part of the focus cycle; selection rules live in
-  [sync.md](sync.md).
+  its kind, its target (`Desktop`, `Debug`, `Release`, …) and a compact Setup
+  summary (`Setup ✓` or `Setup ✗ N`). It is part of the focus cycle; selection
+  rules live in [sync.md](sync.md).
 - **Setup** — full-screen view toggled with `e`: the environment checklist
   (`settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`, `emulator`, with sources
-  and fixes) and the table of discovered modules with kinds and variants. It is
+  and fixes) and the table of discovered modules with kinds and targets. It is
   the single place that shows whether the working directory is an Android
   project root and what is missing.
 - **Sync** — phases of the selected target: Configure project, Discover modules,
@@ -67,8 +67,8 @@ environment handling. Feature specs build on this document.
   in session. It does not hold the variant list. Details live in
   [build.md](build.md).
 - **Run** — run targets: connected devices with their states and stopped AVDs
-  for Android, plus the current stage or last result. The selected row is the
-  target for `r`. Desktop modules show an unsupported message. Details live in
+  for Android, or the background app session for desktop, plus the current
+  stage or last result. The selected row is the target for `r`. Details live in
   [run.md](run.md).
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
@@ -95,7 +95,7 @@ summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
 ## Focus and keys
 
 - `tab` / `shift+tab` cycle the context bar and panels; `↑`/`↓` select an item
-  in the focused panel; `←`/`→` switch between the module and variant selectors
+  in the focused panel; `←`/`→` switch between the module and target selectors
   in the context bar; `enter` opens the inline module or variant list there or
   runs the focused panel's action; `PgUp`/`PgDn` page through the focused panel
   and `Home`/`End` jump to its start or end.
@@ -124,11 +124,11 @@ launches immediately.
 - Cancelling kills the whole process group so no child processes survive.
 - Success is shown briefly in the action panel; failure shows a short reason in
   the panel and the full log in Output (expandable).
-- Long-lived helper processes (Gradle runs, `adb track-devices`) follow the same
-  pattern: start in a `tea.Cmd`, stream updates as messages, restart on
-  failure.
-- Sync and Build results are remembered per target in-session only; Run shows
-  its current stage and last result.
+- Long-lived helper processes (Gradle runs, `adb track-devices`, desktop apps)
+  follow the same pattern: start in a `tea.Cmd`, stream updates as messages,
+  restart on failure. A desktop app keeps running after its launch task
+  completes and is stopped explicitly.
+- Sync, Build and Run results are remembered per target in-session only.
 
 ## Preconditions and tool resolution
 
@@ -136,11 +136,13 @@ Readiness is evaluated per action, not globally:
 
 | Requirement                          | Sync | Build | Run |
 |--------------------------------------|:----:|:-----:|:---:|
-| Android project root                 |  yes |  yes  | yes |
-| `gradlew`, JDK, Android SDK          |  yes |  yes  | yes |
-| Android application module + variant |  no  |  yes  | yes |
-| `adb`                                |  no  |  no   | yes |
-| device or AVD                        |  no  |  no   | yes |
+| Project root                         |  yes |  yes  | yes |
+| `gradlew`, JDK                       |  yes |  yes  | yes |
+| Android SDK (Android targets only)   |  yes |  yes  | yes |
+| Android app module + variant         |  no  |  yes  | yes |
+| Desktop target (desktop only)        |  no  |  yes  | yes |
+| `adb` (Android targets only)         |  no  |  no   | yes |
+| device or AVD (Android targets only) |  no  |  no   | yes |
 
 - **Project root** is detected by `settings.gradle` or `settings.gradle.kts` in the
   working directory. Without it the app stays usable in a "not an Android project"
@@ -163,7 +165,9 @@ Readiness is evaluated per action, not globally:
 Pressing an unavailable action points to the missing requirement and its fix
 (`Install platform-tools`, `Set ANDROID_HOME`, `Generate the Gradle wrapper`).
 
-Run requires `adb`; starting a stopped AVD also requires `emulator`.
+Run requires `adb` for Android targets; starting a stopped AVD also requires
+`emulator`. Desktop targets do not require the Android SDK, `adb`, a device or
+an AVD.
 
 ## Architecture notes
 
@@ -171,6 +175,6 @@ Run requires `adb`; starting a stopped AVD also requires `emulator`.
   detection in `internal/project`, environment detection in `internal/android`,
   and the project model, sync, build and run engines in domain packages.
 - Environment detection (`Environment`) is separate from the project model
-  (`ProjectModel`: modules, kinds, variants); see [sync.md](sync.md).
+  (`ProjectModel`: modules, kinds, targets); see [sync.md](sync.md).
 - Side effects go through `tea.Cmd` and messages.
 - Colors and styles live in `internal/ui/theme.go`; no raw colors in views.

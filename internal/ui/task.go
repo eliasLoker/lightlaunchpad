@@ -81,7 +81,7 @@ func spinnerTickCmd() tea.Cmd {
 	})
 }
 
-func startSyncCmd(p panel, report android.Report, dir string, target project.Selection) tea.Cmd {
+func startSyncCmd(p panel, report android.Report, dir string, target project.Target) tea.Cmd {
 	return func() tea.Msg {
 		run, err := sync.Start(sync.Options{
 			Dir:         dir,
@@ -93,7 +93,7 @@ func startSyncCmd(p panel, report android.Report, dir string, target project.Sel
 			log.Printf("start %s failed: %v", actionName(p), err)
 			return taskStartFailedMsg{panel: p, err: err}
 		}
-		log.Printf("start %s: target=%s:%s", actionName(p), target.Module, target.Variant)
+		log.Printf("start %s: target=%s:%s:%s", actionName(p), target.Module, target.Platform, target.Variant)
 		return taskStartedMsg{panel: p, run: run}
 	}
 }
@@ -112,7 +112,7 @@ func cancelSyncCmd(run *sync.Run) tea.Cmd {
 	}
 }
 
-func startBuildCmd(p panel, report android.Report, dir string, target project.Selection) tea.Cmd {
+func startBuildCmd(p panel, report android.Report, dir string, target project.Target) tea.Cmd {
 	return func() tea.Msg {
 		run, err := build.Start(build.Options{
 			Dir:         dir,
@@ -124,7 +124,7 @@ func startBuildCmd(p panel, report android.Report, dir string, target project.Se
 			log.Printf("start %s failed: %v", actionName(p), err)
 			return buildStartFailedMsg{panel: p, err: err}
 		}
-		log.Printf("start %s: target=%s:%s", actionName(p), target.Module, target.Variant)
+		log.Printf("start %s: target=%s:%s:%s", actionName(p), target.Module, target.Platform, target.Variant)
 		return buildStartedMsg{panel: p, run: run}
 	}
 }
@@ -182,6 +182,13 @@ func (m *Model) startAction(p panel) tea.Cmd {
 	}
 }
 
+func (m Model) gradleReady(platform project.Platform) (bool, string) {
+	if platform == project.PlatformDesktop {
+		return m.report.DesktopReady()
+	}
+	return m.report.SyncReady()
+}
+
 func (m *Model) startSync() tea.Cmd {
 	if !m.envChecked {
 		return nil
@@ -193,12 +200,12 @@ func (m *Model) startSync() tea.Cmd {
 		m.syncScroll = 0
 		return nil
 	}
-	if ok, reason := m.report.SyncReady(); !ok {
+	if ok, reason := m.gradleReady(target.Platform); !ok {
 		m.setTargetFailure(key, reason)
 		m.syncScroll = 0
 		return nil
 	}
-	if module, ok := m.selectedModule(); ok && !module.Capabilities.Sync {
+	if module, ok := m.selectedModule(); ok && !module.TargetCapabilities(target).Sync {
 		return nil
 	}
 
@@ -230,6 +237,9 @@ func (m *Model) cancelTask() tea.Cmd {
 	}
 	if m.taskPanel == panelRun {
 		if m.runRun == nil {
+			if m.desktopRun != nil {
+				return cancelDesktopCmd(m.desktopRun)
+			}
 			m.cancelRequested = true
 			return nil
 		}
@@ -290,25 +300,25 @@ func (m *Model) applyDiscoveredModel(model project.Model) {
 	m.selection = project.ReconcileSelection(model, m.selection, m.remembered)
 	if m.selection.Module != "" && m.selection.Variant != "" {
 		if m.remembered == nil {
-			m.remembered = map[string]string{}
+			m.remembered = map[string]project.Target{}
 		}
-		m.remembered[m.selection.Module] = m.selection.Variant
+		m.remembered[m.selection.Module] = m.selection
 	}
 	if m.running && m.selection.Module != "" {
 		m.moveActiveState(keyForSelection(m.selection))
 	}
 }
 
-func (m *Model) applyEventTarget(target project.Selection) {
+func (m *Model) applyEventTarget(target project.Target) {
 	if target.Module == "" {
 		return
 	}
 	m.selection = target
-	if target.Variant != "" {
+	if target.Module != "" {
 		if m.remembered == nil {
-			m.remembered = map[string]string{}
+			m.remembered = map[string]project.Target{}
 		}
-		m.remembered[target.Module] = target.Variant
+		m.remembered[target.Module] = target
 	}
 	if m.running {
 		m.moveActiveState(keyForSelection(target))
@@ -351,12 +361,10 @@ func (m *Model) finishSync(res sync.Result) {
 	}
 	if res.Target.Module != "" {
 		m.selection = res.Target
-		if res.Target.Variant != "" {
-			if m.remembered == nil {
-				m.remembered = map[string]string{}
-			}
-			m.remembered[res.Target.Module] = res.Target.Variant
+		if m.remembered == nil {
+			m.remembered = map[string]project.Target{}
 		}
+		m.remembered[res.Target.Module] = res.Target
 	} else if len(res.Model.Modules) > 0 {
 		m.selection = project.ReconcileSelection(m.projectModel, m.selection, m.remembered)
 	}

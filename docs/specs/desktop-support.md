@@ -33,15 +33,15 @@ Status is either `Ready` (not started) or `Done`.
 
 | Status | Task |
 |--------|------|
-| Ready | Introduce `Target = (module, platform, variant)` in the project model and key all per-target state by it |
-| Ready | Replace the variant selector with a target selector and keep Android-only behavior unchanged |
-| Ready | Discover desktop targets: JVM `application` modules and Compose Desktop targets in mixed modules |
-| Ready | Make Sync work per target, including desktop dependency resolution and preconditions without SDK or `adb` |
-| Ready | Build desktop targets by compiling the JVM artifact |
-| Ready | Run desktop apps as a background app session that does not block the dashboard, with stop and exit status |
-| Ready | Show target-specific state in Sync, Build, Run and Setup panels |
-| Ready | Update the feature specs, roadmap and backlog |
-| Ready | Verify on Android-only, separate desktop module and mixed Compose Multiplatform projects |
+| Done | Introduce `Target = (module, platform, variant)` in the project model and key all per-target state by it |
+| Done | Replace the variant selector with a target selector and keep Android-only behavior unchanged |
+| Done | Discover desktop targets: JVM `application` modules and Compose Desktop targets in mixed modules |
+| Done | Make Sync work per target, including desktop dependency resolution and preconditions without SDK or `adb` |
+| Done | Build desktop targets by compiling the JVM artifact |
+| Done | Run desktop apps as a background app session that does not block the dashboard, with stop and exit status |
+| Done | Show target-specific state in Sync, Build, Run and Setup panels |
+| Done | Update the feature specs, roadmap and backlog |
+| Done | Verify on Android-only, separate desktop module and mixed Compose Multiplatform projects |
 
 ## Acceptance
 
