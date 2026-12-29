@@ -1,8 +1,9 @@
 # Roadmap
 
-Product scope of LightLaunchpad v1 and work deferred beyond it. Shared behavior
-and UI rules live in [common.md](common.md); feature details live in
-[sync.md](sync.md), [build.md](build.md) and [run.md](run.md).
+Product scope of LightLaunchpad v1. Shared behavior and UI rules live in
+[common.md](common.md); feature details live in [sync.md](sync.md),
+[build.md](build.md) and [run.md](run.md); deferred work lives in
+[backlog.md](backlog.md).
 
 ## Current scope (v1)
 
@@ -38,12 +39,3 @@ complete and consists of:
   runs; streamed output and cancellation of the whole process group; short
   failure reasons in panels with the full log and Gradle `What went wrong` in
   Output; no config file and no implicit project changes.
-
-## Deferred
-
-- Desktop module launch support.
-- Syncing all launchable modules at once (full Sync resolves only the selected
-  target).
-- Android Studio bundled JBR as a JDK fallback.
-- Mouse support.
-- Looking for `settings.gradle` in parent directories.

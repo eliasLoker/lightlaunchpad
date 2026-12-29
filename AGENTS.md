@@ -38,7 +38,7 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - `internal/build` — Gradle assemble action for the selected target
 - `internal/run` — device tracking, AVD discovery/startup, install and launch
 - `internal/version` — single source of truth for `VersionName` and `VersionCode`
-- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `run.md` for Run, `roadmap.md` for product scope and deferred work; keep them in sync when behavior changes
+- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `run.md` for Run, `roadmap.md` for product scope, `backlog.md` for deferred work and known gaps, `desktop-support.md` for the desktop support plan and task statuses; keep them in sync when behavior changes
 - Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, variants); the sync engine lives in a domain package free of UI imports
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal

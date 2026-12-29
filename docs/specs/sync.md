@@ -1,8 +1,8 @@
 # Sync Specification
 
 Feature spec for the full Sync action. Shared UI and interaction rules live in
-[common.md](common.md); product scope and deferred work live in
-[roadmap.md](roadmap.md).
+[common.md](common.md); product scope lives in [roadmap.md](roadmap.md);
+deferred work lives in [backlog.md](backlog.md).
 
 ## Scope
 
