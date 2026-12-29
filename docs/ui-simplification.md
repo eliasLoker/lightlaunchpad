@@ -23,14 +23,14 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S3. First-run screen, readiness and Environment | Done | Platform-neutral first-run checks, per-action readiness blockers, explicit no-launchable state and Environment drawer tests |
 | S4. Action bar states and Refresh dependencies | Done | Per-target action states, separate Refresh result, progress with elapsed time and tests |
 | S5. Target drawer | Done | Module paths, kinds, targets and per-target sync status; keyboard switching and selection recovery covered by tests |
-| S6. Run selection, device drawer and desktop stop | Not started | |
+| S6. Run selection, device drawer and desktop stop | Done | Drawer refresh, sole-device and manual readiness rules, every device state and desktop Stop app covered by tests |
 | S7. Output lifecycle and scrolling | Not started | |
 | S8. Update flow and secondary controls | Not started | |
 | S9. Remove legacy UI and replace UI tests | Not started | |
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S6 on Run selection, the device drawer and desktop stop.
+**Next action:** start S7 on the Output lifecycle and scrolling.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -378,7 +378,7 @@ targets.
 
 ### S6. Run selection, device drawer and desktop stop
 
-**Status:** Not started.
+**Status:** Done — Run opens the device drawer whenever selection is needed, including when no devices are found, and readiness matches the device Run will launch. Tests cover every device state, refresh and selection persistence, stopped AVD start, and the desktop Stop app slot with Sync and Build remaining available and no Android controls rendered.
 
 Move the Android device and AVD list from the permanent Run panel into a drawer
 opened by Run when selection is needed and by `R` at any time. Opening the

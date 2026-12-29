@@ -25,6 +25,8 @@ func actionKey(a actionKind) string {
 		return "b"
 	case actionRun:
 		return "r"
+	case actionStop:
+		return "esc"
 	case actionRefresh:
 		return "d"
 	}
@@ -39,6 +41,8 @@ func actionShortLabel(a actionKind) string {
 		return "Build"
 	case actionRun:
 		return "Run"
+	case actionStop:
+		return "Stop app"
 	case actionRefresh:
 		return "Refresh"
 	}
@@ -52,7 +56,11 @@ func (m Model) actionKinds() []actionKind {
 	if !m.projectModel.TargetValid(m.selection) {
 		return []actionKind{actionSync}
 	}
-	return []actionKind{actionSync, actionBuild, actionRun, actionRefresh}
+	runAction := actionRun
+	if m.selection.Platform == project.PlatformDesktop && m.desktopRunning() {
+		runAction = actionStop
+	}
+	return []actionKind{actionSync, actionBuild, runAction, actionRefresh}
 }
 
 func (m *Model) freezeActions() {
@@ -84,6 +92,8 @@ func (m Model) actionState(a actionKind) (actionStatus, string) {
 		} else if st := m.runStates[key]; st != nil {
 			return st.status, st.summary
 		}
+	case actionStop:
+		return actionRunning, "running"
 	}
 	return actionIdle, ""
 }
@@ -149,8 +159,8 @@ func (m Model) actionTiles(cw int) []string {
 	gap := "  "
 	gapW := 2
 	secW := 23
-	if cw < 74 {
-		secW = 20
+	if cw < 76 {
+		secW = 19
 	}
 	primaryW := (cw - 2 - 3*gapW - secW) / 3
 	if primaryW < 12 {
@@ -284,6 +294,9 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		}
 		return "blocked", textMuted
 	}
+	if spec.action == actionStop {
+		return "● running", textWarning
+	}
 	switch spec.status {
 	case actionRunning:
 		return "running…", textWarning
@@ -294,6 +307,9 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		case actionBuild:
 			return "✓ built", textOK
 		case actionRun:
+			if m.selection.Platform == project.PlatformDesktop {
+				return "✓ exited", textOK
+			}
 			return "✓ launched", textOK
 		case actionRefresh:
 			return "✓ refreshed", textOK
@@ -327,10 +343,10 @@ func (m Model) runTileStatus() (string, textKind) {
 		}
 		return "● ready", textAccent
 	}
-	if item, ok := m.selectedRunItem(); ok && item.kind == runItemDevice && item.state == "device" {
+	if item, ok := m.readyRunItem(); ok {
 		return "● " + runItemDisplayName(item), textAccent
 	}
-	if len(m.readyDeviceIndexes()) > 0 {
+	if len(m.readyDeviceIndexes()) > 1 {
 		return "! choose device", textWarning
 	}
 	if len(m.runTargets) > 0 {
@@ -400,6 +416,9 @@ func renderCompactButton(spec actionSpec) string {
 	case spec.disabled:
 		keyStyle = CompactKeyDisabled
 		btnStyle = CompactBtnDisabled
+	case spec.action == actionStop:
+		keyStyle = CompactKeyStop
+		btnStyle = CompactBtnStop
 	case spec.status == actionRunning:
 		keyStyle = CompactKeyRunning
 		btnStyle = CompactBtnRunning
@@ -426,6 +445,8 @@ func compactButtonLabel(spec actionSpec) string {
 		base = "REFRESH DEPS"
 	case actionRun:
 		base = "RUN"
+	case actionStop:
+		return "STOP APP"
 	}
 	if spec.disabled {
 		return base

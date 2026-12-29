@@ -32,6 +32,7 @@ const (
 	actionRefresh
 	actionBuild
 	actionRun
+	actionStop
 )
 
 func (a actionKind) title() string {
@@ -44,6 +45,8 @@ func (a actionKind) title() string {
 		return "Build"
 	case actionRun:
 		return "Run"
+	case actionStop:
+		return "Stop app"
 	default:
 		return "Action"
 	}
@@ -168,7 +171,7 @@ func (m *Model) handleDrawerKey(key string) tea.Cmd {
 }
 
 func (m Model) actionAvailability(a actionKind) (bool, blocker) {
-	if a == actionNone {
+	if a == actionNone || a == actionStop {
 		return true, blocker{}
 	}
 	block := func(title, reason, fix string) (bool, blocker) {
@@ -207,12 +210,8 @@ func (m Model) actionAvailability(a actionKind) (bool, blocker) {
 		}
 	}
 	if a == actionRun {
-		if m.selection.Platform == project.PlatformDesktop {
-			if m.desktopRun != nil {
-				return block("Run unavailable", "Desktop app is already running", "Press esc to stop the running app before starting another session")
-			}
-		} else if len(m.runTargets) == 0 {
-			return block("Run blocked", "No Android device or AVD found", "Connect a device, start an emulator, or open Environment (e) to check adb")
+		if m.selection.Platform == project.PlatformDesktop && m.desktopRun != nil {
+			return block("Run unavailable", "Desktop app is already running", "Press esc to stop the running app before starting another session")
 		}
 	}
 	return true, blocker{}
@@ -283,4 +282,15 @@ func (m Model) validManualReadyDevice() bool {
 	}
 	item := m.runTargets[m.runSel]
 	return item.kind == runItemDevice && item.state == "device"
+}
+
+func (m Model) readyRunItem() (runItem, bool) {
+	ready := m.readyDeviceIndexes()
+	if len(ready) == 1 {
+		return m.runTargets[ready[0]], true
+	}
+	if m.validManualReadyDevice() {
+		return m.runTargets[m.runSel], true
+	}
+	return runItem{}, false
 }

@@ -267,10 +267,10 @@ func (m Model) runReadinessPart() (string, textKind) {
 			return "●RUN running", textWarning
 		}
 	}
-	if item, ok := m.selectedRunItem(); ok && item.kind == runItemDevice && item.state == "device" {
+	if item, ok := m.readyRunItem(); ok {
 		return "●RUN " + sanitizeText(runItemDisplayName(item)), textAccent
 	}
-	if len(m.readyDeviceIndexes()) > 0 {
+	if len(m.readyDeviceIndexes()) > 1 {
 		return "!RUN choose device", textWarning
 	}
 	if len(m.runTargets) > 0 {

@@ -140,15 +140,15 @@ func TestUnavailableActionsExplainThemselves(t *testing.T) {
 	}
 
 	m = discoveredAndroidModel()
-	next, _ = m.Update(key("r"))
+	next, cmd := m.Update(key("r"))
 	m = next.(Model)
-	if m.running || m.blocker == nil || !strings.Contains(m.blocker.reason, "No Android device or AVD found") {
-		t.Fatalf("no devices blocker = %+v", m.blocker)
+	if m.running || m.drawer != drawerDevice || m.deviceNotice == "" || cmd == nil {
+		t.Fatalf("no devices should open the device drawer: drawer=%v notice=%q cmd=%v", m.drawer, m.deviceNotice, cmd)
 	}
 
 	m = desktopModelWithEnv()
 	m.desktopRun = &run.Desktop{}
-	next, cmd := m.Update(key("r"))
+	next, cmd = m.Update(key("r"))
 	m = next.(Model)
 	if m.running || cmd != nil || m.blocker == nil || !strings.Contains(m.blocker.reason, "Desktop app is already running") {
 		t.Fatalf("running desktop should block another run: blocker=%+v cmd=%v", m.blocker, cmd)
