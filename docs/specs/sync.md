@@ -83,7 +83,7 @@ them in Output. Regular Gradle output still streams into Output.
 │ ✓ Discover modules (4)     ││ Not built yet              ││   Pixel 6a (unauthorized)  │
 │ ✓ Discover variants (4)    ││                            ││   Medium Phone (AVD)       │
 │ ✓ Resolve dependencies     ││                            ││                            │
-│   Synced · 12s ago         ││                            ││                            │
+│   Synced · 1.5s            ││                            ││                            │
 └────────────────────────────┘└────────────────────────────┘└────────────────────────────┘
 ```
 
@@ -103,7 +103,7 @@ them in Output. Regular Gradle output still streams into Output.
 
 - Title is `Sync · <module>:<variant>` (or `Sync · <module>` for desktop).
 - Shows the phases of the selected target, then the last result summary
-  (`Synced · 12s ago`) or a short failure reason with a pointer to Output.
+  (`Synced · <duration>`) or a short failure reason with a pointer to Output.
 - While running: spinner and the current phase.
 - After switching to an unsynced target: `Sync needed`.
 - Scrollable when content does not fit, as before.

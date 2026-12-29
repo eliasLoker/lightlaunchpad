@@ -69,7 +69,7 @@ func TestDashboardDefaultSize(t *testing.T) {
 func TestDashboardPlaceholders(t *testing.T) {
 	m := dashboardModel()
 	content := renderDashboard(m, 100, 30)
-	for _, want := range []string{"No devices yet", "Debug", "Not checked yet", "BUILD SUCCESSFUL"} {
+	for _, want := range []string{"No devices yet", "Debug", "Setup", "Sync needed", "BUILD SUCCESSFUL"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("dashboard missing %q", want)
 		}

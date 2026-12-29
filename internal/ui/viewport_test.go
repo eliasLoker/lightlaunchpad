@@ -3,11 +3,13 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"lightlaunchpad/internal/android"
-	"lightlaunchpad/internal/runner"
+	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/sync"
 )
 
 func TestWindowLines(t *testing.T) {
@@ -69,34 +71,41 @@ func readyReport() android.Report {
 			{ID: android.CheckJDK, Label: "JDK", OK: true, Detail: "17", Source: "JAVA_HOME"},
 			{ID: android.CheckSDK, Label: "SDK", OK: true, Source: "local.properties"},
 			{ID: android.CheckAdb, Label: "adb", OK: true, Source: "SDK"},
+			{ID: android.CheckEmulator, Label: "emulator", OK: true, Source: "SDK"},
 		},
 	}
 }
 
-func TestEnvMsgPopulatesSyncPanel(t *testing.T) {
+func TestSetupViewShowsEnvironmentChecks(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✓ settings.gradle.kts", "✓ gradlew", "JDK 17", "JAVA_HOME", "SDK", "local.properties", "✓ adb"} {
+	for _, want := range []string{"Environment", "✓ settings.gradle.kts", "✓ gradlew", "JDK 17", "JAVA_HOME", "SDK", "local.properties", "✓ adb", "✓ emulator"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("sync panel missing %q:\n%s", want, text)
+			t.Errorf("setup view missing %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestSyncPanelNotAProject(t *testing.T) {
+func TestSetupViewNotAProject(t *testing.T) {
 	m := dashboardModel()
 	report := android.Report{Checks: []android.Check{{ID: android.CheckProject, Label: "settings.gradle", Hint: "Run from an Android project root"}}}
 	next, _ := m.Update(envMsg{report: report})
 	m = next.(Model)
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
 	text := plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "Not an Android project") {
-		t.Errorf("missing not-a-project state:\n%s", text)
+	for _, want := range []string{"Not an Android project", "settings.gradle", "Run from an Android project root"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("setup view missing %q:\n%s", want, text)
+		}
 	}
 }
 
-func TestSyncPanelMissingToolsShowHints(t *testing.T) {
+func TestSetupViewMissingToolsShowHints(t *testing.T) {
 	m := dashboardModel()
 	report := android.Report{
 		IsProject:    true,
@@ -107,45 +116,52 @@ func TestSyncPanelMissingToolsShowHints(t *testing.T) {
 			{ID: android.CheckJDK, Label: "JDK", OK: true, Detail: "17", Source: "JAVA_HOME"},
 			{ID: android.CheckSDK, Label: "SDK", OK: true, Source: "ANDROID_HOME"},
 			{ID: android.CheckAdb, Label: "adb", OK: false, Hint: "Install platform-tools"},
+			{ID: android.CheckEmulator, Label: "emulator", OK: true, Source: "SDK"},
 		},
 	}
 	next, _ := m.Update(envMsg{report: report})
 	m = next.(Model)
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
 	text := plain(renderDashboard(m, 120, 40))
 	for _, want := range []string{"✗ gradlew", "Generate the Gradle wrapper", "✗ adb", "Install platform-tools"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("sync panel missing %q:\n%s", want, text)
+			t.Errorf("setup view missing %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestSyncScrollsWhenFocused(t *testing.T) {
+func TestSetupViewScrolls(t *testing.T) {
 	m := dashboardModel()
-	m.width, m.height = 60, 24
-	m.focus = panelSync
+	m.width, m.height = 60, 16
 	report := readyReport()
-	report.Checks = append(report.Checks,
-		android.Check{ID: "extra1", Label: "extra", OK: false, Hint: "hint one"},
-		android.Check{ID: "extra2", Label: "extra", OK: false, Hint: "hint two"},
-	)
+	for i := 0; i < 8; i++ {
+		label, hint := "extra", "extra hint"
+		if i == 7 {
+			label, hint = "last check", "last hint"
+		}
+		report.Checks = append(report.Checks, android.Check{ID: "extra", Label: label, OK: false, Hint: hint})
+	}
 	next, _ := m.Update(envMsg{report: report})
 	m = next.(Model)
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
 
-	before := plain(renderDashboard(m, 60, 24))
+	before := plain(renderDashboard(m, 60, 16))
 	if !strings.Contains(before, "▼") {
 		t.Fatalf("expected overflow marker before scrolling:\n%s", before)
 	}
-	if strings.Contains(before, "hint two") {
+	if strings.Contains(before, "last hint") {
 		t.Fatalf("expected last hint hidden before scrolling:\n%s", before)
 	}
 
 	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
 	m = next.(Model)
-	if m.syncScroll == 0 {
-		t.Fatal("end should scroll sync panel")
+	if m.setupScroll == 0 {
+		t.Fatal("end should scroll setup view")
 	}
-	after := plain(renderDashboard(m, 60, 24))
-	if !strings.Contains(after, "hint two") || !strings.Contains(after, "▲") {
+	after := plain(renderDashboard(m, 60, 16))
+	if !strings.Contains(after, "last hint") || !strings.Contains(after, "▲") {
 		t.Errorf("expected tail and top marker after scrolling:\n%s", after)
 	}
 }
@@ -195,8 +211,9 @@ func TestStartSyncBlockedShowsReason(t *testing.T) {
 	if m.running || cmd != nil {
 		t.Fatal("blocked sync should not start")
 	}
-	if m.states[panelSync].status != actionFailure || !strings.Contains(m.states[panelSync].summary, "gradlew") {
-		t.Errorf("sync state = %+v", m.states[panelSync])
+	state := m.targetStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionFailure || !strings.Contains(state.summary, "gradlew") {
+		t.Errorf("sync state = %+v", state)
 	}
 }
 
@@ -210,7 +227,7 @@ func TestStartSyncLocksActionsWhileRunning(t *testing.T) {
 	if !m.running || cmd == nil {
 		t.Fatal("sync should start")
 	}
-	if len(m.output) != 1 || m.output[0] != "$ ./gradlew help --console=plain" {
+	if len(m.output) != 1 || m.output[0] != "$ ./gradlew llpSync --console=plain" {
 		t.Errorf("output = %q", m.output)
 	}
 
@@ -222,7 +239,7 @@ func TestStartSyncLocksActionsWhileRunning(t *testing.T) {
 
 	next, _ = m.Update(key("b"))
 	m = next.(Model)
-	if m.focus != panelSync {
+	if m.focus != areaSync {
 		t.Errorf("action keys must be ignored while running, focus = %v", m.focus)
 	}
 
@@ -239,32 +256,43 @@ func TestTaskEventsUpdateOutputAndFinish(t *testing.T) {
 	m = next.(Model)
 	next, _ = m.Update(key("s"))
 	m = next.(Model)
-	m.session = &runner.Session{}
+	m.syncRun = &sync.Run{}
 
-	next, _ = m.Update(taskEventMsg{panel: panelSync, event: runner.Event{Kind: runner.KindLine, Line: "Welcome to Gradle"}})
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventOutput, Line: "Welcome to Gradle"}, ok: true})
 	m = next.(Model)
 	if got := m.output[len(m.output)-1]; got != "Welcome to Gradle" {
 		t.Errorf("output line = %q", got)
 	}
 
-	next, _ = m.Update(taskEventMsg{panel: panelSync, event: runner.Event{Kind: runner.KindExited, Result: runner.Result{Duration: 1500 * 1e6}}})
+	done := sync.Result{
+		Succeeded: true,
+		Duration:  1500 * time.Millisecond,
+		Target:    project.Selection{Module: ":app", Variant: "Debug"},
+		Phases: []sync.PhaseResult{
+			{Phase: sync.PhaseConfigure, Status: sync.PhaseDone},
+			{Phase: sync.PhaseDiscoverModules, Status: sync.PhaseDone, Count: 4},
+			{Phase: sync.PhaseDiscoverVariants, Status: sync.PhaseDone, Count: 4},
+			{Phase: sync.PhaseResolveDependencies, Status: sync.PhaseDone},
+		},
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &done}, ok: true})
 	m = next.(Model)
 	if m.running {
 		t.Error("task should stop running")
 	}
-	st := m.states[panelSync]
-	if st.status != actionSuccess || st.summary != "Synced · 1.5s" {
-		t.Errorf("sync state = %+v", st)
+	state := m.targetStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionSuccess || state.summary != "Synced · 1.5s" {
+		t.Errorf("sync state = %+v", state)
 	}
 }
 
-func TestTaskFailureUsesWhatWentWrong(t *testing.T) {
+func TestTaskFailureUsesPhaseReason(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	next, _ = m.Update(key("s"))
 	m = next.(Model)
-	m.session = &runner.Session{}
+	m.syncRun = &sync.Run{}
 
 	for _, line := range []string{
 		"FAILURE: Build failed with an exception.",
@@ -274,15 +302,33 @@ func TestTaskFailureUsesWhatWentWrong(t *testing.T) {
 		"* Try:",
 		"Run with --info",
 	} {
-		next, _ = m.Update(taskEventMsg{panel: panelSync, event: runner.Event{Kind: runner.KindLine, Line: line}})
+		next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventOutput, Line: line}, ok: true})
 		m = next.(Model)
 	}
-	next, _ = m.Update(taskEventMsg{panel: panelSync, event: runner.Event{Kind: runner.KindExited, Result: runner.Result{ExitCode: 1}}})
+	failed := sync.Result{
+		ExitCode:    1,
+		FailedPhase: sync.PhaseConfigure,
+		Reason:      "SDK location not found.",
+		Target:      project.Selection{Module: ":app", Variant: "Debug"},
+		Phases: []sync.PhaseResult{
+			{Phase: sync.PhaseConfigure, Status: sync.PhaseFailed},
+			{Phase: sync.PhaseDiscoverModules, Status: sync.PhasePending},
+			{Phase: sync.PhaseDiscoverVariants, Status: sync.PhasePending},
+			{Phase: sync.PhaseResolveDependencies, Status: sync.PhasePending},
+		},
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &failed}, ok: true})
 	m = next.(Model)
 
-	st := m.states[panelSync]
-	if st.status != actionFailure || st.summary != "SDK location not found." {
-		t.Errorf("sync state = %+v", st)
+	state := m.targetStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionFailure || state.summary != "SDK location not found." {
+		t.Errorf("sync state = %+v", state)
+	}
+	panel := plain(strings.Join(syncPanelLines(m), "\n"))
+	for _, want := range []string{"Configure project", "SDK location not found.", "See Output"} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("sync panel missing %q:\n%s", want, panel)
+		}
 	}
 	styled := strings.Join(outputStyledLines(m.output), "\n")
 	if !strings.Contains(styled, "SDK location not found.") {
@@ -296,12 +342,24 @@ func TestTaskCanceledState(t *testing.T) {
 	m = next.(Model)
 	next, _ = m.Update(key("s"))
 	m = next.(Model)
-	m.session = &runner.Session{}
+	m.syncRun = &sync.Run{}
 
-	next, _ = m.Update(taskEventMsg{panel: panelSync, event: runner.Event{Kind: runner.KindExited, Result: runner.Result{Canceled: true}}})
+	canceled := sync.Result{
+		Canceled: true,
+		Reason:   "Canceled",
+		Target:   project.Selection{Module: ":app", Variant: "Debug"},
+		Phases: []sync.PhaseResult{
+			{Phase: sync.PhaseConfigure, Status: sync.PhaseFailed},
+			{Phase: sync.PhaseDiscoverModules, Status: sync.PhasePending},
+			{Phase: sync.PhaseDiscoverVariants, Status: sync.PhasePending},
+			{Phase: sync.PhaseResolveDependencies, Status: sync.PhasePending},
+		},
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &canceled}, ok: true})
 	m = next.(Model)
-	if st := m.states[panelSync]; st.status != actionCanceled {
-		t.Errorf("sync state = %+v", st)
+	state := m.targetStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionCanceled {
+		t.Errorf("sync state = %+v", state)
 	}
 	if m.running {
 		t.Error("task should stop running")

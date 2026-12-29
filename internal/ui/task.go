@@ -11,7 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"lightlaunchpad/internal/android"
-	"lightlaunchpad/internal/runner"
+	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/sync"
 )
 
 type envMsg struct {
@@ -34,14 +35,9 @@ const (
 	actionCanceled
 )
 
-type actionState struct {
-	status  actionStatus
-	summary string
-}
-
 type taskStartedMsg struct {
-	panel   panel
-	session *runner.Session
+	panel panel
+	run   *sync.Run
 }
 
 type taskStartFailedMsg struct {
@@ -49,13 +45,10 @@ type taskStartFailedMsg struct {
 	err   error
 }
 
-type taskEventMsg struct {
+type syncEventMsg struct {
 	panel panel
-	event runner.Event
-}
-
-type taskClosedMsg struct {
-	panel panel
+	event sync.Event
+	ok    bool
 }
 
 type spinnerTickMsg struct{}
@@ -70,46 +63,33 @@ func spinnerTickCmd() tea.Cmd {
 	})
 }
 
-func startTaskCmd(p panel, report android.Report, dir string) tea.Cmd {
+func startSyncCmd(p panel, report android.Report, dir string, target project.Selection) tea.Cmd {
 	return func() tea.Msg {
-		spec := runner.Spec{
-			Name: actionName(p),
-			Path: report.GradlewPath,
-			Args: []string{"help", "--console=plain"},
-			Dir:  dir,
-			Env:  android.GradleEnv(report, os.Environ()),
-		}
-		log.Printf("start %s: %s %s", spec.Name, spec.Path, strings.Join(spec.Args, " "))
-		session, err := runner.Start(spec)
+		run, err := sync.Start(sync.Options{
+			Dir:         dir,
+			GradlewPath: report.GradlewPath,
+			Env:         android.GradleEnv(report, os.Environ()),
+			Target:      target,
+		})
 		if err != nil {
-			log.Printf("start %s failed: %v", spec.Name, err)
+			log.Printf("start %s failed: %v", actionName(p), err)
 			return taskStartFailedMsg{panel: p, err: err}
 		}
-		return taskStartedMsg{panel: p, session: session}
+		log.Printf("start %s: target=%s:%s", actionName(p), target.Module, target.Variant)
+		return taskStartedMsg{panel: p, run: run}
 	}
 }
 
-func waitTaskCmd(p panel, s *runner.Session) tea.Cmd {
+func waitSyncCmd(p panel, run *sync.Run) tea.Cmd {
 	return func() tea.Msg {
-		ev, ok := <-s.Events()
-		if !ok {
-			return taskClosedMsg{panel: p}
-		}
-		return taskEventMsg{panel: p, event: ev}
+		event, ok := run.Next()
+		return syncEventMsg{panel: p, event: event, ok: ok}
 	}
 }
 
-func cancelSessionCmd(s *runner.Session) tea.Cmd {
+func cancelSyncCmd(run *sync.Run) tea.Cmd {
 	return func() tea.Msg {
-		s.Cancel()
-		return nil
-	}
-}
-
-func drainSessionCmd(s *runner.Session) tea.Cmd {
-	return func() tea.Msg {
-		for range s.Events() {
-		}
+		run.Cancel()
 		return nil
 	}
 }
@@ -126,28 +106,15 @@ func actionName(p panel) string {
 	return ""
 }
 
-func actionVerb(p panel) string {
-	switch p {
-	case panelSync:
-		return "Syncing…"
-	case panelBuild:
-		return "Building…"
-	case panelRun:
-		return "Running…"
+func (m *Model) setTargetFailure(key targetKey, reason string) {
+	if m.targetStates == nil {
+		m.targetStates = map[targetKey]*targetState{}
 	}
-	return ""
-}
-
-func successSummary(p panel, d time.Duration) string {
-	switch p {
-	case panelSync:
-		return "Synced · " + shortDuration(d)
-	case panelBuild:
-		return "Built · " + shortDuration(d)
-	case panelRun:
-		return "Launched · " + shortDuration(d)
+	m.targetStates[key] = &targetState{
+		status:  actionFailure,
+		summary: reason,
+		phases:  pendingPhaseResults(),
 	}
-	return shortDuration(d)
 }
 
 func (m *Model) startAction(p panel) tea.Cmd {
@@ -157,37 +124,52 @@ func (m *Model) startAction(p panel) tea.Cmd {
 	if !m.envChecked {
 		return nil
 	}
+	target := m.selection
+	key := keyForSelection(target)
 	if !m.report.IsProject {
+		m.setTargetFailure(key, "Not an Android project")
+		m.syncScroll = 0
 		return nil
 	}
 	if ok, reason := m.report.SyncReady(); !ok {
-		m.states[p] = actionState{status: actionFailure, summary: reason}
+		m.setTargetFailure(key, reason)
 		m.syncScroll = 0
+		return nil
+	}
+	if module, ok := m.selectedModule(); ok && !module.Capabilities.Sync {
 		return nil
 	}
 
 	m.running = true
+	m.pickerOpen = false
 	m.syncScroll = 0
 	m.taskPanel = p
-	m.session = nil
+	m.syncRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
-	m.states[p] = actionState{status: actionRunning}
-	m.output = []string{"$ ./gradlew help --console=plain"}
+	m.activeKey = key
+	if m.targetStates == nil {
+		m.targetStates = map[targetKey]*targetState{}
+	}
+	m.targetStates[key] = &targetState{
+		status: actionRunning,
+		phases: initialPhaseResults(),
+	}
+	m.output = []string{"$ ./gradlew llpSync --console=plain"}
 	m.outputScroll = 0
 	m.outputFollow = true
-	return tea.Batch(startTaskCmd(p, m.report, m.projectDir), spinnerTickCmd())
+	return tea.Batch(startSyncCmd(p, m.report, m.projectDir, target), spinnerTickCmd())
 }
 
 func (m *Model) cancelTask() tea.Cmd {
 	if !m.running {
 		return nil
 	}
-	if m.session == nil {
+	if m.syncRun == nil {
 		m.cancelRequested = true
 		return nil
 	}
-	return cancelSessionCmd(m.session)
+	return cancelSyncCmd(m.syncRun)
 }
 
 func normalizeOutputLine(line string) string {
@@ -212,40 +194,155 @@ func (m *Model) appendOutput(line string) {
 	}
 }
 
-func (m *Model) finishTask(res runner.Result) {
+func (m *Model) moveActiveState(newKey targetKey) {
+	if newKey == m.activeKey {
+		return
+	}
+	if state := m.targetStates[m.activeKey]; state != nil && state.status == actionRunning {
+		if m.targetStates == nil {
+			m.targetStates = map[targetKey]*targetState{}
+		}
+		m.targetStates[newKey] = state
+		delete(m.targetStates, m.activeKey)
+	}
+	m.activeKey = newKey
+}
+
+func (m *Model) applyDiscoveredModel(model project.Model) {
+	m.projectModel = model
+	m.selection = project.ReconcileSelection(model, m.selection, m.remembered)
+	if m.selection.Module != "" && m.selection.Variant != "" {
+		if m.remembered == nil {
+			m.remembered = map[string]string{}
+		}
+		m.remembered[m.selection.Module] = m.selection.Variant
+	}
+	if m.running && m.selection.Module != "" {
+		m.moveActiveState(keyForSelection(m.selection))
+	}
+}
+
+func (m *Model) applyEventTarget(target project.Selection) {
+	if target.Module == "" {
+		return
+	}
+	m.selection = target
+	if target.Variant != "" {
+		if m.remembered == nil {
+			m.remembered = map[string]string{}
+		}
+		m.remembered[target.Module] = target.Variant
+	}
+	if m.running {
+		m.moveActiveState(keyForSelection(target))
+	}
+}
+
+func (m *Model) applyPhaseUpdate(update sync.PhaseUpdate) {
+	if !m.running {
+		return
+	}
+	state := m.targetStates[m.activeKey]
+	if state == nil {
+		state = &targetState{status: actionRunning, phases: pendingPhaseResults()}
+		m.targetStates[m.activeKey] = state
+	}
+	if len(state.phases) == 0 {
+		state.phases = pendingPhaseResults()
+	}
+	for i := range state.phases {
+		if state.phases[i].Phase != update.Phase {
+			continue
+		}
+		state.phases[i].Status = update.Status
+		state.phases[i].Count = update.Count
+		return
+	}
+	state.phases = append(state.phases, sync.PhaseResult{Phase: update.Phase, Status: update.Status, Count: update.Count})
+}
+
+func (m *Model) finishSync(res sync.Result) {
 	p := m.taskPanel
 	m.running = false
-	m.session = nil
+	m.syncRun = nil
 	m.cancelRequested = false
 	m.syncScroll = 0
-	log.Printf("task %s finished: exit=%d canceled=%v duration=%v err=%v", actionName(p), res.ExitCode, res.Canceled, res.Duration, res.Err)
+	log.Printf("task %s finished: exit=%d canceled=%v noTarget=%v duration=%v err=%v", actionName(p), res.ExitCode, res.Canceled, res.NoTarget, res.Duration, res.Err)
+
+	if len(res.Model.Modules) > 0 {
+		m.projectModel = res.Model
+	}
+	if res.Target.Module != "" {
+		m.selection = res.Target
+		if res.Target.Variant != "" {
+			if m.remembered == nil {
+				m.remembered = map[string]string{}
+			}
+			m.remembered[res.Target.Module] = res.Target.Variant
+		}
+	} else if len(res.Model.Modules) > 0 {
+		m.selection = project.ReconcileSelection(m.projectModel, m.selection, m.remembered)
+	}
+
+	finalKey := keyForSelection(m.selection)
+	if res.Target.Module == "" && m.selection.Module == "" {
+		finalKey = m.activeKey
+	}
+	state := m.targetStates[m.activeKey]
+	if state == nil {
+		state = &targetState{}
+	}
+	delete(m.targetStates, m.activeKey)
+	if len(res.Phases) > 0 {
+		state.phases = res.Phases
+	} else if len(state.phases) == 0 {
+		state.phases = pendingPhaseResults()
+	}
+	state.failedPhase = res.FailedPhase
 
 	switch {
 	case res.Canceled:
-		m.states[p] = actionState{status: actionCanceled, summary: "Canceled"}
+		state.status = actionCanceled
+		state.summary = "Canceled"
 		m.appendOutput("Canceled")
 	case res.Err != nil:
-		m.states[p] = actionState{status: actionFailure, summary: res.Err.Error()}
-		m.appendOutput(res.Err.Error())
-	case res.ExitCode != 0:
-		reason := failureReason(m.output)
+		reason := res.Reason
 		if reason == "" {
-			reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+			reason = res.Err.Error()
 		}
-		m.states[p] = actionState{status: actionFailure, summary: reason}
+		state.status = actionFailure
+		state.summary = reason
+		m.appendOutput(res.Err.Error())
+	case res.NoTarget || !res.Succeeded || res.ExitCode != 0:
+		reason := res.Reason
+		if reason == "" {
+			if res.ExitCode != 0 {
+				reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+			} else {
+				reason = "Sync failed"
+			}
+		}
+		state.status = actionFailure
+		state.summary = reason
 	default:
-		m.states[p] = actionState{status: actionSuccess, summary: successSummary(p, res.Duration)}
+		state.status = actionSuccess
+		state.summary = "Synced · " + shortDuration(res.Duration)
 	}
+	if m.targetStates == nil {
+		m.targetStates = map[targetKey]*targetState{}
+	}
+	m.targetStates[finalKey] = state
+	m.activeKey = finalKey
 }
 
 func (m Model) handleTaskStarted(msg taskStartedMsg) (tea.Model, tea.Cmd) {
 	if !m.running || msg.panel != m.taskPanel {
-		return m, drainSessionCmd(msg.session)
+		return m, cancelSyncCmd(msg.run)
 	}
-	m.session = msg.session
-	cmds := []tea.Cmd{waitTaskCmd(msg.panel, msg.session)}
+	m.syncRun = msg.run
+	cmds := []tea.Cmd{waitSyncCmd(msg.panel, msg.run)}
 	if m.cancelRequested {
-		cmds = append(cmds, cancelSessionCmd(msg.session))
+		cmds = append(cmds, cancelSyncCmd(msg.run))
 	}
 	return m, tea.Batch(cmds...)
 }
@@ -255,34 +352,55 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 		return m, nil
 	}
 	m.running = false
-	m.session = nil
+	m.syncRun = nil
 	m.cancelRequested = false
 	m.syncScroll = 0
 	summary := msg.err.Error()
-	m.states[msg.panel] = actionState{status: actionFailure, summary: summary}
+	key := m.activeKey
+	state := &targetState{
+		status:  actionFailure,
+		summary: summary,
+		phases:  pendingPhaseResults(),
+	}
+	if m.targetStates == nil {
+		m.targetStates = map[targetKey]*targetState{}
+	}
+	delete(m.targetStates, m.activeKey)
+	m.targetStates[key] = state
+	m.activeKey = key
 	m.appendOutput(summary)
 	return m, nil
 }
 
-func (m Model) handleTaskEvent(msg taskEventMsg) (tea.Model, tea.Cmd) {
-	if !m.running || msg.panel != m.taskPanel || m.session == nil {
+func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
+	if !m.running || msg.panel != m.taskPanel || m.syncRun == nil {
+		return m, nil
+	}
+	if !msg.ok {
+		m.finishSync(sync.Result{Err: errors.New("sync closed unexpectedly")})
 		return m, nil
 	}
 	switch msg.event.Kind {
-	case runner.KindLine:
+	case sync.EventOutput:
 		m.appendOutput(msg.event.Line)
-		return m, waitTaskCmd(msg.panel, m.session)
-	case runner.KindExited:
-		m.finishTask(msg.event.Result)
+		return m, waitSyncCmd(msg.panel, m.syncRun)
+	case sync.EventPhase:
+		m.applyPhaseUpdate(msg.event.Phase)
+		return m, waitSyncCmd(msg.panel, m.syncRun)
+	case sync.EventModel:
+		m.applyDiscoveredModel(msg.event.Model)
+		return m, waitSyncCmd(msg.panel, m.syncRun)
+	case sync.EventTarget:
+		m.applyEventTarget(msg.event.Target)
+		return m, waitSyncCmd(msg.panel, m.syncRun)
+	case sync.EventFinished:
+		if msg.event.Result != nil {
+			m.finishSync(*msg.event.Result)
+		} else {
+			m.finishSync(sync.Result{Err: errors.New("sync finished without result")})
+		}
 		return m, nil
+	default:
+		return m, waitSyncCmd(msg.panel, m.syncRun)
 	}
-	return m, waitTaskCmd(msg.panel, m.session)
-}
-
-func (m Model) handleTaskClosed(msg taskClosedMsg) (tea.Model, tea.Cmd) {
-	if !m.running || msg.panel != m.taskPanel {
-		return m, nil
-	}
-	m.finishTask(runner.Result{Err: errors.New("process closed unexpectedly")})
-	return m, nil
 }

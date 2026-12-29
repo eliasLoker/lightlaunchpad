@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	CheckProject = "project"
-	CheckGradlew = "gradlew"
-	CheckJDK     = "jdk"
-	CheckSDK     = "sdk"
-	CheckAdb     = "adb"
+	CheckProject  = "project"
+	CheckGradlew  = "gradlew"
+	CheckJDK      = "jdk"
+	CheckSDK      = "sdk"
+	CheckAdb      = "adb"
+	CheckEmulator = "emulator"
 )
 
 type Check struct {
@@ -99,8 +100,13 @@ func Detect(dir, home string, env Env) Report {
 	}
 	r.Checks = append(r.Checks, adbCheck)
 
-	emulatorPath, _, _ := resolveTool("emulator", "emulator", sdkDir, env)
+	emulatorPath, emulatorOK, emulatorSource := resolveTool("emulator", "emulator", sdkDir, env)
 	r.EmulatorPath = emulatorPath
+	emulatorCheck := Check{ID: CheckEmulator, Label: "emulator", OK: emulatorOK, Source: emulatorSource}
+	if !emulatorOK {
+		emulatorCheck.Hint = "Install emulator"
+	}
+	r.Checks = append(r.Checks, emulatorCheck)
 
 	return r
 }
@@ -110,7 +116,7 @@ func (r Report) SyncReady() (bool, string) {
 		return false, "Not an Android project"
 	}
 	for _, c := range r.Checks {
-		if c.ID == CheckAdb || c.OK {
+		if c.ID == CheckAdb || c.ID == CheckEmulator || c.OK {
 			continue
 		}
 		if c.Hint != "" {

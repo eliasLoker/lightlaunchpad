@@ -40,7 +40,7 @@ environment handling. Feature specs build on this document.
 │ ✓ Discover modules (4)  ││ Not built yet    ││   Pixel 6a (unauth.)   │
 │ ✓ Discover variants (4) ││                  ││   Medium Phone (AVD)   │
 │ ✓ Resolve dependencies  ││                  ││                        │
-│   Synced · 12s ago      ││                  ││                        │
+│   Synced · 1.5s         ││                  ││                        │
 └─────────────────────────┘└──────────────────┘└────────────────────────┘
 ┌─ Output ─────────────────────────────────────────────────────────────┐
 │ > :app:dependencies                                                  │
@@ -86,7 +86,7 @@ Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
 follow the same order.
 
 Each action panel shows its own status: idle hint, running spinner, short success
-summary (e.g. `Synced · 12s ago`), or `✗` with a short failure reason.
+summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
 
 ## Focus and keys
 

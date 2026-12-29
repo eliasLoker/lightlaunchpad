@@ -9,7 +9,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"lightlaunchpad/internal/android"
-	"lightlaunchpad/internal/runner"
+	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/sync"
 	"lightlaunchpad/internal/version"
 )
 
@@ -33,6 +34,41 @@ const (
 	panelCount
 )
 
+type focusArea int
+
+const (
+	areaContext focusArea = iota
+	areaSync
+	areaBuild
+	areaRun
+	areaCount
+)
+
+func (a focusArea) actionPanel() (panel, bool) {
+	switch a {
+	case areaSync:
+		return panelSync, true
+	case areaBuild:
+		return panelBuild, true
+	case areaRun:
+		return panelRun, true
+	default:
+		return 0, false
+	}
+}
+
+func panelFocus(p panel) focusArea {
+	switch p {
+	case panelSync:
+		return areaSync
+	case panelBuild:
+		return areaBuild
+	case panelRun:
+		return areaRun
+	}
+	return areaContext
+}
+
 type splashDoneMsg struct{}
 
 type Model struct {
@@ -42,26 +78,35 @@ type Model struct {
 	homeDir    string
 
 	phase            phase
-	focus            panel
+	focus            focusArea
 	outputFullscreen bool
+	setupOpen        bool
 
 	runItems []string
 	runSel   int
-	variants []string
-	buildSel int
 	output   []string
 
 	envChecked bool
 	report     android.Report
 
+	projectModel project.Model
+	selection    project.Selection
+	remembered   map[string]string
+	targetStates map[targetKey]*targetState
+	activeKey    targetKey
+
+	pickerOpen    bool
+	contextColumn int
+	pickerIndex   int
+
 	syncScroll   int
+	setupScroll  int
 	outputScroll int
 	outputFollow bool
 
-	states          [panelCount]actionState
 	running         bool
 	taskPanel       panel
-	session         *runner.Session
+	syncRun         *sync.Run
 	cancelRequested bool
 	spinnerFrame    int
 }
@@ -71,8 +116,10 @@ func New(projectDir, homeDir string) Model {
 		projectDir:   projectDir,
 		homeDir:      homeDir,
 		phase:        phaseSplash,
-		focus:        panelRun,
-		variants:     []string{"Debug"},
+		focus:        areaRun,
+		selection:    project.DefaultSelection(),
+		remembered:   map[string]string{},
+		targetStates: map[targetKey]*targetState{},
 		outputFollow: true,
 	}
 }
@@ -110,10 +157,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleTaskStarted(msg)
 	case taskStartFailedMsg:
 		return m.handleTaskStartFailed(msg)
-	case taskEventMsg:
-		return m.handleTaskEvent(msg)
-	case taskClosedMsg:
-		return m.handleTaskClosed(msg)
+	case syncEventMsg:
+		return m.handleSyncEvent(msg)
 	case spinnerTickMsg:
 		if !m.running {
 			return m, nil
@@ -149,22 +194,67 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	switch key {
-	case "q", "ctrl+c":
+	if key == "q" || key == "ctrl+c" {
 		return m, tea.Quit
+	}
+
+	if m.pickerOpen {
+		return m.handlePickerKey(key)
+	}
+
+	if m.outputFullscreen {
+		switch key {
+		case "l", "esc":
+			m.outputFullscreen = false
+		case "e":
+			m.outputFullscreen = false
+			m.setupOpen = true
+			m.setupScroll = 0
+		case "pgup", "pgdown", "home", "end":
+			m.handleScrollKey(key)
+		}
+		return m, nil
+	}
+
+	if m.setupOpen {
+		return m.handleSetupKey(key)
+	}
+
+	switch key {
 	case "tab":
-		m.focus = (m.focus + 1) % panelCount
+		m.focus = (m.focus + 1) % areaCount
+		m.pickerOpen = false
 	case "shift+tab":
-		m.focus = (m.focus + panelCount - 1) % panelCount
+		m.focus = (m.focus + areaCount - 1) % areaCount
+		m.pickerOpen = false
 	case "r":
-		m.focus = panelRun
+		m.focus = areaRun
 	case "b":
-		m.focus = panelBuild
+		m.focus = areaBuild
 	case "s":
-		m.focus = panelSync
+		m.focus = areaSync
 		return m, m.startAction(panelSync)
+	case "e":
+		m.setupOpen = true
+		m.setupScroll = 0
+		m.pickerOpen = false
 	case "enter":
-		return m, m.startAction(m.focus)
+		if m.focus == areaContext {
+			m.openPicker()
+			return m, nil
+		}
+		if p, ok := m.focus.actionPanel(); ok {
+			return m, m.startAction(p)
+		}
+	case "left", "right":
+		if m.focus == areaContext {
+			if m.contextColumn == 0 {
+				m.contextColumn = 1
+			} else {
+				m.contextColumn = 0
+			}
+			m.pickerOpen = false
+		}
 	case "up":
 		m.moveSelection(-1)
 	case "down":
@@ -173,6 +263,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.handleScrollKey(key)
 	case "l":
 		m.outputFullscreen = !m.outputFullscreen
+		m.pickerOpen = false
 	case "esc":
 		m.outputFullscreen = false
 	}
@@ -180,24 +271,18 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) moveSelection(delta int) {
-	switch m.focus {
-	case panelRun:
-		m.runSel = clampMove(m.runSel, delta, len(m.runItems))
-	case panelBuild:
-		m.buildSel = clampMove(m.buildSel, delta, len(m.variants))
+	if m.focus != areaRun {
+		return
 	}
+	m.runSel = clampMove(m.runSel, delta, len(m.runItems))
 }
 
 func (m *Model) setSelection(index int) {
-	switch m.focus {
-	case panelRun:
-		if len(m.runItems) > 0 {
-			m.runSel = clamp(index, 0, len(m.runItems)-1)
-		}
-	case panelBuild:
-		if len(m.variants) > 0 {
-			m.buildSel = clamp(index, 0, len(m.variants)-1)
-		}
+	if m.focus != areaRun {
+		return
+	}
+	if len(m.runItems) > 0 {
+		m.runSel = clamp(index, 0, len(m.runItems)-1)
 	}
 }
 
@@ -212,7 +297,7 @@ func (m *Model) handleScrollKey(key string) {
 	}
 	page := max(innerH-1, 1)
 
-	if m.focus == panelSync {
+	if m.focus == areaSync {
 		total := len(syncPanelLines(*m))
 		maxOffset := max(total-innerH, 0)
 		switch key {
@@ -228,6 +313,9 @@ func (m *Model) handleScrollKey(key string) {
 		return
 	}
 
+	if m.focus != areaRun {
+		return
+	}
 	switch key {
 	case "pgup":
 		m.moveSelection(-page)
@@ -236,12 +324,7 @@ func (m *Model) handleScrollKey(key string) {
 	case "home":
 		m.setSelection(0)
 	case "end":
-		switch m.focus {
-		case panelRun:
-			m.setSelection(len(m.runItems) - 1)
-		case panelBuild:
-			m.setSelection(len(m.variants) - 1)
-		}
+		m.setSelection(len(m.runItems) - 1)
 	}
 }
 
@@ -280,18 +363,35 @@ func (m *Model) scrollOutputKey(key string) {
 	}
 }
 
-func (m Model) layout() bodyLayout {
+func (m Model) screenSize() (int, int) {
 	w, h := m.width, m.height
 	if w <= 0 || h <= 0 {
 		w, h = 80, 24
 	}
-	bodyH := max(h-headerHeight-1, 1)
-	return computeLayout(w, bodyH, m.outputFullscreen, m.focus)
+	return w, h
+}
+
+func (m Model) bodyHeightFor(h int) int {
+	return max(h-headerHeight-1-m.contextHeightFor(h), 1)
+}
+
+func (m Model) layout() bodyLayout {
+	w, h := m.screenSize()
+	bodyH := m.bodyHeightFor(h)
+	focus := panelSync
+	if p, ok := m.focus.actionPanel(); ok {
+		focus = p
+	}
+	return computeLayout(w, bodyH, m.outputFullscreen, focus)
 }
 
 func (m Model) focusInnerHeight() int {
+	p, ok := m.focus.actionPanel()
+	if !ok {
+		return 0
+	}
 	l := m.layout()
-	return panelInnerH(l.heights[m.focus])
+	return panelInnerH(l.heights[p])
 }
 
 func clampMove(current, delta, length int) int {
@@ -309,10 +409,7 @@ func clampMove(current, delta, length int) int {
 }
 
 func (m Model) View() tea.View {
-	w, h := m.width, m.height
-	if w <= 0 || h <= 0 {
-		w, h = 80, 24
-	}
+	w, h := m.screenSize()
 
 	var content string
 	if m.phase == phaseSplash {

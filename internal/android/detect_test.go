@@ -103,11 +103,12 @@ func TestDetectFullProject(t *testing.T) {
 		source string
 		detail string
 	}{
-		CheckProject: {true, "", ""},
-		CheckGradlew: {true, "", ""},
-		CheckJDK:     {true, "JAVA_HOME", "17"},
-		CheckSDK:     {true, "ANDROID_HOME", ""},
-		CheckAdb:     {true, "SDK", ""},
+		CheckProject:  {true, "", ""},
+		CheckGradlew:  {true, "", ""},
+		CheckJDK:      {true, "JAVA_HOME", "17"},
+		CheckSDK:      {true, "ANDROID_HOME", ""},
+		CheckAdb:      {true, "SDK", ""},
+		CheckEmulator: {true, "SDK", ""},
 	}
 	for _, c := range r.Checks {
 		w, found := want[c.ID]

@@ -42,27 +42,32 @@ func TestTabCyclesFocus(t *testing.T) {
 	m := New("/tmp/app", "/tmp")
 	m.phase = phaseDashboard
 
-	if m.focus != panelRun {
+	if m.focus != areaRun {
 		t.Fatalf("default focus = %v, want run", m.focus)
 	}
 
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != panelSync {
-		t.Fatalf("focus after tab = %v, want sync", got)
+	if got := next.(Model).focus; got != areaContext {
+		t.Fatalf("focus after tab = %v, want context", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != panelBuild {
-		t.Fatalf("focus after two tabs = %v, want build", got)
+	if got := next.(Model).focus; got != areaSync {
+		t.Fatalf("focus after two tabs = %v, want sync", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := next.(Model).focus; got != panelRun {
-		t.Fatalf("focus after three tabs = %v, want run", got)
+	if got := next.(Model).focus; got != areaBuild {
+		t.Fatalf("focus after three tabs = %v, want build", got)
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if got := next.(Model).focus; got != areaRun {
+		t.Fatalf("focus after four tabs = %v, want run", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
-	if got := next.(Model).focus; got != panelBuild {
+	if got := next.(Model).focus; got != areaBuild {
 		t.Fatalf("focus after shift+tab = %v, want build", got)
 	}
 }
@@ -71,7 +76,7 @@ func TestActionKeysFocusPanels(t *testing.T) {
 	m := New("/tmp/app", "/tmp")
 	m.phase = phaseDashboard
 
-	for k, want := range map[string]panel{"b": panelBuild, "s": panelSync, "r": panelRun} {
+	for k, want := range map[string]focusArea{"b": areaBuild, "s": areaSync, "r": areaRun} {
 		next, _ := m.Update(key(k))
 		if got := next.(Model).focus; got != want {
 			t.Errorf("focus after %q = %v, want %v", k, got, want)
