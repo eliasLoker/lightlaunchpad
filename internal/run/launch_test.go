@@ -148,6 +148,15 @@ exit 0
 			t.Errorf("output missing %q:\n%s", want, joined)
 		}
 	}
+	var resolved bool
+	for _, line := range lines {
+		if line == "com.example/.MainActivity" {
+			resolved = true
+		}
+	}
+	if !resolved {
+		t.Errorf("resolve-activity output missing from log:\n%s", joined)
+	}
 	gradleArgs, _ := os.ReadFile(gradleLog)
 	if strings.TrimSpace(string(gradleArgs)) != ":app:installDebug --console=plain" {
 		t.Errorf("gradle args = %q", gradleArgs)
@@ -214,7 +223,7 @@ func TestRunStartsAVDWaitsForBootAndLaunches(t *testing.T) {
 	dir := fakeProject(t)
 	bin := t.TempDir()
 	gradlew := writeScript(t, bin, "gradlew", "#!/bin/sh\nexit 0\n")
-	emulator := writeScript(t, bin, "emulator", "#!/bin/sh\nsleep 0.5\n")
+	emulator := writeScript(t, bin, "emulator", "#!/bin/sh\necho 'emulator stdout line'\necho 'emulator stderr line' >&2\nsleep 0.5\n")
 	adb := writeScript(t, bin, "adb", `#!/bin/sh
 case "$1" in
   devices)
@@ -228,6 +237,7 @@ case "$1" in
       shell)
         case "$4" in
           getprop)
+            sleep 0.1
             echo 1
             ;;
           cmd)
@@ -262,6 +272,8 @@ exit 0
 	}
 	joined := strings.Join(lines, "\n")
 	if !strings.Contains(joined, "$ emulator -avd Pixel_8_API_34") ||
+		!strings.Contains(joined, "emulator stdout line") ||
+		!strings.Contains(joined, "emulator stderr line") ||
 		!strings.Contains(joined, "installDebug") ||
 		!strings.Contains(joined, "am start -n com.example/.MainActivity") {
 		t.Errorf("output = %s", joined)

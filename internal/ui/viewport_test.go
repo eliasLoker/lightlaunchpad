@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -201,6 +202,59 @@ func TestOutputFollowsTailAndScrollsFullscreen(t *testing.T) {
 	}
 }
 
+func TestOutputPanelShowsMoreLinesAndScrollsInPlace(t *testing.T) {
+	m := dashboardModel()
+	for i := 1; i <= 30; i++ {
+		m.output = append(m.output, fmt.Sprintf("log %02d", i))
+	}
+	m.width, m.height = 80, 24
+	m.focus = areaOutput
+
+	text := plain(renderDashboard(m, 80, 24))
+	if !strings.Contains(text, "log 24") || !strings.Contains(text, "log 30") {
+		t.Errorf("output panel should show the tail with more lines:\n%s", text)
+	}
+	if strings.Contains(text, "log 23") {
+		t.Errorf("output panel should not show lines above the viewport:\n%s", text)
+	}
+
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = next.(Model)
+	if m.outputFollow {
+		t.Fatal("pgup should detach output from tail")
+	}
+	text = plain(renderDashboard(m, 80, 24))
+	if strings.Contains(text, "log 30") || !strings.Contains(text, "log 23") {
+		t.Errorf("pgup should scroll output panel in place:\n%s", text)
+	}
+
+	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+	m = next.(Model)
+	if !m.outputFollow {
+		t.Fatal("end should reattach output to tail")
+	}
+}
+
+func TestRunningTaskScrollsOutputFromAnyFocus(t *testing.T) {
+	m := dashboardModel()
+	for i := 1; i <= 30; i++ {
+		m.output = append(m.output, fmt.Sprintf("log %02d", i))
+	}
+	m.width, m.height = 80, 24
+	m.focus = areaRun
+	m.running = true
+
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = next.(Model)
+	if m.outputFollow {
+		t.Fatal("pgup during a task should detach output from tail")
+	}
+	text := plain(renderDashboard(m, 80, 24))
+	if strings.Contains(text, "log 30") {
+		t.Errorf("output should scroll while a task is running:\n%s", text)
+	}
+}
+
 func TestStartSyncBlockedShowsReason(t *testing.T) {
 	m := dashboardModel()
 	report := readyReport()
@@ -378,7 +432,7 @@ func TestOutputStylesWhatWentWrong(t *testing.T) {
 	}
 }
 
-func TestLongLinesDoNotWrapOutOfPanels(t *testing.T) {
+func TestLongLinesStayInsidePanels(t *testing.T) {
 	long := strings.Repeat("word ", 200)
 	sizes := [][2]int{{80, 24}, {60, 24}, {40, 20}, {30, 12}, {20, 8}}
 
@@ -398,7 +452,19 @@ func TestLongLinesDoNotWrapOutOfPanels(t *testing.T) {
 	}
 }
 
-func TestLongOutputFullscreenDoesNotWrap(t *testing.T) {
+func TestOutputWrapsLongLines(t *testing.T) {
+	m := dashboardModel()
+	m.output = []string{"$ adb -s emulator-5554 shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.example/.MainActivity"}
+	m.outputFullscreen = true
+	text := plain(renderDashboard(m, 40, 20))
+	for _, want := range []string{"$ adb", "resolve-activity", "LAUNCHER", "com.example/.MainActivity"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("wrapped output missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestLongOutputFullscreenStaysInBounds(t *testing.T) {
 	m := dashboardModel()
 	m.output = []string{strings.Repeat("word ", 300), "tab\there"}
 	m.outputFullscreen = true

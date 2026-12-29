@@ -48,7 +48,7 @@ func computeLayout(w, h int, fullscreen bool, focus panel) bodyLayout {
 	}
 	if w >= narrowWidth {
 		l.mode = layoutWide
-		outH := min(clamp(h/4, 3, 10), h-3)
+		outH := min(clamp(h/2, 3, 20), h-3)
 		actionH := h - outH
 		base := w / 3
 		for i := 0; i < int(panelCount); i++ {
@@ -69,7 +69,7 @@ func computeLayout(w, h int, fullscreen bool, focus panel) bodyLayout {
 		l.heights[focus] = h - l.outputH
 		return l
 	}
-	outH := min(clamp(h/4, 3, 8), h-9)
+	outH := min(clamp(h/3, 3, 10), h-9)
 	actionTotal := h - outH
 	base := actionTotal / 3
 	for i := 0; i < int(panelCount); i++ {
@@ -174,7 +174,10 @@ func (m Model) footerHints(width int) []hint {
 	if m.desktopRunning() {
 		base = append(base, hint{"esc", "stop app"})
 	}
-	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"e", "setup"}, {"R", "refresh"}, {"l", "output"}}
+	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"e", "setup"}, {"l", "output"}, {"R", "refresh"}}
+	if m.focus == areaOutput {
+		extras = []hint{{"tab", "focus"}, {"pgup/pgdn", "scroll"}, {"e", "setup"}, {"l", "output"}, {"R", "refresh"}}
+	}
 	quit := hint{"q", "quit"}
 
 	for {
@@ -234,7 +237,7 @@ func renderBody(m Model, w, h int) string {
 			renderBuildPanel(m, l.widths[panelBuild], l.heights[panelBuild]),
 			renderRunPanel(m, l.widths[panelRun], l.heights[panelRun]),
 		)
-		return actions + "\n" + renderOutputPanel(m, l.outputW, l.outputH, false)
+		return actions + "\n" + renderOutputPanel(m, l.outputW, l.outputH, m.focus == areaOutput)
 	default:
 		parts := make([]string, 0, panelCount+1)
 		for p := panel(0); p < panelCount; p++ {
@@ -250,7 +253,7 @@ func renderBody(m Model, w, h int) string {
 				parts = append(parts, renderRunPanel(m, l.widths[p], l.heights[p]))
 			}
 		}
-		parts = append(parts, renderOutputPanel(m, l.outputW, l.outputH, false))
+		parts = append(parts, renderOutputPanel(m, l.outputW, l.outputH, m.focus == areaOutput))
 		return strings.Join(parts, "\n")
 	}
 }
@@ -277,9 +280,12 @@ func renderListPanel(m Model, p panel, title string, width, height int, lines []
 }
 
 func renderOutputPanel(m Model, width, height int, focused bool) string {
-	lines := outputStyledLines(m.output)
-	if len(lines) == 0 {
+	innerW := max(width-4, 1)
+	var lines []string
+	if len(m.output) == 0 {
 		lines = []string{Hint.Render("No output yet")}
+	} else {
+		lines = outputStyledLinesWidth(m.output, innerW)
 	}
 	innerH := panelInnerH(height)
 	offset := outputOffset(m, len(lines), innerH)

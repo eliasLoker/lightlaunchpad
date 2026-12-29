@@ -103,6 +103,26 @@ func TestFooterHintsFit(t *testing.T) {
 			t.Errorf("width %d: quit hint must always be present", width)
 		}
 	}
+	var hasOutput bool
+	for _, h := range m.footerHints(80) {
+		if h.key == "l" && h.label == "output" {
+			hasOutput = true
+		}
+	}
+	if !hasOutput {
+		t.Error("80-column footer should keep the output hint")
+	}
+
+	m.focus = areaOutput
+	var hasScroll bool
+	for _, h := range m.footerHints(80) {
+		if h.key == "pgup/pgdn" && h.label == "scroll" {
+			hasScroll = true
+		}
+	}
+	if !hasScroll {
+		t.Error("focused output footer should show the scroll hint")
+	}
 }
 
 func TestOutputFullscreenRendersOnlyOutput(t *testing.T) {

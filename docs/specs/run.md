@@ -88,8 +88,9 @@ deferred work lives in [backlog.md](backlog.md).
 - `r` from anywhere and `enter` in the Run panel start the action for the
   selected row.
 - Selecting an online device installs and launches immediately.
-- Selecting a stopped AVD starts `emulator -avd <name>`, waits for the emulator
-  to appear in `adb devices`, resolves its AVD name, and waits until
+- Selecting a stopped AVD starts `emulator -avd <name>`, streams its stdout
+  and stderr into Output while waiting for boot, waits for the emulator to
+  appear in `adb devices`, resolves its AVD name, and waits until
   `adb -s <serial> shell getprop sys.boot_completed` returns `1`.
 - The target device is revalidated before install and again before launch. A
   vanished, unauthorized or offline device fails cleanly with the reason in the
@@ -101,7 +102,8 @@ deferred work lives in [backlog.md](backlog.md).
   whose `variantName` matches the selected variant.
 - The launch component is resolved with `adb -s <serial> shell cmd package
   resolve-activity --brief -a android.intent.action.MAIN -c
-  android.intent.category.LAUNCHER <applicationId>`, then launched with
+  android.intent.category.LAUNCHER <applicationId>` and the resolved component
+  is written to Output, then launched with
   `adb -s <serial> shell am start -n <component>`.
 - Cancelling kills the current Gradle process group and, while an AVD is
   starting, the emulator process group. An emulator that finished booting is

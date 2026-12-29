@@ -47,23 +47,28 @@ func TestTabCyclesFocus(t *testing.T) {
 	}
 
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if got := next.(Model).focus; got != areaOutput {
+		t.Fatalf("focus after tab = %v, want output", got)
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if got := next.(Model).focus; got != areaContext {
-		t.Fatalf("focus after tab = %v, want context", got)
+		t.Fatalf("focus after two tabs = %v, want context", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if got := next.(Model).focus; got != areaSync {
-		t.Fatalf("focus after two tabs = %v, want sync", got)
+		t.Fatalf("focus after three tabs = %v, want sync", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if got := next.(Model).focus; got != areaBuild {
-		t.Fatalf("focus after three tabs = %v, want build", got)
+		t.Fatalf("focus after four tabs = %v, want build", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if got := next.(Model).focus; got != areaRun {
-		t.Fatalf("focus after four tabs = %v, want run", got)
+		t.Fatalf("focus after five tabs = %v, want run", got)
 	}
 
 	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})

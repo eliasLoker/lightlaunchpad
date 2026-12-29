@@ -72,9 +72,12 @@ environment handling. Feature specs build on this document.
   [run.md](run.md).
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
-  tail. `l` expands it full-screen; `PgUp`/`PgDn`/`Home`/`End` scroll it and
-  detach from or return to the tail. Gradle failures highlight the
-  `What went wrong` section.
+  tail and takes about half of the body height in the wide layout (a third when
+  panels stack). It is part of the focus cycle: `↑`/`↓` scroll it by a line and
+  `PgUp`/`PgDn`/`Home`/`End` page it, detaching from or returning to the tail.
+  `l` expands it full-screen; scrolling during a task acts on Output regardless
+  of focus. Long Output lines wrap inside the panel instead of being clipped.
+  Gradle failures highlight the `What went wrong` section.
 - **Footer** — one centered line of context-sensitive key hints at the very
   bottom. Keys are accented, labels muted, hints change with the active context
   (selection, running task, picker-free dashboard). During a running task
@@ -99,11 +102,12 @@ panel so it cannot shift or overwrite neighboring panels.
 
 ## Focus and keys
 
-- `tab` / `shift+tab` cycle the context bar and panels; `↑`/`↓` select an item
-  in the focused panel; `←`/`→` switch between the module and target selectors
-  in the context bar; `enter` opens the inline module or variant list there or
-  runs the focused panel's action; `PgUp`/`PgDn` page through the focused panel
-  and `Home`/`End` jump to its start or end.
+- `tab` / `shift+tab` cycle the context bar, action panels and Output; `↑`/`↓`
+  select an item in the focused panel (or scroll Output when it is focused);
+  `←`/`→` switch between the module and target selectors in the context bar;
+  `enter` opens the inline module or variant list there or runs the focused
+  panel's action; `PgUp`/`PgDn` page through the focused panel and
+  `Home`/`End` jump to its start or end.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
   panel: `s` starts Sync and `b` starts Build for the selected target when
   ready; `r` starts Run for the selected device or AVD, or explains why it
@@ -116,7 +120,7 @@ panel so it cannot shift or overwrite neighboring panels.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
 - Default focus on launch is the Run panel.
 
-While a task runs, all action keys are ignored; scrolling and toggling Output
+While a task runs, all action keys are ignored; Output scrolling and toggling
 fullscreen stay available, and `esc` / `ctrl+c` cancels the task.
 If Run has exactly one online device, it is selected by default, so a single `r`
 launches immediately.

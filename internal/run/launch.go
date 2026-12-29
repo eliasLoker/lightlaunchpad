@@ -3,7 +3,6 @@ package run
 import (
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -88,9 +87,11 @@ type Run struct {
 	events   chan Event
 	canceled atomic.Bool
 
-	mu       sync.Mutex
-	current  func()
-	emulator *runner.Stream
+	mu           sync.Mutex
+	current      func()
+	emulator     *runner.Session
+	emulatorStop chan struct{}
+	emulatorAck  chan struct{}
 }
 
 func Start(options Options) (*Run, error) {
@@ -207,6 +208,7 @@ func (r *Run) execute() {
 		}
 		r.emitStage(StageWaitingBoot)
 		serial, err := r.waitForAVD(avd)
+		r.stopEmulatorOutput()
 		if err != nil {
 			r.killEmulator()
 			if r.canceled.Load() || errors.Is(err, errCanceled) {
@@ -295,6 +297,7 @@ func (r *Run) execute() {
 		r.finishFailure(err, 0, started)
 		return
 	}
+	r.emitOutput(component)
 	if r.canceled.Load() {
 		r.finishCanceled(started)
 		return
@@ -322,7 +325,7 @@ func (r *Run) execute() {
 }
 
 func (r *Run) startEmulator(avd string) error {
-	stream, err := runner.StartStream(runner.Spec{
+	session, err := runner.Start(runner.Spec{
 		Name: "Emulator",
 		Path: r.options.EmulatorPath,
 		Args: []string{"-avd", avd},
@@ -331,13 +334,49 @@ func (r *Run) startEmulator(avd string) error {
 	if err != nil {
 		return err
 	}
-	r.emulator = stream
+	r.emulator = session
+	stop := make(chan struct{})
+	ack := make(chan struct{})
+	r.emulatorStop = stop
+	r.emulatorAck = ack
 	go func() {
-		_, _ = io.Copy(io.Discard, stream.Stdout())
-		_ = stream.Wait()
+		active := true
+		stopForwarding := func() {
+			if active {
+				active = false
+				close(ack)
+			}
+		}
+		for event := range session.Events() {
+			if !active || event.Kind != runner.KindLine {
+				continue
+			}
+			select {
+			case <-stop:
+				stopForwarding()
+				continue
+			default:
+			}
+			select {
+			case r.events <- Event{Kind: EventOutput, Line: event.Line}:
+			case <-stop:
+				stopForwarding()
+			}
+		}
+		stopForwarding()
 	}()
-	r.setCancel(stream.Cancel)
+	r.setCancel(session.Cancel)
 	return nil
+}
+
+func (r *Run) stopEmulatorOutput() {
+	if r.emulatorStop == nil {
+		return
+	}
+	close(r.emulatorStop)
+	<-r.emulatorAck
+	r.emulatorStop = nil
+	r.emulatorAck = nil
 }
 
 func (r *Run) killEmulator() {

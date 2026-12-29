@@ -43,6 +43,7 @@ const (
 	areaSync
 	areaBuild
 	areaRun
+	areaOutput
 	areaCount
 )
 
@@ -239,7 +240,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "l":
 			m.outputFullscreen = !m.outputFullscreen
 		case "pgup", "pgdown", "home", "end":
-			m.handleScrollKey(key)
+			m.scrollOutputKey(key)
 		}
 		return m, nil
 	}
@@ -325,10 +326,16 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			m.pickerOpen = false
 		}
-	case "up":
-		m.moveSelection(-1)
-	case "down":
-		m.moveSelection(1)
+	case "up", "down":
+		if m.focus == areaOutput {
+			m.scrollOutputKey(key)
+		} else {
+			delta := 1
+			if key == "up" {
+				delta = -1
+			}
+			m.moveSelection(delta)
+		}
 	case "pgup", "pgdown", "home", "end":
 		m.handleScrollKey(key)
 	case "l":
@@ -367,7 +374,7 @@ func (m *Model) setSelection(index int) {
 }
 
 func (m *Model) handleScrollKey(key string) {
-	if m.outputFullscreen {
+	if m.outputFullscreen || m.focus == areaOutput {
 		m.scrollOutputKey(key)
 		return
 	}
@@ -438,18 +445,14 @@ func (m *Model) scrollOutputKey(key string) {
 	page := max(innerH-1, 1)
 
 	switch key {
+	case "up":
+		m.setOutputScroll(cur-1, maxOffset)
+	case "down":
+		m.setOutputScroll(cur+1, maxOffset)
 	case "pgup":
-		m.outputFollow = false
-		m.outputScroll = clamp(cur-page, 0, maxOffset)
+		m.setOutputScroll(cur-page, maxOffset)
 	case "pgdown":
-		next := cur + page
-		if next >= maxOffset {
-			m.outputFollow = true
-			m.outputScroll = maxOffset
-		} else {
-			m.outputFollow = false
-			m.outputScroll = next
-		}
+		m.setOutputScroll(cur+page, maxOffset)
 	case "home":
 		m.outputFollow = false
 		m.outputScroll = 0
@@ -457,6 +460,17 @@ func (m *Model) scrollOutputKey(key string) {
 		m.outputFollow = true
 		m.outputScroll = maxOffset
 	}
+}
+
+func (m *Model) setOutputScroll(next, maxOffset int) {
+	next = clamp(next, 0, maxOffset)
+	if next >= maxOffset {
+		m.outputFollow = true
+		m.outputScroll = maxOffset
+		return
+	}
+	m.outputFollow = false
+	m.outputScroll = next
 }
 
 func (m Model) screenSize() (int, int) {
@@ -482,11 +496,14 @@ func (m Model) layout() bodyLayout {
 }
 
 func (m Model) focusInnerHeight() int {
+	l := m.layout()
+	if m.focus == areaOutput {
+		return panelInnerH(l.outputH)
+	}
 	p, ok := m.focus.actionPanel()
 	if !ok {
 		return 0
 	}
-	l := m.layout()
 	return panelInnerH(l.heights[p])
 }
 
