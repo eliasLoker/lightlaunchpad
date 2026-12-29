@@ -113,8 +113,8 @@ them in Output. Regular Gradle output still streams into Output.
 
 ### Build and Run panels
 
-- Build no longer holds the variant list. It shows the selected target and
-  keeps its placeholder result until Build is wired.
+- Build no longer holds the variant list. It shows the selected target and its
+  last build result per target, as described in [build.md](build.md).
 - Run keeps the device list for Android and shows a clear unsupported message
   when a desktop module is selected.
 
@@ -155,8 +155,9 @@ them in Output. Regular Gradle output still streams into Output.
 - The sync engine (init script, phase markers, dependency resolution) lives in
   a domain package free of UI imports and is unit-testable.
 - Side effects still go through `tea.Cmd` and messages; one task at a time.
-- Build and Run stay placeholders in this milestone, but stop owning variant
-  storage and read the shared target selection.
+- Build and Run stopped owning variant storage and read the shared target
+  selection; Build is wired in [build.md](build.md), Run stays a placeholder
+  until Milestone 4.
 
 ## Acceptance
 

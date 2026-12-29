@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"lightlaunchpad/internal/android"
+	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/sync"
 	"lightlaunchpad/internal/version"
@@ -93,6 +94,7 @@ type Model struct {
 	selection    project.Selection
 	remembered   map[string]string
 	targetStates map[targetKey]*targetState
+	buildStates  map[targetKey]*buildState
 	activeKey    targetKey
 
 	pickerOpen    bool
@@ -100,6 +102,7 @@ type Model struct {
 	pickerIndex   int
 
 	syncScroll   int
+	buildScroll  int
 	setupScroll  int
 	outputScroll int
 	outputFollow bool
@@ -107,6 +110,7 @@ type Model struct {
 	running         bool
 	taskPanel       panel
 	syncRun         *sync.Run
+	buildRun        *build.Run
 	cancelRequested bool
 	spinnerFrame    int
 }
@@ -120,6 +124,7 @@ func New(projectDir, homeDir string) Model {
 		selection:    project.DefaultSelection(),
 		remembered:   map[string]string{},
 		targetStates: map[targetKey]*targetState{},
+		buildStates:  map[targetKey]*buildState{},
 		outputFollow: true,
 	}
 }
@@ -153,12 +158,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.report = msg.report
 		m.envChecked = true
 		m.syncScroll = 0
+		m.buildScroll = 0
 	case taskStartedMsg:
 		return m.handleTaskStarted(msg)
 	case taskStartFailedMsg:
 		return m.handleTaskStartFailed(msg)
 	case syncEventMsg:
 		return m.handleSyncEvent(msg)
+	case buildStartedMsg:
+		return m.handleBuildStarted(msg)
+	case buildEventMsg:
+		return m.handleBuildEvent(msg)
 	case spinnerTickMsg:
 		if !m.running {
 			return m, nil
@@ -231,6 +241,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.focus = areaRun
 	case "b":
 		m.focus = areaBuild
+		return m, m.startAction(panelBuild)
 	case "s":
 		m.focus = areaSync
 		return m, m.startAction(panelSync)
@@ -309,6 +320,22 @@ func (m *Model) handleScrollKey(key string) {
 			m.syncScroll = 0
 		case "end":
 			m.syncScroll = maxOffset
+		}
+		return
+	}
+
+	if m.focus == areaBuild {
+		total := len(buildPanelLines(*m))
+		maxOffset := max(total-innerH, 0)
+		switch key {
+		case "pgup":
+			m.buildScroll = clamp(m.buildScroll-page, 0, maxOffset)
+		case "pgdown":
+			m.buildScroll = clamp(m.buildScroll+page, 0, maxOffset)
+		case "home":
+			m.buildScroll = 0
+		case "end":
+			m.buildScroll = maxOffset
 		}
 		return
 	}

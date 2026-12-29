@@ -1,0 +1,74 @@
+# Build Specification
+
+Feature spec for the Build action. Shared UI and interaction rules live in
+[common.md](common.md); the work plan lives in [roadmap.md](roadmap.md).
+
+## Scope
+
+- Build is the second stage of the pipeline and operates on the selected launch
+  target from the context bar.
+- It runs `./gradlew :<module>:assemble<Variant> --console=plain` for the
+  selected Android application module and variant.
+- Output streams into the Output panel; the Build panel shows the selected
+  target and the last build result with duration.
+- Build does not own variant storage and does not replace Sync. A discovered
+  Android application module and variant are required before Build can start.
+- No project files are modified and no config file is added. Build results are
+  kept per target in session only.
+
+## Preconditions
+
+- Android project root, `gradlew`, JDK and Android SDK are required; see the
+  resolution rules in [common.md](common.md).
+- Discovery happens only inside Sync. Before the first successful discovery the
+  model is empty and Build does not start: it explains `Sync first to discover
+  the project`.
+- The selected target must be a discovered Android application module with a
+  discovered variant. A successful Sync is not required: Gradle resolves
+  dependencies during the build.
+- Desktop modules and non-application modules are not buildable in v1; the
+  Build panel explains that the module is unsupported.
+- When a precondition is missing, pressing `b` or `enter` in the Build panel
+  explains the reason instead of starting a build.
+
+## Action and result
+
+- `b` and `enter` in the Build panel start the same Build action. While a task
+  runs all other action keys are locked, `esc` cancels, and cancellation kills
+  the process group.
+- Output starts with the command line
+  (`$ ./gradlew :<module>:assemble<Variant> --console=plain`) and streams live
+  into Output; `What went wrong` is highlighted as in Sync.
+- The Build panel shows:
+  - selected target as `<module> · <Variant>`;
+  - `Not built yet` for a discovered target without a build in this session;
+  - spinner with `Building…` while running;
+  - `✓ Built · <duration>` on success;
+  - `✗ <short reason>` on failure, with `See Output` for a failed build and the
+    first line of Gradle's `What went wrong` section when present, otherwise
+    `Exit code <N>`;
+  - `■ Canceled` after cancellation.
+- Build results are stored per target. Switching module or variant shows the
+  matching session result, or `Not built yet` if that target has not been built.
+- Build failure keeps the dashboard usable; the full log stays in Output.
+
+## Screen
+
+```
+┌─ Build ────────────────────┐
+│ app · Debug                │
+│ ✓ Built · 1.5s             │
+└────────────────────────────┘
+```
+
+Title stays `Build`, the first line is the selected target, and the remaining
+lines are the result for that target. Content scrolls with the panel when it
+does not fit.
+
+## Architecture notes
+
+- The build engine lives in `internal/build`, free of UI imports and
+  unit-testable. It reuses the shared process runner and process-group
+  cancellation.
+- Side effects still go through `tea.Cmd` and messages; one task at a time.
+- Build state is separate from Sync state and keyed by the same target key.

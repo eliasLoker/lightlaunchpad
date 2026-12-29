@@ -307,7 +307,7 @@ func TestDesktopModuleShowsUnsupported(t *testing.T) {
 			t.Errorf("dashboard missing %q for desktop module:\n%s", want, text)
 		}
 	}
-	buildLines, _ := buildPanelLines(m)
+	buildLines := buildPanelLines(m)
 	if !strings.Contains(plain(strings.Join(buildLines, "\n")), "Desktop modules not supported yet") {
 		t.Error("build panel should explain desktop is unsupported")
 	}

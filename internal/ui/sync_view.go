@@ -90,7 +90,7 @@ func syncPanelTitle(m Model) string {
 }
 
 func (m Model) selectedTargetState() *targetState {
-	if m.running {
+	if m.running && m.taskPanel == panelSync {
 		if state := m.targetStates[m.activeKey]; state != nil {
 			return state
 		}
@@ -112,7 +112,7 @@ func syncPanelLines(m Model) []string {
 		line := phaseIcon(result.Status, m.spinnerFrame) + Fill.Render(" ") + PanelText.Render(phaseText(result))
 		lines = append(lines, line)
 	}
-	if m.running {
+	if m.running && m.taskPanel == panelSync {
 		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
 		lines = append(lines, AccentText.Render(frame+" Syncing…"))
 		return lines

@@ -256,11 +256,6 @@ func renderBody(m Model, w, h int) string {
 	}
 }
 
-func renderBuildPanel(m Model, width, height int) string {
-	lines, selected := buildPanelLines(m)
-	return renderListPanel(m, panelBuild, "Build", width, height, lines, selected)
-}
-
 func renderRunPanel(m Model, width, height int) string {
 	lines, selected := runPanelLines(m)
 	return renderListPanel(m, panelRun, "Run", width, height, lines, selected)
@@ -305,23 +300,6 @@ func outputOffset(m Model, total, innerH int) int {
 		return maxOffset
 	}
 	return clamp(m.outputScroll, 0, maxOffset)
-}
-
-func buildPanelLines(m Model) ([]string, int) {
-	if m.selection.Module == "" {
-		return []string{Hint.Render("No target")}, -1
-	}
-	variant := displayVariant(m.selection.Variant)
-	if module, ok := m.selectedModule(); ok && module.Kind != project.KindAndroidApp {
-		variant = "—"
-	}
-	lines := []string{PanelText.Render(m.moduleName(m.selection.Module) + " · " + variant)}
-	if module, ok := m.selectedModule(); ok && module.Kind == project.KindDesktopApp {
-		lines = append(lines, Hint.Render(unsupportedReason(module.Kind)))
-	} else {
-		lines = append(lines, Hint.Render("Not built yet"))
-	}
-	return lines, -1
 }
 
 func runPanelLines(m Model) ([]string, int) {

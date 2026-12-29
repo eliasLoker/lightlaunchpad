@@ -37,15 +37,17 @@ The context bar under the header selects the launch module and, for Android
 apps, its build variant. Press `e` for the Setup view with environment checks
 and the discovered modules. Press `s` or `enter` in the Sync panel to run a full
 sync for the selected target: configure the project, discover modules and
-variants, and resolve dependencies. Output streams into Output and `esc`
-cancels the task. Build and Run actions are not wired yet.
+variants, and resolve dependencies. Press `b` or `enter` in the Build panel to
+assemble the selected target. Output streams into Output and `esc` cancels the
+task. Run actions are not wired yet.
 
 Keys: any key skips the splash; `tab` / `shift+tab` switch between the context
 bar and panels; `←`/`→` switch module and variant in the context bar, `enter`
 opens the inline list; `↑`/`↓` select; `PgUp`/`PgDn`/`Home`/`End` scroll the
 focused panel (or fullscreen output); `s` focuses Sync and starts it when ready;
-`b`, `r` focus the Build and Run panels; `e` toggles the Setup view; `l` toggles
-fullscreen output; `esc` closes a view or cancels a running task; `q` or
+`b` focuses Build and starts it when ready; `r` focuses Run; `e` toggles the
+Setup view; `l` toggles fullscreen output; `esc` closes a view or cancels a
+running task; `q` or
 `ctrl+c` quits.
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.

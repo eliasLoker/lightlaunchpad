@@ -63,8 +63,9 @@ environment handling. Feature specs build on this document.
 - **Sync** — phases of the selected target: Configure project, Discover modules,
   Discover variants, Resolve dependencies, plus the current status and last
   result. Feature details live in [sync.md](sync.md).
-- **Build** — shows the selected target and its last build result. It does not
-  hold the variant list.
+- **Build** — shows the selected target and its last build result, per target
+  in session. It does not hold the variant list. Details live in
+  [build.md](build.md).
 - **Run** — run targets: connected devices and stopped AVDs for Android. The
   selected row is the target for `r`. Desktop modules show an unsupported
   message.
@@ -98,8 +99,8 @@ summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
   runs the focused panel's action; `PgUp`/`PgDn` page through the focused panel
   and `Home`/`End` jump to its start or end.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
-  panel: `s` starts Sync for the selected target when ready, `b` and `r` focus
-  Build and Run until their actions are wired.
+  panel: `s` starts Sync and `b` starts Build for the selected target when
+  ready, `r` focuses Run until its action is wired.
 - `e` toggles the Setup view.
 - `R` refreshes the focused panel.
 - `l` toggles the Output panel full-screen.
@@ -122,7 +123,7 @@ launches immediately.
   the panel and the full log in Output (expandable).
 - Long-lived helper processes (Gradle runs, `adb track-devices`) follow the same
   pattern: start in a `tea.Cmd`, stream lines as messages, restart on failure.
-- Sync results are remembered per target in-session only.
+- Sync and Build results are remembered per target in-session only.
 
 ## Preconditions and tool resolution
 
@@ -151,7 +152,8 @@ Readiness is evaluated per action, not globally:
 - Startup checks are cheap filesystem and `PATH` lookups without running Gradle.
   Discovery and dependency resolution happen only inside Sync.
 - Sync discovers modules and variants when they are not known yet, then resolves
-  the selected target if there is one.
+  the selected target if there is one. Build requires discovered model state,
+  so before the first Sync it explains `Sync first to discover the project`.
 
 Pressing an unavailable action points to the missing requirement and its fix
 (`Install platform-tools`, `Set ANDROID_HOME`, `Generate the Gradle wrapper`).
@@ -160,7 +162,7 @@ Pressing an unavailable action points to the missing requirement and its fix
 
 - Domain logic is free of UI imports and testable without a terminal: project
   detection in `internal/project`, environment detection in `internal/android`,
-  and the project model and sync engine in a domain package.
+  and the project model, sync engine and build engine in domain packages.
 - Environment detection (`Environment`) is separate from the project model
   (`ProjectModel`: modules, kinds, variants); see [sync.md](sync.md).
 - Side effects go through `tea.Cmd` and messages.

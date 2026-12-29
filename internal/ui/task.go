@@ -11,7 +11,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"lightlaunchpad/internal/android"
+	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
+	"lightlaunchpad/internal/runner"
 	"lightlaunchpad/internal/sync"
 )
 
@@ -48,6 +50,22 @@ type taskStartFailedMsg struct {
 type syncEventMsg struct {
 	panel panel
 	event sync.Event
+	ok    bool
+}
+
+type buildStartedMsg struct {
+	panel panel
+	run   *build.Run
+}
+
+type buildStartFailedMsg struct {
+	panel panel
+	err   error
+}
+
+type buildEventMsg struct {
+	panel panel
+	event runner.Event
 	ok    bool
 }
 
@@ -94,6 +112,37 @@ func cancelSyncCmd(run *sync.Run) tea.Cmd {
 	}
 }
 
+func startBuildCmd(p panel, report android.Report, dir string, target project.Selection) tea.Cmd {
+	return func() tea.Msg {
+		run, err := build.Start(build.Options{
+			Dir:         dir,
+			GradlewPath: report.GradlewPath,
+			Env:         android.GradleEnv(report, os.Environ()),
+			Target:      target,
+		})
+		if err != nil {
+			log.Printf("start %s failed: %v", actionName(p), err)
+			return buildStartFailedMsg{panel: p, err: err}
+		}
+		log.Printf("start %s: target=%s:%s", actionName(p), target.Module, target.Variant)
+		return buildStartedMsg{panel: p, run: run}
+	}
+}
+
+func waitBuildCmd(p panel, run *build.Run) tea.Cmd {
+	return func() tea.Msg {
+		event, ok := run.Next()
+		return buildEventMsg{panel: p, event: event, ok: ok}
+	}
+}
+
+func cancelBuildCmd(run *build.Run) tea.Cmd {
+	return func() tea.Msg {
+		run.Cancel()
+		return nil
+	}
+}
+
 func actionName(p panel) string {
 	switch p {
 	case panelSync:
@@ -118,9 +167,20 @@ func (m *Model) setTargetFailure(key targetKey, reason string) {
 }
 
 func (m *Model) startAction(p panel) tea.Cmd {
-	if m.running || p != panelSync {
+	if m.running {
 		return nil
 	}
+	switch p {
+	case panelSync:
+		return m.startSync()
+	case panelBuild:
+		return m.startBuild()
+	default:
+		return nil
+	}
+}
+
+func (m *Model) startSync() tea.Cmd {
 	if !m.envChecked {
 		return nil
 	}
@@ -143,8 +203,9 @@ func (m *Model) startAction(p panel) tea.Cmd {
 	m.running = true
 	m.pickerOpen = false
 	m.syncScroll = 0
-	m.taskPanel = p
+	m.taskPanel = panelSync
 	m.syncRun = nil
+	m.buildRun = nil
 	m.cancelRequested = false
 	m.spinnerFrame = 0
 	m.activeKey = key
@@ -158,12 +219,19 @@ func (m *Model) startAction(p panel) tea.Cmd {
 	m.output = []string{"$ ./gradlew llpSync --console=plain"}
 	m.outputScroll = 0
 	m.outputFollow = true
-	return tea.Batch(startSyncCmd(p, m.report, m.projectDir, target), spinnerTickCmd())
+	return tea.Batch(startSyncCmd(panelSync, m.report, m.projectDir, target), spinnerTickCmd())
 }
 
 func (m *Model) cancelTask() tea.Cmd {
 	if !m.running {
 		return nil
+	}
+	if m.taskPanel == panelBuild {
+		if m.buildRun == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelBuildCmd(m.buildRun)
 	}
 	if m.syncRun == nil {
 		m.cancelRequested = true

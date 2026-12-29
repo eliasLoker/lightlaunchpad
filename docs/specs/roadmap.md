@@ -95,6 +95,8 @@ Acceptance:
 
 ## Milestone 3 — Build
 
+Status: complete. Spec: [build.md](build.md).
+
 Deliverables:
 
 - Build action for the selected target:
