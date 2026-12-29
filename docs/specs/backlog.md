@@ -15,6 +15,12 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
   `JAVA_HOME`, then `java` from `PATH`; when neither is set, Studio's bundled
   runtime is not considered.
 - **Mouse support** — the TUI is keyboard-only.
+- **Spacing around readiness markers** — the readiness strip attaches status
+  glyphs directly to action tags (`●SYNC synced`, `!BUILD not built`,
+  `✗RUN failed`, `■SYNC cancelled`, `●SYNC ready`). On some fonts and
+  platforms, especially Linux, the glyphs visually merge with the following
+  text; add a space between each marker and its label and update the related
+  rendering tests.
 - **Looking for `settings.gradle[.kts]` in parent directories** — the project
   root is detected only in the working directory.
 - **Richer project discovery** — only Android application variants are
