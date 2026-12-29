@@ -5,6 +5,35 @@ TUI. Current behavior is defined by [specs/common.md](specs/common.md) and the
 feature specs. This document tracks the migration; the specs are updated when
 the new behavior is verified.
 
+## Status
+
+Last updated: 2026-12-30.
+
+Every task must carry a status here and under its subsection. Update this table
+when starting or finishing a task, so anyone opening this file immediately sees
+where to continue. Do not start a task until the previous one is `Done`.
+
+Status values: `Not started`, `In progress`, `Blocked`, `Done`.
+
+| Task | Status | Notes |
+|------|--------|-------|
+| S0. Spike: single-frame prototype | Done | Prototype reviewed in a real terminal; layout and visual decisions recorded below |
+| S1. Drawers and Output presentation | Not started | Next task |
+| S2. Single-frame shell, responsive layout and footer | Not started | |
+| S3. First-run screen, readiness and Environment | Not started | |
+| S4. Action bar states and Refresh dependencies | Not started | |
+| S5. Target drawer | Not started | |
+| S6. Run selection, device drawer and desktop stop | Not started | |
+| S7. Output lifecycle and scrolling | Not started | |
+| S8. Update flow and secondary controls | Not started | |
+| S9. Remove legacy UI and replace UI tests | Not started | |
+| S10. Update specs and screenshots | Not started | |
+| S11. Full verification | Not started | |
+
+**Next action:** start S1 using the closed decisions from S0. Keep the throwaway
+prototype in `spikes/ui-simplification/` as a visual reference and remove it
+before merging the migration.
+
 ## Goal
 
 Keep the same capabilities behind a smaller and more predictable screen:
@@ -25,35 +54,104 @@ result flows.
 ## Target screen
 
 ```
-╭────────────────────────────────────────────────────────────────────────────╮
-│ ~/projects/app                                               app · Debug ▾ │
-├────────────────────────────────────────────────────────────────────────────┤
-│   [ s Sync ]   [ b Build ]   [ r Run ]   [ d Refresh dependencies ]        │
-│   ✓ Build ready · Run ready · Pixel 8                                      │
-├─ Output · last build 2m ago ───────────────────────────────────────────────┤
-│   > :app:assembleDebug                                                     │
-│   BUILD SUCCESSFUL in 12s                                                  │
-├────────────────────────────────────────────────────────────────────────────┤
-│   s sync   b build   r run   t target   R device   e env   l log   q quit  │
-╰────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│                            ╲▄▄▄╱  LightLaunchpad                             │
+│                            ▐● ●▌  v0.3.2                                     │
+│                            ▀▀▀▀▀  ~/projects/app                             │
+│                         ↑ v0.4.0    :app · Debug ▾                           │
+│   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
+│   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
+│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ dependencies        │ │
+│   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
+│   ●SYNC synced   ●BUILD 12s   ●RUN Pixel 8                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+├─ Output · last build 2m ago ─────────────────────────────────────────────────┤
+│   $ ./gradlew :app:assembleDebug                                             │
+│   BUILD SUCCESSFUL in 12s                                                    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│   s sync   t target   R device   e env   u copy update   l log   q quit      │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
-- **Header** — project path, selected target and the update badge. The splash
-  remains the only place that shows the running version.
-- **Actions** — Sync, Build and Run are primary. Refresh dependencies is a
-  secondary action in the same bar, not a hidden shortcut. Before a launchable
-  target is discovered only Sync is shown.
-- **Readiness** — one line for the current action state and blockers, with the
-  relevant fix when an action cannot run. The full environment checklist opens
-  in place over this area.
+- **Header** — a centered brand block with the Android-head logo,
+  LightLaunchpad title, running version, project path, selected target badge
+  and update badge. On short terminals it collapses to a centered single-line
+  brand/path/version header.
+- **Actions** — Sync, Build and Run are primary, rendered as large four-row
+  tiles on wide and tall terminals. Refresh dependencies is a secondary tile in
+  the same deck, not a hidden shortcut. Before a launchable target is discovered
+  only Sync is shown.
+- **Readiness** — a compact telemetry strip for action state and blockers, with
+  the relevant fix when an action cannot run. The full environment checklist
+  opens in place over this area.
 - **Selection** — the target list and the Android device/AVD list open inline
   below the header. Output stays visible underneath.
 - **Output** — the shared current or last task log. It is hidden while there is
-  nothing to show, compact when idle, expanded while running and after failure,
-  and full-screen on demand.
+  nothing to show, compact when idle and anchored above the footer as a console
+  pane, expanded while running and after failure, and full-screen on demand.
 - **Footer** — the single place for keyboard hints. Hints change with the open
   drawer or task state; update and log hints keep their priority on narrow
   terminals.
+
+## Decisions closed in S0
+
+Reviewed in a real terminal on 2026-12-30 against the throwaway prototype at
+`spikes/ui-simplification/`.
+
+### Visual system
+
+- Blue is the neutral structural and primary-action color.
+- Orange marks active/running state, selection, updates and warnings.
+- Green is reserved for success; red is reserved for errors and blockers.
+- The brand header is centered: Android-head logo with orange eyes, the
+  LightLaunchpad title with an orange `A`, running version and project path.
+  The target badge is a filled orange chip; the update badge is orange text.
+- Wide action controls are four-row tiles: keycap, large label, status line and
+  border. Running fills the tile orange; success and failure color the border
+  and status. Compact terminals use filled one-line buttons instead.
+- Readiness uses a telemetry-style line such as
+  `●SYNC synced   ●BUILD 12s   ●RUN Pixel 8`; running shows the action tag,
+  phase and elapsed time.
+- Section labels are blue, overflow markers are orange and footer hints are
+  muted so they do not compete with actions.
+- Compact Output sits just above the footer like a console pane.
+
+### Layout breakpoints
+
+- Full brand header (blank row + three-row lockup + centered target/update
+  row) at terminal height 20 or more.
+- Medium brand header (three-row lockup + target/update row, no blank row) at
+  height 13-19 when content width is at least 24.
+- Compact centered single-line brand header below that; it is hidden on very
+  short terminals when fewer than four body rows would remain, so actions and
+  blockers stay visible.
+- Four-row action tiles when height is at least 16 and content width is at
+  least 72; otherwise filled compact buttons flow and wrap. Below 46 content
+  columns the action indent is removed.
+- Footer uses one hint row plus a divider when inner height is at least 9, one
+  hint row when inner height is at least 4, and is hidden below that.
+- Footer hint priority: update, log and cancel/close/esc first; quit next;
+  target, device and env next; action hints last because the actions are
+  already visible.
+- Compact Output shows the last two lines (one when height is tight) and is
+  anchored above the footer. Expanded and failed Output take the remaining body
+  height; full-screen Output takes the whole body below the header. Success
+  collapses Output only while the user is following the tail.
+- Selection drawers replace the action bar and readiness area; Environment
+  keeps the action bar and replaces readiness. Output remains visible
+  underneath with at least two or three rows when space allows, and drawers and
+  Environment scroll their own content.
+- The prototype uses fake version `v0.3.2`; production shows the running version
+  from `version.Label()`.
+
+The prototype is a throwaway visual reference and must be removed before
+merging the migration. Feature specs stay unchanged until S10.
 
 ### Refresh dependencies
 
@@ -148,6 +246,10 @@ new screen.
 
 ### S0. Spike: single-frame prototype
 
+**Status:** Done — prototype reviewed in a real terminal on 2026-12-30; chosen
+visual system, breakpoints and layout behavior are recorded under
+[Decisions closed in S0](#decisions-closed-in-s0).
+
 Build a throwaway Bubble Tea prototype with fake data only. Do not connect it to
 the real task engines and do not merge it as production code.
 
@@ -163,6 +265,8 @@ the open layout decisions are closed.
 
 ### S1. Replace focus state with drawers and Output presentation
 
+**Status:** Not started — next task; follow the decisions closed in S0.
+
 Rework the UI model around an explicit drawer state (none, target, device,
 environment), Output visibility (hidden, compact, expanded, full-screen) and the
 active action state. Remove `focusArea`, the context picker state, panel focus
@@ -176,6 +280,8 @@ Done when model tests cover every key transition and precedence rule, and no
 key path depends on a focused permanent panel.
 
 ### S2. Single-frame shell, responsive layout and footer
+
+**Status:** Not started.
 
 Replace the three-panel renderer, layout modes and focus borders with the
 single-frame screen: header, action bar, readiness area, Output region and
@@ -192,6 +298,8 @@ long project paths, long labels, long log lines and update badges, and no text
 escapes its region.
 
 ### S3. First-run screen, readiness and Environment
+
+**Status:** Not started.
 
 Show only Sync before a launchable target is discovered, with no empty Output
 box. Show the readiness summary and blocker explanation under the action; an
@@ -213,6 +321,8 @@ or becoming a separate full-screen mode.
 
 ### S4. Action bar states and the Refresh dependencies button
 
+**Status:** Not started.
+
 Render available actions from the selected target and task state. Show the
 active action's running, success, failure and cancellation state; show progress
 in readiness with the current Sync phase, Build stage or Run stage and the
@@ -231,6 +341,8 @@ resize cases; before discovery `d` explains why no target is available.
 
 ### S5. Target drawer
 
+**Status:** Not started.
+
 Replace the context bar and its two-step picker with an inline target drawer
 opened by `t`. List discoverable modules and their launchable targets with
 enough module kind and target information to replace Setup's module table;
@@ -246,6 +358,8 @@ all be selected and switched by keyboard, with results never mixed between
 targets.
 
 ### S6. Run selection, device drawer and desktop stop
+
+**Status:** Not started.
 
 Move the Android device and AVD list from the permanent Run panel into a drawer
 opened by Run when selection is needed and by `R` at any time. Opening the
@@ -268,6 +382,8 @@ and desktop run, exit, failure and stop work without showing Android controls.
 
 ### S7. Output lifecycle and scrolling
 
+**Status:** Not started.
+
 Implement hidden, compact, expanded and full-screen Output. Before the first
 task there is no Output region. While a task runs and after it fails, Output
 takes the available body height. After success it collapses to the last lines
@@ -284,6 +400,8 @@ scrolled log that must not collapse, full-screen transitions and tiny heights.
 
 ### S8. Update flow and remaining secondary controls
 
+**Status:** Not started.
+
 Keep the release check, badge, `u copy update`, clipboard fallbacks and the
 `Update to ...` command written to Output. If Output is hidden or compact when
 `u` is pressed, reveal enough of it to show the command and copy result. Keep
@@ -299,6 +417,8 @@ success, tmux and fallback messages, and dev builds still skip the check.
 
 ### S9. Remove the legacy UI and replace UI tests
 
+**Status:** Not started.
+
 Delete the old three-panel dashboard, Setup renderer, context picker, focus
 cycle, old layout calculations, obsolete styles and their tests. Keep shared
 task and result handling. Update all `internal/ui` tests to exercise the new
@@ -311,6 +431,8 @@ pass, `gofmt -l .` is empty, and no dead panel helper or style remains.
 
 ### S10. Update specs and screenshots
 
+**Status:** Not started.
+
 Rewrite the shared rules in `specs/common.md` for the new layout, keys, drawers,
 Output states and footer. Update `specs/sync.md`, `build.md`, `run.md`,
 `update.md`, `roadmap.md`, `backlog.md` and current references in
@@ -322,6 +444,8 @@ Done when no current spec still describes three permanent action panels, the
 context-bar focus cycle, the Setup view or `R` as a focus-dependent key.
 
 ### S11. Full verification
+
+**Status:** Not started.
 
 Run the automated checks, then verify the flows manually in a real terminal.
 Use Android-only, separate desktop and mixed Compose Multiplatform projects,
