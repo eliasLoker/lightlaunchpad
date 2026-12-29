@@ -53,8 +53,7 @@ tagged `vX.Y.Z`, and that the tag exists on `origin`, then:
   `linux/amd64` with `CGO_ENABLED=0`, `-trimpath` and the injected version,
   packs each binary into a `tar.gz` archive and writes `dist/checksums.txt`;
 - publishes `dist/*.tar.gz` and `dist/checksums.txt` with `gh release create`
-  under the same tag, with release notes that mark the Linux build as
-  unverified.
+  under the same tag, with release notes listing the install command.
 
 `make dist` runs only `scripts/build.sh` (it requires the tag or an explicit
 `VERSION=X.Y.Z` environment variable) and is useful for inspecting artifacts
@@ -83,8 +82,7 @@ The release must not be a draft and must not be marked as a pre-release:
 - Install the new version on macOS with `install.sh` and check that the header
   shows `vX.Y.Z (<commit count>)`.
 - Verify the Linux archive on a Linux x86_64 machine: extract it, run the
-  dashboard in a real terminal, and exercise Sync, Build and Run. Mark the
-  Linux build as verified in the release notes once this passes.
+  dashboard in a real terminal, and exercise Sync, Build and Run.
 - Confirm the update flow: install the previous version via `install.sh`, start
   it, check that the header shows `↑ vX.Y.Z`, press `u`, and run the copied
   command; the restarted app should show the new version and no update badge.

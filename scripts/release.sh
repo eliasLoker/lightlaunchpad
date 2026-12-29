@@ -32,9 +32,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
 
 Install or update:
 
-    curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
-
-The Linux build is produced locally and has not been verified in a real terminal yet."
+    curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh"
   echo "Published release ${TAG}."
 else
   echo "release: gh CLI is missing or not authenticated." >&2

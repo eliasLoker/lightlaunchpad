@@ -30,8 +30,8 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S10. Update specs and screenshots | Done | Shared and feature specs rewritten for the single-frame screen; `main_screen.png` and `splash_screen.png` replaced, README updated |
 | S11. Full verification | Done | Automated checks and the manual terminal matrix ran across Android-only, mixed Compose Multiplatform and multi-module projects; discovered fixes are noted under S11 |
 
-**Next action:** remove the throwaway prototype in `spikes/ui-simplification/`
-before merging the migration.
+**Next action:** none — the migration is complete and the throwaway prototype
+has been removed.
 
 ## Goal
 
@@ -100,8 +100,8 @@ result flows.
 
 ## Decisions closed in S0
 
-Reviewed in a real terminal on 2026-12-30 against the throwaway prototype at
-`spikes/ui-simplification/`.
+Reviewed in a real terminal on 2026-12-30 against a throwaway prototype
+(removed after verification).
 
 ### Visual system
 
@@ -149,8 +149,8 @@ Reviewed in a real terminal on 2026-12-30 against the throwaway prototype at
 - The prototype uses fake version `v0.3.2`; production shows the running version
   from `version.Label()`.
 
-The prototype is a throwaway visual reference and must be removed before
-merging the migration.
+The prototype was a throwaway visual reference and has been removed now that
+the migration is verified.
 
 ### Refresh dependencies
 
