@@ -24,28 +24,31 @@ environment handling. Feature specs build on this document.
 
 ```
  LightLaunchpad v0.1.0            ~/projects/app
-┌─ Run ─────────────────┐┌─ Build ──────────┐┌─ Sync ──────────────────┐
-│ ▸ Pixel 8 (emulator)  ││ ▸ Debug          ││ ✓ settings.gradle.kts   │
-│   Pixel 6a (unauth.)  ││                  ││ ✓ gradlew               │
-│   Medium Phone (AVD)  ││                  ││ ✓ JDK 17                │
-│                       ││                  ││ ✓ SDK                   │
-│                       ││                  ││ ✗ adb not found         │
-└───────────────────────┘└──────────────────┘└─────────────────────────┘
+┌─ Sync ─────────────────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
+│ ✓ settings.gradle.kts  ││ ▸ Debug          ││ ▸ Pixel 8 (emulator)   │
+│ ✓ gradlew              ││                  ││   Pixel 6a (unauth.)   │
+│ ✓ JDK 17               ││                  ││   Medium Phone (AVD)   │
+│ ✓ SDK                  ││                  ││                        │
+│ ✗ adb not found        ││                  ││                        │
+└────────────────────────┘└──────────────────┘└────────────────────────┘
 ┌─ Output ─────────────────────────────────────────────────────────────┐
 │ > :app:assembleDebug                                                 │
 │ BUILD SUCCESSFUL in 4s                                              │
 └──────────────────────────────────────────────────────────────────────┘
- r run  b build  s sync  tab focus  ↑↓ select  R refresh  esc cancel  q quit
+ s sync  b build  r run  tab focus  ↑↓ select  R refresh  esc cancel  q quit
 ```
 
 - **Header** — brand, version, path to the project.
-- **Run** — run targets: connected devices and stopped AVDs. The selected row is
-  the target for `r`.
-- **Build** — build variants. Only Debug in v1, but the panel is ready for a list.
 - **Sync** — project root and environment checklist: `settings.gradle[.kts]`,
   `gradlew`, JDK, SDK, adb. It is the single place that shows whether the working
   directory is an Android project root and what is missing, including the source
   of each resolved tool.
+- **Build** — build variants. Only Debug in v1, but the panel is ready for a list.
+- **Run** — run targets: connected devices and stopped AVDs. The selected row is
+  the target for `r`.
+
+Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
+follow the same order.
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
   tail. `l` expands it full-screen. Gradle failures highlight the
@@ -68,6 +71,7 @@ summary (e.g. `Synced · 12s ago`), or `✗` with a short failure reason.
 - `l` toggles the Output panel full-screen.
 - `esc` / `ctrl+c` cancel a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
+- Default focus on launch is the Run panel.
 
 While a task runs, all action keys are ignored and only cancellation is accepted.
 If Run has exactly one online device, it is selected by default, so a single `r`

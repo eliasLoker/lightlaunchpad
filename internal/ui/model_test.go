@@ -1,0 +1,112 @@
+package ui
+
+import (
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+func key(text string) tea.KeyPressMsg {
+	runes := []rune(text)
+	return tea.KeyPressMsg{Code: runes[0], Text: text}
+}
+
+func TestSplashSkippedByAnyKey(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	next, _ := m.Update(key("x"))
+	if got := next.(Model).phase; got != phaseDashboard {
+		t.Fatalf("phase after key = %v, want dashboard", got)
+	}
+}
+
+func TestSplashEndsOnTimer(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	next, _ := m.Update(splashDoneMsg{})
+	if got := next.(Model).phase; got != phaseDashboard {
+		t.Fatalf("phase after timer = %v, want dashboard", got)
+	}
+}
+
+func TestSplashCtrlCQuits(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if next.(Model).phase != phaseSplash {
+		t.Fatal("ctrl+c should not dismiss splash")
+	}
+	if cmd == nil {
+		t.Fatal("ctrl+c should return quit command")
+	}
+}
+
+func TestTabCyclesFocus(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	m.phase = phaseDashboard
+
+	if m.focus != panelRun {
+		t.Fatalf("default focus = %v, want run", m.focus)
+	}
+
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if got := next.(Model).focus; got != panelSync {
+		t.Fatalf("focus after tab = %v, want sync", got)
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if got := next.(Model).focus; got != panelBuild {
+		t.Fatalf("focus after two tabs = %v, want build", got)
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	if got := next.(Model).focus; got != panelRun {
+		t.Fatalf("focus after three tabs = %v, want run", got)
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	if got := next.(Model).focus; got != panelBuild {
+		t.Fatalf("focus after shift+tab = %v, want build", got)
+	}
+}
+
+func TestActionKeysFocusPanels(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	m.phase = phaseDashboard
+
+	for k, want := range map[string]panel{"b": panelBuild, "s": panelSync, "r": panelRun} {
+		next, _ := m.Update(key(k))
+		if got := next.(Model).focus; got != want {
+			t.Errorf("focus after %q = %v, want %v", k, got, want)
+		}
+	}
+}
+
+func TestOutputFullscreenToggle(t *testing.T) {
+	m := New("/tmp/app", "/tmp")
+	m.phase = phaseDashboard
+
+	next, _ := m.Update(key("l"))
+	if !next.(Model).outputFullscreen {
+		t.Fatal("l should open output fullscreen")
+	}
+
+	next, _ = next.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if next.(Model).outputFullscreen {
+		t.Fatal("esc should close output fullscreen")
+	}
+}
+
+func TestClampMove(t *testing.T) {
+	tests := []struct {
+		current, delta, length, want int
+	}{
+		{0, 1, 3, 1},
+		{1, -1, 3, 0},
+		{0, -1, 3, 0},
+		{2, 1, 3, 2},
+		{0, 1, 0, 0},
+	}
+	for _, tt := range tests {
+		if got := clampMove(tt.current, tt.delta, tt.length); got != tt.want {
+			t.Errorf("clampMove(%d, %d, %d) = %d, want %d", tt.current, tt.delta, tt.length, got, tt.want)
+		}
+	}
+}
