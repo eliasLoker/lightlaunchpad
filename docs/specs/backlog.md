@@ -20,6 +20,11 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 - **Richer project discovery** — only Android application variants are
   discovered; library module variants and composite or included builds are not
   modeled.
+- **Automated real-project verification** — Gradle init scripts, desktop
+  target detection and desktop build/run flows are covered only by unit tests
+  with fakes; there are no fixtures or integration tests against real
+  Android-only, separate desktop and mixed Compose Multiplatform projects, so
+  those flows are verified manually.
 
 ## Known limitations
 
