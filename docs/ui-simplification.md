@@ -24,13 +24,13 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S4. Action bar states and Refresh dependencies | Done | Per-target action states, separate Refresh result, progress with elapsed time and tests |
 | S5. Target drawer | Done | Module paths, kinds, targets and per-target sync status; keyboard switching and selection recovery covered by tests |
 | S6. Run selection, device drawer and desktop stop | Done | Drawer refresh, sole-device and manual readiness rules, every device state and desktop Stop app covered by tests |
-| S7. Output lifecycle and scrolling | Not started | |
+| S7. Output lifecycle and scrolling | Done | Output visibility across task outcomes, compact `↑` expansion, scroll preservation across drawers and full-screen, tiny-height rendering and tests |
 | S8. Update flow and secondary controls | Not started | |
 | S9. Remove legacy UI and replace UI tests | Not started | |
 | S10. Update specs and screenshots | Not started | |
 | S11. Full verification | Not started | |
 
-**Next action:** start S7 on the Output lifecycle and scrolling.
+**Next action:** start S8 on the update flow and remaining secondary controls.
 Keep the throwaway prototype in `spikes/ui-simplification/` as a visual
 reference and remove it before merging the migration.
 
@@ -401,7 +401,7 @@ and desktop run, exit, failure and stop work without showing Android controls.
 
 ### S7. Output lifecycle and scrolling
 
-**Status:** Not started.
+**Status:** Done — Output stays hidden before the first task, expands while a task runs and after failure or cancellation, and collapses after success only while following the tail. `↑` expands compact Output as in the prototype, scrolling works from the main screen, drawers and full-screen preserve Output and its scroll position, and tiny-height rendering is covered by tests.
 
 Implement hidden, compact, expanded and full-screen Output. Before the first
 task there is no Output region. While a task runs and after it fails, Output

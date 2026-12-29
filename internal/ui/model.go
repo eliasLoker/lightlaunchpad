@@ -297,9 +297,21 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) scrollOutputKey(key string) {
-	innerH := m.outputViewportHeight()
+	if m.outputMode == outputHidden {
+		return
+	}
 	rows := len(m.wrappedOutputRows(m.contentWidth()))
-	if innerH <= 0 || rows == 0 {
+	if rows == 0 {
+		return
+	}
+	if m.outputMode == outputCompact && key == "up" {
+		if m.outputViewportHeight() <= 0 {
+			return
+		}
+		m.outputMode = outputExpanded
+	}
+	innerH := m.outputViewportHeight()
+	if innerH <= 0 {
 		return
 	}
 	maxOffset := max(rows-innerH, 0)
