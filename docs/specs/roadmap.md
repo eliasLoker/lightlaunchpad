@@ -1,7 +1,8 @@
 # Roadmap
 
 Global work plan for LightLaunchpad. Shared behavior and UI rules live in
-[common.md](common.md); this document covers what to build and in which order.
+[common.md](common.md); the full Sync feature lives in [sync.md](sync.md); this
+document covers what to build and in which order.
 
 ## Why Sync, then Build, then Run
 
@@ -9,16 +10,17 @@ Each milestone adds external surface:
 
 - **Sync** needs only Gradle and the toolchain checks, yet exercises the entire
   vertical slice: dashboard shell, focus, process streaming, cancellation, error
-  presentation, environment detection.
-- **Build** reuses the process runner and adds application module discovery and
-  variants.
+  presentation, environment detection, and the project model with module and
+  variant discovery plus dependency resolution for the selected target.
+- **Build** reuses the process runner and the discovered target.
 - **Run** adds `adb`, device events, AVD startup, install and launch, which is the
   largest and least predictable part.
 
-## Milestone 1 — Dashboard shell and Sync
+## Milestone 1 — Dashboard shell and basic Sync
 
 Status: complete. Dashboard shell, environment detection, the process runner and
-the Sync action are implemented.
+the initial Sync action are implemented. The Sync action is superseded by
+Milestone 2.
 
 Deliverables:
 
@@ -28,9 +30,8 @@ Deliverables:
   following the resolution order in `common.md`. Readiness is computed per action.
 - Unified process runner: start in a `tea.Cmd`, stream output lines as messages,
   cancel by killing the process group.
-- Sync action: `./gradlew help --console=plain` (configures the project and
-  validates scripts, SDK and JDK; it does not resolve all dependencies). Output
-  streams to the Output panel, and the Sync checklist shows the result.
+- Initial Sync action: `./gradlew help --console=plain`. Output streams to the
+  Output panel, and the Sync checklist shows the result.
 - Task state machine: single running task, action keys locked, `q` ignored while
   running, `esc` cancels, short failure reason in the panel, full log in Output.
 - Session memory of the last result per action.
@@ -43,24 +44,69 @@ Acceptance:
 - Sync streams output live, can be cancelled mid-run with no orphan processes,
   and surfaces Gradle's `What went wrong` on failure.
 
-## Milestone 2 — Build
+## Milestone 2 — Full Sync
+
+Status: not started. Spec: [sync.md](sync.md).
 
 Deliverables:
 
-- Application module discovery from the Gradle project settings. When ambiguous,
-  show the list of candidate modules.
-- Variant selection. v1 exposes only Debug; the panel holds a list so more variants
-  can be added once variant discovery is prototyped (see Deferred).
-- Build action: `./gradlew :<module>:assembleDebug --console=plain`, output in the
-  Output panel, last outcome and duration in the Build panel.
+- Project model: all modules with kind and capabilities, Android application
+  variants; `Environment` detection is separate from `ProjectModel`.
+- Full Sync action for the selected target: configure the project, discover
+  modules and variants, resolve the selected variant's compile and runtime
+  classpaths. Runs as one Gradle invocation driven by a generated init script;
+  project files are not modified.
+- Context bar under the header: module and variant selectors, Setup summary;
+  selected variant remembered per module for the session.
+- Setup view (`e`): environment checklist moved out of the Sync panel, plus the
+  discovered module table.
+- Sync panel: phase progress, per-target sync state, `Sync needed` after a
+  target switch, failure attributed to a phase.
+- Build and Run panels show the selected target instead of owning variant
+  storage; their actions stay placeholders.
+- Update `common.md`, `sync.md` and `roadmap.md` alongside behavior.
+
+Subtasks:
+
+1. **Project model and sync engine** — domain types (`Module`, `Kind`,
+   `Variant`, capabilities), split `Environment` from `ProjectModel`, embedded
+   init script for discovery and resolution, structured phase markers,
+   selection defaults, unit tests. No UI changes.
+2. **Sync UI** — context bar, Setup view, phase-based Sync panel, per-target
+   sync state, Build/Run placeholders adapted to the shared target, spec
+   updates.
+3. **Edge cases** — multiple Android apps, flavors, desktop detection,
+   narrow terminals, cancellation at each phase.
+
+Acceptance:
+
+- In a multi-module Android project the context bar shows the module and its
+  variants; Setup lists environment checks and all modules with kinds.
+- Sync of the selected target resolves its dependencies, streams output,
+  cancels cleanly, and reports the failing phase with the log in Output.
+- A second Android app module is not resolved while syncing the first one.
+- Switching module or variant shows the correct per-target status and
+  `Sync needed` for targets not synced in this session.
+- A project with a desktop module lists it in Setup and explains on selection
+  that it is not supported yet.
+- No project files are created or modified by Sync.
+
+## Milestone 3 — Build
+
+Deliverables:
+
+- Build action for the selected target:
+  `./gradlew :<module>:assemble<Variant> --console=plain`; output in the Output
+  panel, last outcome and duration in the Build panel.
+- Build preconditions use the discovered Android application module and variant.
 
 Acceptance:
 
 - Build works for the default `app` module and for a project with a differently
-  named single application module.
+  named application module, using the target selected in the context bar.
 - A failed build keeps the dashboard usable and points to the error in Output.
 
-## Milestone 3 — Run
+## Milestone 4 — Run
 
 Deliverables:
 
@@ -77,8 +123,8 @@ Deliverables:
 - Target revalidation before launch; a vanished device fails cleanly into Output.
 - With exactly one online device it is selected by default, so `r` launches
   immediately.
-- Install and launch: `:app:installDebug`, `applicationId` from
-  `build/outputs/apk/debug/output-metadata.json`, launch component from
+- Install and launch: `:<module>:install<Variant>`, `applicationId` from
+  `build/outputs/apk/.../output-metadata.json`, launch component from
   `cmd package resolve-activity --brief`, then `am start`.
 
 Acceptance:
@@ -90,9 +136,9 @@ Acceptance:
 
 ## Deferred
 
-- Variant discovery beyond Debug (e.g. from `:app:tasks --all`), cached per session
-  after Sync.
-- Full dependency resolution in Sync; current Sync only configures the project.
+- Desktop module launch support.
+- Syncing all launchable modules at once (full Sync resolves only the selected
+  target).
 - Android Studio bundled JBR as a JDK fallback.
 - Mouse support.
 - Looking for `settings.gradle` in parent directories.

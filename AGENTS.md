@@ -6,7 +6,7 @@ Guidance for coding agents working on LightLaunchpad.
 
 LightLaunchpad is a terminal launchpad for Android projects: sync, build, install and launch apps without opening Android Studio. It is run from the root of an Android project.
 
-v1 scope: Android only, debug builds, a single app module by default. Do not add iOS support or a config file yet, and do not build abstractions for them in advance.
+v1 scope: Android only, any number of modules and Android app modules, with build variants discovered from Gradle; desktop modules are detected but not supported. Do not add iOS support or a config file yet, and do not build abstractions for them in advance.
 
 ## Language
 
@@ -36,7 +36,8 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - `cmd/lightlaunchpad` — entry point
 - `internal/ui` — Bubble Tea model (`model.go`), dashboard layout (`dashboard.go`), panel rendering (`panel.go`) and styles (`theme.go`)
 - `internal/version` — single source of truth for `VersionName` and `VersionCode`
-- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `roadmap.md` for the work plan; keep them in sync when behavior changes
+- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for the full Sync feature, `roadmap.md` for the work plan; keep them in sync when behavior changes
+- Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, variants); the sync engine lives in a domain package free of UI imports
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal
 

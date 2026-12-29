@@ -5,7 +5,8 @@ environment handling. Feature specs build on this document.
 
 ## Scope (v1)
 
-- Android projects only, debug builds, a single app module by default.
+- Android projects only, any number of modules and Android app modules; desktop
+  modules are detected but not supported.
 - No config file. Selections and last results are remembered in-session only.
 - All repository content is in English.
 
@@ -33,29 +34,40 @@ environment handling. Feature specs build on this document.
  ╲▄▄▄╱  LightLaunchpad
  ▐● ●▌  v0.1.0 (1)
  ▀▀▀▀▀  ~/projects/app
-┌─ Sync ─────────────────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
-│ ✓ settings.gradle.kts  ││ ▸ Debug          ││ ▸ Pixel 8 (emulator)   │
-│ ✓ gradlew              ││                  ││   Pixel 6a (unauth.)   │
-│ ✓ JDK 17               ││                  ││   Medium Phone (AVD)   │
-│ ✓ SDK                  ││                  ││                        │
-│ ✗ adb not found        ││                  ││                        │
-└────────────────────────┘└──────────────────┘└────────────────────────┘
+ app (Android) ▾  ·  Debug ▾                        Setup ✓
+┌─ Sync · app:Debug ──────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
+│ ✓ Configure project     ││ app · Debug      ││ ▸ Pixel 8 (emulator)   │
+│ ✓ Discover modules (4)  ││ Not built yet    ││   Pixel 6a (unauth.)   │
+│ ✓ Discover variants (4) ││                  ││   Medium Phone (AVD)   │
+│ ✓ Resolve dependencies  ││                  ││                        │
+│   Synced · 12s ago      ││                  ││                        │
+└─────────────────────────┘└──────────────────┘└────────────────────────┘
 ┌─ Output ─────────────────────────────────────────────────────────────┐
-│ > :app:assembleDebug                                                 │
-│ BUILD SUCCESSFUL in 4s                                              │
+│ > :app:dependencies                                                  │
+│ BUILD SUCCESSFUL in 4s                                               │
 └──────────────────────────────────────────────────────────────────────┘
- s sync  b build  r run  tab focus  ↑↓ select  R refresh  l output  q quit
+ s sync  b build  r run  e setup  tab focus  ↑↓ select  l output  q quit
 ```
 
 - **Header** — three lines matching the Android mark rows: app name, version, path
   to the project.
-- **Sync** — project root and environment checklist: `settings.gradle[.kts]`,
-  `gradlew`, JDK, SDK, adb. It is the single place that shows whether the working
-  directory is an Android project root and what is missing, including the source
-  of each resolved tool.
-- **Build** — build variants. Only Debug in v1, but the panel is ready for a list.
-- **Run** — run targets: connected devices and stopped AVDs. The selected row is
-  the target for `r`.
+- **Context bar** — one line under the header: the selected launch module with
+  its kind, its build variant (if any) and a compact Setup summary (`Setup ✓` or
+  `Setup ✗ N`). It is part of the focus cycle; selection rules live in
+  [sync.md](sync.md).
+- **Setup** — full-screen view toggled with `e`: the environment checklist
+  (`settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`, `emulator`, with sources
+  and fixes) and the table of discovered modules with kinds and variants. It is
+  the single place that shows whether the working directory is an Android
+  project root and what is missing.
+- **Sync** — phases of the selected target: Configure project, Discover modules,
+  Discover variants, Resolve dependencies, plus the current status and last
+  result. Feature details live in [sync.md](sync.md).
+- **Build** — shows the selected target and its last build result. It does not
+  hold the variant list.
+- **Run** — run targets: connected devices and stopped AVDs for Android. The
+  selected row is the target for `r`. Desktop modules show an unsupported
+  message.
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
   tail. `l` expands it full-screen; `PgUp`/`PgDn`/`Home`/`End` scroll it and
@@ -65,9 +77,10 @@ environment handling. Feature specs build on this document.
   bottom. Keys are accented, labels muted, hints change with the active context
   (selection, running task, picker-free dashboard). During a running task
   `esc cancel` is shown. Colors come from `theme.go`.
-- On narrow terminals the three action panels stack vertically. When content
-  does not fit, panels scroll and show `▲`/`▼` markers on the border. At very low
-  heights only the focused action panel and Output are shown.
+- On narrow terminals the action panels stack vertically. When content does not
+  fit, panels scroll and show `▲`/`▼` markers on the border. At very low
+  heights only the focused action panel and Output are shown. The context bar
+  stays on top, and Setup replaces the body like fullscreen Output.
 
 Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
 follow the same order.
@@ -77,15 +90,18 @@ summary (e.g. `Synced · 12s ago`), or `✗` with a short failure reason.
 
 ## Focus and keys
 
-- `tab` / `shift+tab` cycle panels; `↑`/`↓` select an item in the focused panel;
-  `PgUp`/`PgDn` page through the focused panel and `Home`/`End` jump to its
-  start or end; `enter` runs the focused panel's action.
+- `tab` / `shift+tab` cycle the context bar and panels; `↑`/`↓` select an item
+  in the focused panel; `←`/`→` switch between the module and variant selectors
+  in the context bar; `enter` opens the inline module or variant list there or
+  runs the focused panel's action; `PgUp`/`PgDn` page through the focused panel
+  and `Home`/`End` jump to its start or end.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
-  panel: `s` starts Sync when ready, `b` and `r` focus Build and Run until their
-  actions are wired.
+  panel: `s` starts Sync for the selected target when ready, `b` and `r` focus
+  Build and Run until their actions are wired.
+- `e` toggles the Setup view.
 - `R` refreshes the focused panel.
 - `l` toggles the Output panel full-screen.
-- `esc` / `ctrl+c` cancel a running task.
+- `esc` closes a full-screen view or cancels a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.
 - Default focus on launch is the Run panel.
 
@@ -104,25 +120,26 @@ launches immediately.
   the panel and the full log in Output (expandable).
 - Long-lived helper processes (Gradle runs, `adb track-devices`) follow the same
   pattern: start in a `tea.Cmd`, stream lines as messages, restart on failure.
+- Sync results are remembered per target in-session only.
 
 ## Preconditions and tool resolution
 
 Readiness is evaluated per action, not globally:
 
-| Requirement                  | Sync | Build | Run |
-|------------------------------|:----:|:-----:|:---:|
-| Android project root         |  yes |  yes  | yes |
-| `gradlew`, JDK, Android SDK  |  yes |  yes  | yes |
-| application module           |  no  |  yes  | yes |
-| `adb`                        |  no  |  no   | yes |
-| device or AVD                |  no  |  no   | yes |
+| Requirement                          | Sync | Build | Run |
+|--------------------------------------|:----:|:-----:|:---:|
+| Android project root                 |  yes |  yes  | yes |
+| `gradlew`, JDK, Android SDK          |  yes |  yes  | yes |
+| Android application module + variant |  no  |  yes  | yes |
+| `adb`                                |  no  |  no   | yes |
+| device or AVD                        |  no  |  no   | yes |
 
 - **Project root** is detected by `settings.gradle` or `settings.gradle.kts` in the
   working directory. Without it the app stays usable in a "not an Android project"
   state and explains what is missing.
 - **Android SDK** is resolved from `local.properties` (`sdk.dir`), then
   `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then the platform default
-  (`~/Library/Android/sdk` on macOS). The chosen source is shown in Sync.
+  (`~/Library/Android/sdk` on macOS). The chosen source is shown in Setup.
 - **`adb` and `emulator`** are taken from the resolved SDK first, then from `PATH`,
   so their version matches the SDK.
 - **JDK** is resolved from `JAVA_HOME`, then `java` from `PATH`. Using Android
@@ -130,7 +147,9 @@ Readiness is evaluated per action, not globally:
 - SDK resolution is passed to Gradle through the environment; project files are
   not modified.
 - Startup checks are cheap filesystem and `PATH` lookups without running Gradle.
-  The full check happens inside Sync.
+  Discovery and dependency resolution happen only inside Sync.
+- Sync discovers modules and variants when they are not known yet, then resolves
+  the selected target if there is one.
 
 Pressing an unavailable action points to the missing requirement and its fix
 (`Install platform-tools`, `Set ANDROID_HOME`, `Generate the Gradle wrapper`).
@@ -138,7 +157,9 @@ Pressing an unavailable action points to the missing requirement and its fix
 ## Architecture notes
 
 - Domain logic is free of UI imports and testable without a terminal: project
-  detection in `internal/project`, toolchain and command logic in a separate
-  package (e.g. `internal/android`).
+  detection in `internal/project`, environment detection in `internal/android`,
+  and the project model and sync engine in a domain package.
+- Environment detection (`Environment`) is separate from the project model
+  (`ProjectModel`: modules, kinds, variants); see [sync.md](sync.md).
 - Side effects go through `tea.Cmd` and messages.
 - Colors and styles live in `internal/ui/theme.go`; no raw colors in views.
