@@ -20,10 +20,10 @@ A launch target becomes `(module, platform, variant)`:
   variants; a JVM or Compose Desktop module has one Desktop target; a Compose
   Multiplatform module has both Desktop and its Android variants.
 - Capabilities, sync status, build results, environment preconditions and the
-  Run panel are evaluated per target, not per module.
-- The context bar keeps two selectors: module, then target. The target list
-  shows `Debug`, `Release` for an Android module, `Desktop` for a desktop
-  module, and `Desktop`, `Debug`, `Release` for a mixed module.
+  Run action and device drawer are evaluated per target, not per module.
+- The target drawer (`t`) lists modules and their targets: `Debug`, `Release`
+  for an Android module, `Desktop` for a desktop module, and `Desktop`, `Debug`,
+  `Release` for a mixed module. The header shows the selected target chip.
 - Selection defaults to `Android Debug` when a module has it. The chosen
   platform is remembered per module for the session, like the variant.
 
@@ -39,7 +39,7 @@ Status is either `Ready` (not started) or `Done`.
 | Done | Make Sync work per target, including desktop dependency resolution and preconditions without SDK or `adb` |
 | Done | Build desktop targets by compiling the JVM artifact |
 | Done | Run desktop apps as a background app session that does not block the dashboard, with stop and exit status |
-| Done | Show target-specific state in Sync, Build, Run and Setup panels |
+| Done | Show target-specific state in Sync, Build, Run and the target and Environment drawers |
 | Done | Update the feature specs, roadmap and backlog |
 | Done | Verify on Android-only, separate desktop module and mixed Compose Multiplatform projects |
 

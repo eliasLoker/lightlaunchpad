@@ -2,7 +2,7 @@
 
 A terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio.
 
-![Splash screen](docs/screenshots/splash.png)
+![Splash screen](docs/screenshots/splash_screen.png)
 
 ![Main screen](docs/screenshots/main_screen.png)
 
@@ -71,11 +71,13 @@ lightlaunchpad
 ```
 
 Run from the project root containing `settings.gradle` or `settings.gradle.kts`.
-The context bar under the header selects the launch module and its target:
-`Desktop` for a desktop module, Android variants such as `Debug` and `Release`
-for an Android app, and both for a Compose Multiplatform module.
+Before the first Sync the screen offers Sync and its readiness explanation.
+After discovery the header shows the selected launch target and the action bar
+offers Sync, Build, Run and Refresh dependencies. Press `t` to open the target
+drawer: module paths, kinds, targets (`Desktop` for a desktop module, Android
+variants such as `Debug` and `Release`, and both for a Compose Multiplatform
+module) with per-target sync status.
 
-Press `e` for the Setup view with environment checks and the discovered modules.
 Press `s` to sync the selected target: configure the project, discover modules
 and variants, and resolve dependencies. Press `d` to refresh the selected
 target's dependencies with Gradle `--refresh-dependencies`. Press `b` to build
@@ -83,23 +85,22 @@ the selected target: assemble the Android application variant, or compile the
 desktop target. Press `r` to run the selected target: install and launch on the
 selected device, or start and boot a stopped AVD and launch on it. For a desktop
 target, `r` starts the app as a background `java` session, leaving the dashboard
-usable until the app exits or `esc` stops it. Output streams into the Output
-panel, wraps long lines, highlights Gradle's `What went wrong` section, and
+usable until the app exits or `esc` stops it; while it runs the Run slot becomes
+Stop app. Output streams into the Output pane, wraps long lines, highlights
+Gradle's `What went wrong` section and expands while a task runs or fails;
 `esc` cancels the current task.
 
-Keys: any key skips the splash; `tab` / `shift+tab` cycle the context bar,
-action panels and Output; `←`/`→` switch between the module and target
-selectors in the context bar, and `enter` opens the inline list; `↑`/`↓`
-select an item in the focused panel or scroll Output when it is focused;
-`PgUp`/`PgDn`/`Home`/`End` page or jump through the focused panel or Output;
-`s` focuses Sync and starts it when ready; `d` focuses Sync and refreshes
-dependencies; `b` focuses Build and starts it when ready; `r` focuses Run and
-starts it when ready; `R` refreshes the focused Run devices and AVDs or rechecks
-the Setup environment; `e` toggles the Setup view; `l` toggles fullscreen
-Output; `u` copies the update command when a newer release is available; `esc`
-closes a view, stops a running desktop app or cancels a running task; `q` quits
-when no task is running and is ignored during a task; `ctrl+c` cancels a running
-task or quits.
+Keys: any key skips the splash; `s` syncs, `b` builds, `r` runs and `d`
+refreshes dependencies for the selected target; `t` opens the target drawer;
+`R` opens the device drawer and refreshes devices and AVDs on Android, or
+rechecks the environment inside the Environment drawer; `e` toggles the
+environment checklist; `↑`/`↓` move a drawer selection or scroll Output, and
+`PgUp`/`PgDn`/`Home`/`End` page or jump through drawers, Environment or Output;
+`enter` confirms a drawer selection; `l` toggles fullscreen Output; `u` copies
+the update command when a newer release is available; `esc` cancels a running
+task, closes fullscreen Output or a drawer, or stops a running desktop app;
+`q` quits when no task is running and is ignored during a task; `ctrl+c`
+cancels a running task or quits.
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
 

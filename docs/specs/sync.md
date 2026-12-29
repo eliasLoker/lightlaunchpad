@@ -30,7 +30,8 @@ deferred work lives in [backlog.md](backlog.md).
 | Variant | A build variant of an Android target (`Debug`, `Release`, flavors). Empty for Desktop. |
 | Target | The selected launchable module plus its platform and Android variant: `(module, platform, variant)`. |
 
-- Modules of every kind are part of the project model and are shown in Setup.
+- Modules of every kind are part of the project model and are shown in the
+  target drawer.
 - Library modules are never selectable as a target. They are included
   transitively when the selected Android variant is resolved.
 - Android KMP library modules count as `AndroidLibrary`. A desktop target
@@ -41,18 +42,20 @@ deferred work lives in [backlog.md](backlog.md).
 
 ## Selection and session state
 
-- A context bar sits between the header and the panels. It shows the selected
-  module with its kind, the selected target (`Desktop`, `Debug`, `Release`, …),
-  and the Setup summary.
+- The selected target is shown as a chip in the header (`<module> · <target>`)
+  once it is discovered and valid. The target drawer (`t`) lists every module
+  and its launchable targets; selection rules live below.
 - Before the first successful discovery the target is provisional: module
-  `app`, `Android` platform, variant `Debug`.
+  `app`, `Android` platform, variant `Debug`. The action bar shows only Sync and
+  readiness explains that Sync will discover modules and targets.
 - After discovery the previous selection is kept when the target still exists.
   Otherwise prefer `app` when it is launchable, then the only launchable module,
   then the first launchable module by path. For a module's target prefer the
   remembered platform and variant, then `Android Debug` when present, then
   `Desktop`, then the first discovered variant.
 - The selected target is remembered per module for the session, including the
-  chosen platform.
+  chosen platform. Opening the target drawer puts the cursor on the selected
+  target when it is selectable, otherwise on the first selectable entry.
 - Sync status is stored per target: idle, running, success with duration, or
   failure with a short reason. A target without a successful sync in this
   session is shown as `Sync needed`.
@@ -62,8 +65,8 @@ deferred work lives in [backlog.md](backlog.md).
   with Gradle `--refresh-dependencies`, so changing and dynamic dependency
   versions are re-resolved instead of served from Gradle's cache. It uses the
   same preconditions, phases, output and cancellation as Sync; success is shown
-  as `Dependencies refreshed · <duration>`. Other targets keep their session
-  state.
+  as `Dependencies refreshed · <duration>` in its own result, separate from
+  Sync's. Other targets keep their session state.
 
 ## Sync phases
 
@@ -80,69 +83,72 @@ them in Output. Regular Gradle output still streams into Output.
    Test configurations are excluded. Artifacts are actually resolved, not only
    metadata. Library modules are included transitively.
 
-- Each phase shows pending, running, done or failed in the Sync panel.
-- Failure attaches to the phase that failed: a short reason appears in the
-  Sync panel and the full log stays in Output, including Gradle's
-  `What went wrong`.
+- Each phase shows pending, running, done or failed in readiness: while running,
+  the current phase appears next to the action tag and elapsed time; a failure
+  attaches to the phase that failed.
+- A short failure reason appears in readiness and on the Sync tile, and the full
+  log stays in Output, including Gradle's `What went wrong`.
 - Cancelling kills the process group so no Gradle child processes survive.
-- After discovery the variant list updates from Gradle. If the selected target
-  no longer exists, selection falls back using the rule above.
-- If the project has no launchable module for the selected platform, Sync
-  reports that there is no syncable target instead of starting dependency
-  resolution.
+- After discovery the variant list and target drawer update from Gradle. If the
+  selected target no longer exists, selection falls back using the rule above.
+- If the project has no launchable module, Sync reports an explicit
+  `No launchable targets discovered` state with a fix instead of starting
+  dependency resolution. The full action set stays available after a discovery
+  that failed in a later phase.
 
 ## Screen
 
 ```
- app (Android) ▾  ·  Debug ▾                                   Setup ✓
-┌─ Sync · app:Debug ─────────┐┌─ Build ────────────────────┐┌─ Run ──────────────────────┐
-│ ✓ Configure project        ││ app · Debug                ││ ▸ Pixel 8 (emulator)       │
-│ ✓ Discover modules (4)     ││ Not built yet              ││   Pixel 6a (unauthorized)  │
-│ ✓ Discover variants (4)    ││                            ││   Medium Phone (AVD)       │
-│ ✓ Resolve dependencies     ││                            ││                            │
-│   Synced · 1.5s            ││                            ││                            │
-└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘
+╭──────────────────────────────────────────────────────────────────────────────╮
+│                            ╲▄▄▄╱  LightLaunchpad                             │
+│                            ▐● ●▌  v0.3.2                                     │
+│                            ▀▀▀▀▀  ~/projects/app                             │
+│                                 :app · Debug ▾                               │
+│   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
+│   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
+│   │ ✓ synced    │  │ ○ not built │  │ ● Pixel 8   │  │ dependencies        │ │
+│   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
+│   ●SYNC synced 1.5s   !BUILD not built   ●RUN Pixel 8                        │
+├─ Output ─────────────────────────────────────────────────────────────────────┤
+│   $ ./gradlew llpSync --console=plain                                        │
+│   BUILD SUCCESSFUL in 1s                                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
-### Context bar
+### Readiness
 
-- Shows `<module> (<Kind>) ▾  ·  <target> ▾` on the left and
-  `Setup ✓` / `Setup ✗ N` on the right.
-- Included in the `tab` cycle: Context → Sync → Build → Run → Output.
-- `←`/`→` switch between the module and target selector.
-- `enter` opens an inline list below the bar: launchable modules with their
-  kind, or the module's targets (`Desktop`, `Debug`, `Release`, …). `↑`/`↓`
-  chooses, `enter` confirms, `esc` closes.
+- Summarizes Sync, Build and Run state for the selected target in one line, with
+  failure details and the first active blocker underneath.
+- While Sync or Refresh runs, it shows the spinner, action tag, current phase and
+  elapsed time.
+- On failure the short reason appears as `Sync: <reason>` or
+  `Refresh: <reason>`, and the failure is also shown on the corresponding tile.
 
-### Sync panel
+### Target drawer
 
-- Title is `Sync · <module>:<target>`, for example `Sync · app:Debug` or
-  `Sync · desktop:Desktop`.
-- Shows the phases of the selected target, then the last result summary
-  (`Synced · <duration>`) or a short failure reason with a pointer to Output.
-- While running: spinner and the current phase.
-- After switching to an unsynced target: `Sync needed`.
-- Scrollable when content does not fit, as before.
+- Opened and closed by `t`, replacing the action bar and readiness area; Output
+  stays visible below. Title is `Targets`.
+- Lists every module in project order: non-launchable modules stay visible as
+  `<module> (<Kind>) · not launchable` and cannot be selected; launchable
+  targets appear per target as
+  `<module> [(<name>)] (<Kind>) · <target> · <status>` with status `Synced`,
+  `Failed`, `Canceled`, `Running…`, `Refreshed` or `Sync needed`.
+- `<module>` is the Gradle path; the module name is appended when it differs
+  from the path and its last segment. The selected target is marked `●`, the
+  cursor `›`; `↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` move the cursor, `enter`
+  selects a launchable target, closes the drawer and refreshes readiness.
+- The list shows up to six rows at a time (fewer when height is constrained)
+  and scrolls with `▲`/`▼` markers.
+- Before discovery `t` shows a blocker explaining that there are no targets to
+  choose and pointing to Sync.
 
-### Build and Run panels
+### Environment
 
-- Build no longer holds the variant list. It shows the selected target and its
-  last build result per target, as described in [build.md](build.md).
-- Run keeps the device list for Android and shows the desktop app session when
-  a desktop target is selected.
-
-### Setup view
-
-- Full-screen view opened with `e`, replacing the body like fullscreen Output.
-  `e` or `esc` closes it; `R` re-runs the cheap environment checks.
-- **Environment** — `settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`,
-  `emulator`, with source and fix hint, using the resolution rules in
-  `common.md`.
-- **Modules** — module path, kind, targets (`Desktop`, variants) and sync
-  status of the selected target. On narrow terminals
-  the table switches to compact per-module rows with wrapped target lists.
-- The environment checklist moves out of the Sync panel into this view. The
-  context bar keeps only the compact summary.
+- Opened by `e` in place over readiness, keeping the action bar and Output; see
+  [common.md](common.md) for the checklist contents. `R` re-runs the cheap
+  environment checks and `e`/`esc` closes it.
+- Checks relevant to the selected platform are shown; before discovery the
+  platform-neutral Gradle checks are shown.
 
 ## Preconditions
 
@@ -169,21 +175,21 @@ them in Output. Regular Gradle output still streams into Output.
 - The sync engine (init script, phase markers, dependency resolution) lives in
   a domain package free of UI imports and is unit-testable.
 - Side effects still go through `tea.Cmd` and messages; one task at a time.
-- Build and Run stopped owning variant storage and read the shared target
-  selection; Build is wired in [build.md](build.md), Run in
-  [run.md](run.md).
+- Build and Run read the shared target selection; Build is wired in
+  [build.md](build.md), Run in [run.md](run.md).
 
 ## Acceptance
 
-- In a multi-module Android project the context bar shows the module and its
-  variants; Setup lists environment checks and all modules with kinds.
+- In a multi-module Android project the target drawer shows module paths, kinds
+  and every variant with its sync status, and Environment lists checks with
+  sources and fixes.
 - Sync of the selected target resolves its dependencies, streams output,
   cancels cleanly, and reports the failing phase with the log in Output.
 - `d` runs the selected target's sync with `--refresh-dependencies`, shows
-  `Dependencies refreshed · <duration>`, and stays available from the footer.
+  `Dependencies refreshed · <duration>`, and is a visible action tile.
 - A second Android app module is not resolved while syncing the first one.
 - Switching module or variant shows the correct per-target status and
   `Sync needed` for targets not synced in this session.
-- A project with a desktop module lists it in Setup and can sync it without
-  Android SDK, `adb`, a device or an AVD.
+- A project with a desktop module lists it in the target drawer and can sync it
+  without Android SDK, `adb`, a device or an AVD.
 - No project files are created or modified by Sync.

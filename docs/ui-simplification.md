@@ -27,13 +27,13 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S7. Output lifecycle and scrolling | Done | Output visibility across task outcomes, compact `↑` expansion, scroll preservation across drawers and full-screen, tiny-height rendering and tests |
 | S8. Update flow and secondary controls | Done | Update copy reveals hidden and compact Output; header badge, footer priority, copy messages and dev-build behavior covered by tests |
 | S9. Remove legacy UI and replace UI tests | Done | Legacy panel renderers, helpers, old layout/output code and obsolete styles removed; UI tests exercise the single-frame screen and remaining task handlers |
-| S10. Update specs and screenshots | Not started | |
+| S10. Update specs and screenshots | Done | Shared and feature specs rewritten for the single-frame screen; `main_screen.png` and `splash_screen.png` replaced, README updated |
 | S11. Full verification | Not started | |
 
-**Next action:** start S10 by rewriting the shared and feature specs for the
-new screen, then replacing the main dashboard screenshot. Keep the throwaway
-prototype in `spikes/ui-simplification/` as a visual reference and remove it
-before merging the migration.
+**Next action:** start S11 with the automated checks (`go test ./...`,
+`go vet ./...`, `gofmt -l .`), then the manual terminal matrix below. Keep the
+throwaway prototype in `spikes/ui-simplification/` as a visual reference and
+remove it before merging the migration.
 
 ## Goal
 
@@ -72,7 +72,7 @@ result flows.
 │                                                                              │
 │                                                                              │
 │                                                                              │
-├─ Output · last build 2m ago ─────────────────────────────────────────────────┤
+├─ Output ─────────────────────────────────────────────────────────────────────┤
 │   $ ./gradlew :app:assembleDebug                                             │
 │   BUILD SUCCESSFUL in 12s                                                    │
 ├──────────────────────────────────────────────────────────────────────────────┤
@@ -152,7 +152,7 @@ Reviewed in a real terminal on 2026-12-30 against the throwaway prototype at
   from `version.Label()`.
 
 The prototype is a throwaway visual reference and must be removed before
-merging the migration. Feature specs stay unchanged until S10.
+merging the migration.
 
 ### Refresh dependencies
 
@@ -451,14 +451,20 @@ pass, `gofmt -l .` is empty, and no dead panel helper or style remains.
 
 ### S10. Update specs and screenshots
 
-**Status:** Not started.
+**Status:** Done — `specs/common.md`, `sync.md`, `build.md`, `run.md`,
+`update.md`, `roadmap.md` and `desktop-support.md` describe the single-frame
+screen, drawers, Output states, keys and footer; `backlog.md` needed no UI
+changes. Screenshots were replaced with `main_screen.png` and
+`splash_screen.png` (the splash artwork changed with the new visual system),
+README links and usage were updated, and the update badge/Output behavior in
+the plan now matches the implementation.
 
 Rewrite the shared rules in `specs/common.md` for the new layout, keys, drawers,
 Output states and footer. Update `specs/sync.md`, `build.md`, `run.md`,
 `update.md`, `roadmap.md`, `backlog.md` and current references in
-`desktop-support.md`. Replace the main dashboard screenshot under
-`docs/screenshots/`; the splash screenshot stays valid. Update this plan's
-statuses and remove decisions that no longer match implementation.
+`desktop-support.md`. Replace the main dashboard and splash screenshots under
+`docs/screenshots/` using the `_screen` suffix. Update this plan's statuses and
+remove decisions that no longer match implementation.
 
 Done when no current spec still describes three permanent action panels, the
 context-bar focus cycle, the Setup view or `R` as a focus-dependent key.

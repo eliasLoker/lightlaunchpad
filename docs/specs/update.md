@@ -29,24 +29,29 @@ release" endpoint.
 
 ## Presentation
 
-- **Header** — when a newer release is known, the title row shows a badge
-  `↑ vX.Y.Z` after the app name in the accent color. The version row keeps
-  showing the running version.
-- **Footer** — while an update is available, the dashboard footer includes
-  `u copy update` ahead of the other optional hints. On narrow terminals it is
-  kept together with `l output` and `q quit`, dropping less important hints
-  first.
-- The footer hint and the header badge are absent in fullscreen Output and
-  Setup views; the badge remains visible whenever the dashboard header is
-  visible, including after returning from those views.
+- **Header** — when a newer release is known, the header's centered meta row
+  shows an orange `↑ vX.Y.Z` badge next to the target chip; the running version
+  keeps showing in the brand block. On compact headers the badge is one of the
+  parts of the single-line brand, kept ahead of the target chip when width
+  shrinks. The badge is visible whenever the main header is visible, including
+  while a drawer or full-screen Output is open; it is hidden only when the
+  header itself is collapsed away on very short terminals.
+- **Footer** — while an update is available, the footer includes
+  `u copy update` with the highest priority alongside `l log` and
+  cancel/close/esc. On narrow terminals those stay visible while quit, target,
+  device, env and action hints are dropped first.
+- Both the badge and the footer hint remain visible in drawers and full-screen
+  Output while the header and footer are visible.
 - No modal dialog and no blocking prompt: following the shared UI principles,
-  the dashboard stays usable and the update offer is additive.
+  the screen stays usable and the update offer is additive.
 
 ## Copying the update command
 
-Pressing `u` in the dashboard while an update is available appends
-`Update to vX.Y.Z:` and the install command on its own line to Output, so the
-command can always be selected manually.
+Pressing `u` while idle and an update is available reveals Output if it is
+hidden or compact, expands it and follows the tail, then appends
+`Update to vX.Y.Z:` and the install command on its own line to Output so the
+command can always be selected manually. The copy result is appended after the
+command and stays visible in the expanded Output.
 
 The command is copied asynchronously through the first backend that succeeds:
 
@@ -81,6 +86,6 @@ Output. While a task is running, action keys including `u` are locked.
   availability decisions and error cases against a local HTTP server.
 - `internal/clipboard` unit-tests backend selection for macOS, Wayland, X11,
   WSL and tmux, fallback on failure and stdin delivery.
-- `internal/ui` unit-tests the badge, footer hint placement and width limits,
-  the `u` key output, copy success, tmux and fallback messages, dev-build
-  skipping and release-build enabling.
+- `internal/ui` unit-tests the header badge, footer hint placement and width
+  limits, hidden and compact Output reveal, the `u` key output, copy success,
+  tmux and fallback messages, dev-build skipping and release-build enabling.

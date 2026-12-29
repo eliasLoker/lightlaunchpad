@@ -12,8 +12,9 @@ environment handling. Feature specs build on this document.
 
 ## Product principles
 
-- **Always show state.** The dashboard is persistent, in the spirit of lazygit and
-  lazydocker. No modal dialogs: lists, setup status and output are always visible.
+- **Actions first.** The single-frame screen keeps only actions permanently
+  visible; readiness, selection, environment details and Output appear when
+  they are needed. There are no modal dialogs.
 - **No dead keys.** An unavailable action still explains why it cannot run and how
   to fix it.
 - **Never mutate the user's project implicitly.** Do not create `local.properties`,
@@ -23,123 +24,174 @@ environment handling. Feature specs build on this document.
 
 ## Splash
 
-- Shown once on launch: the Android mark above the wordmark, followed by a short
-  accent rule and the version with the `Sync · Build · Run` strapline.
-  On narrow terminals the brand falls back to the mark next to the app name;
-  tighter layouts drop the rule and strapline, and the smallest keep only the name
-  and version.
+- Shown once on launch: the Android mark above the pixel wordmark, followed by a
+  short accent rule and the version with the `Sync · Build · Run` strapline.
+  The `A` letters of the wordmark are accented. On narrower or shorter terminals
+  the brand falls back to the mark next to the app name, then to the title
+  alone; the smallest layouts keep only the version line.
 - The mark pulses, the wordmark lights up left to right, the rule grows from the
-  center and the version line fades in. The final frame holds briefly; the whole
-  splash lasts about 1.2 seconds.
-- Any key skips it immediately, `ctrl+c` quits. Not shown again when returning to
-  the dashboard.
+  center and the version line fades in. The final frame holds for about half a
+  second; the whole splash lasts about 1.2 seconds.
+- Any key skips it immediately, `ctrl+c` quits. It is not shown again after
+  startup.
 
 ## Screen layout
 
+The dashboard is one framed screen with a header, action bar, readiness area,
+Output region and footer:
+
 ```
- ╲▄▄▄╱  LightLaunchpad
- ▐● ●▌  v0.0.1 (12)
- ▀▀▀▀▀  ~/projects/app
- app (Android) ▾  ·  Debug ▾                        Setup ✓
-┌─ Sync · app:Debug ──────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
-│ ✓ Configure project     ││ app · Debug      ││ ▸ Pixel 8 (emulator)   │
-│ ✓ Discover modules (4)  ││ Not built yet    ││   Pixel 6a (unauth.)   │
-│ ✓ Discover variants (4) ││                  ││   Medium Phone (AVD)   │
-│ ✓ Resolve dependencies  ││                  ││                        │
-│   Synced · 1.5s         ││                  ││                        │
-└─────────────────────────┘└──────────────────┘└────────────────────────┘
-┌─ Output ─────────────────────────────────────────────────────────────┐
-│ > :app:dependencies                                                  │
-│ BUILD SUCCESSFUL in 4s                                               │
-└──────────────────────────────────────────────────────────────────────┘
- s sync  d refresh deps  b build  r run  e setup  tab focus  ↑↓ select  l output  q quit
+╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│                            ╲▄▄▄╱  LightLaunchpad                             │
+│                            ▐● ●▌  v0.3.2                                     │
+│                            ▀▀▀▀▀  ~/projects/app                             │
+│                         ↑ v0.4.0    :app · Debug ▾                           │
+│   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
+│   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
+│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ dependencies        │ │
+│   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
+│   ●SYNC synced   ●BUILD 12s   ●RUN Pixel 8                                   │
+│                                                                              │
+├─ Output ─────────────────────────────────────────────────────────────────────┤
+│   $ ./gradlew :app:assembleDebug                                             │
+│   BUILD SUCCESSFUL in 12s                                                    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│   s sync   t target   R device   e env   u copy update   l log   q quit      │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
-- **Header** — three lines matching the Android mark rows: app name, version, path
-  to the project. When a newer release is known, the title row also shows an
-  `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
-- **Context bar** — one line under the header: the selected launch module with
-  its kind, its target (`Desktop`, `Debug`, `Release`, …) and a compact Setup
-  summary (`Setup ✓` or `Setup ✗ N`). It is part of the focus cycle; selection
-  rules live in [sync.md](sync.md).
-- **Setup** — full-screen view toggled with `e`: the environment checklist
-  (`settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`, `emulator`, with sources
-  and fixes) and the table of discovered modules with kinds and targets. It is
-  the single place that shows whether the working directory is a supported
-  project root and what is missing.
-- **Sync** — phases of the selected target: Configure project, Discover modules,
-  Discover variants, Resolve dependencies, plus the current status and last
-  result. Feature details live in [sync.md](sync.md).
-- **Build** — shows the selected target and its last build result, per target
-  in session. It does not hold the variant list. Details live in
-  [build.md](build.md).
-- **Run** — run targets: connected devices with their states and stopped AVDs
-  for Android, or the background app session for desktop, plus the current
-  stage or last result. The selected row is the target for `r`. Details live in
-  [run.md](run.md).
-- **Output** — shared log of the current or last task. Always visible, starts with
-  a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
-  tail and takes about half of the body height in the wide layout (a third when
-  panels stack). It is part of the focus cycle: `↑`/`↓` scroll it by a line and
-  `PgUp`/`PgDn`/`Home`/`End` page it, detaching from or returning to the tail.
-  `l` expands it full-screen; scrolling during a task acts on Output regardless
-  of focus. Long Output lines wrap inside the panel instead of being clipped.
-  Gradle failures highlight the `What went wrong` section.
-- **Footer** — one centered line of context-sensitive key hints at the very
-  bottom. Keys are accented, labels muted, hints change with the active context
-  (selection, running task, picker-free dashboard). During a running task
-  `esc cancel` is shown. Colors come from `theme.go`. The dashboard footer
-  shows `d refresh deps` after `s sync` and drops it only when the terminal is
-  too narrow for even the core action hints. When an update is available it
-  also shows `u copy update`; on narrow terminals it stays visible together
-  with `l output` while less important hints are dropped first.
-- On narrow terminals the action panels stack vertically, the context bar
-  keeps the Setup summary visible while truncating the target text, and Setup
-  switches its module table to compact rows. When content does not fit, panels
-  scroll and show `▲`/`▼` markers on the border. At very low heights only the
-  focused action panel and Output are shown. The context bar stays on top, and
-  Setup replaces the body like fullscreen Output.
-
-Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
-follow the same order.
-
-Each action panel shows its own status: idle hint, running spinner, short success
-summary (e.g. `Synced · 1.5s`), or `✗` with a short failure reason.
+- **Header** — a centered brand block with the Android-head logo with orange
+  eyes, the LightLaunchpad title with an orange `A`, running version and project
+  path (home replaced with `~`). A centered meta row carries the selected target
+  as an orange chip (`<module> · <target> ▾`) and, when a newer release is known,
+  an orange `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
+  - At terminal height 20 or more: a blank row, the three-row lockup and the
+    meta row.
+  - At height 13-19 with content width at least 24: the lockup and meta row
+    without the blank row.
+  - Below that: a centered single-line compact brand with the `▰ LLP` mark,
+    path, version, update badge and target chip; parts drop in that priority
+    as width shrinks. The compact header is hidden when fewer than four body
+    rows would remain, and a multi-row header is hidden when fewer than two
+    body rows would remain.
+- **Actions** — only actions are permanently visible. Before a launchable
+  target is discovered only Sync is shown. After discovery the deck holds Sync,
+  Build and Run as primary tiles plus Refresh dependencies as a visible
+  secondary tile. For a running desktop app the Run slot becomes `Stop app`
+  with `esc`; Sync and Build stay available.
+  - Wide and tall terminals (height at least 16, content width at least 72)
+    render four-row tiles: border, keycap and uppercase label, status line,
+    border. Sync, Build and Run use the blue primary border; Refresh is muted.
+    Running fills the tile orange; success colors border and status green,
+    failure red and cancellation orange. Disabled tiles are dimmed and show
+    `blocked` (`locked` while a task runs).
+  - Narrow or short terminals use filled one-line buttons (`S SYNC`, `B BUILD`,
+    `R RUN`, `D REFRESH DEPS`, `ESC STOP APP`) that wrap across lines. Below 46
+    content columns the action indent is removed.
+  - Tile and button statuses: Sync shows `● discover` before discovery,
+    `! needs sync`, `running…`, `✓ synced`, `✗ failed` or `■ cancelled`; Build
+    shows `○ not built`, `✓ built`, `✗ failed` or `■ cancelled`; Run shows the
+    ready device name, `! choose device`, `! no ready device`, `✗ no device`,
+    `● ready` for a desktop target, `running…`, `✓ launched` or `✓ exited`;
+    Stop app shows `● running`; Refresh shows `dependencies`, `running…`,
+    `✓ refreshed`, `✗ failed` or `■ cancelled`.
+  - Once a task starts, the action set is frozen until the task finishes; the
+    active action shows running and the other actions are locked.
+- **Readiness** — a compact telemetry strip under the action bar, for example
+  `●SYNC synced 1.5s   ●BUILD 12s   ●RUN Pixel 8`. Markers are `●` for ready
+  or successful, `!` for needed or warning, `✗` for blocked or failed and `■`
+  for cancelled. Before discovery it states `●SYNC ready · discovers modules
+  and targets`, `Checking environment…`, the missing requirement and its fix, or
+  that no launchable targets were discovered. While a task runs it shows the
+  spinner, action tag, current stage and elapsed time (Sync and Refresh show
+  their current phase, Run its stage, Build only the tag and elapsed time).
+  - Pressing an unavailable action replaces readiness with
+    `✗ <Action> blocked · <reason>` and `Fix: <hint>`; no action key is silently
+    ignored. Detailed failure lines for Sync, Refresh, Build and Run appear under
+    the summary.
+  - When no launchable target is selected after discovery, readiness reports
+    `! No launchable target selected · press t to choose or Sync again`.
+- **Environment** — opened by `e` in place over the readiness area: the action
+  bar stays and Output stays visible underneath. It is titled
+  `Environment · Android` or `Environment · Desktop`, lists checks relevant to
+  the selected platform (or the platform-neutral Gradle checks before
+  discovery) with ✓/✗, details, sources and `Fix:` hints, and scrolls its own
+  content with `▲`/`▼` markers. `R` rechecks the environment, and `e` or `esc`
+  closes it.
+- **Selection drawers** — the target drawer (`t`) and device drawer (`R`, or
+  Run when selection is needed) replace the action bar and readiness area,
+  keeping Output visible underneath with at least two or three rows when space
+  allows. They scroll their own content and show `▲`/`▼` markers on the divider.
+  Pressing `t`, `e`, `l` or `esc` still works from inside a drawer.
+- **Output** — the shared log of the current or last task, full width. It is
+  absent before the first task, compact when idle after success (the last rows,
+  anchored above the footer), expanded while a task runs and after failure or
+  cancellation, and full-screen on `l`. The header divider reads `Output`, or
+  `Output · full-screen`. Compact Output shows the available tail (up to two
+  rows normally, fewer when the log is short or height is tight), with `↑`
+  expanding it one row above the tail. Success collapses Output only while the
+  user is still following the tail; a scrolled log stays expanded. Long lines
+  wrap inside the output region, lines starting with `$ ` are accented, and
+  Gradle failures highlight `FAILED` and the `What went wrong` section.
+- **Footer** — the only place for keyboard hints: keys accented, labels muted,
+  hints change with the open drawer, full-screen view or task state. Hints are
+  prioritized and less important ones drop first on narrow terminals: update,
+  log and cancel/close/esc first; quit next; target, device and env next; action
+  hints last. During a task it shows `esc cancel` plus Output hints; in a
+  selection drawer it shows `esc close`; in Environment it shows scrolling and
+  `R recheck`. The footer uses one hint row plus a divider when inner height is
+  at least 9, one hint row when inner height is at least 4, and is hidden below
+  that.
+- Below 4 columns or 2 rows the frame falls back to a single status line with
+  no border.
 
 Text from projects, devices and subprocesses is sanitized before rendering:
 terminal control sequences and control characters are removed and tabs become
-spaces. Every frame fills the terminal exactly, and content is clipped inside its
-panel so it cannot shift or overwrite neighboring panels.
+spaces. Every frame fills the terminal exactly, and content is clipped inside
+its region so it cannot shift or overwrite neighboring content. Very tight
+heights keep actions and blockers visible even when the header, Output or
+footer cannot fit.
 
 ## Focus and keys
 
-- `tab` / `shift+tab` cycle the context bar, action panels and Output; `↑`/`↓`
-  select an item in the focused panel (or scroll Output when it is focused);
-  `←`/`→` switch between the module and target selectors in the context bar;
-  `enter` opens the inline module or target list there or runs the focused
-  panel's action; `PgUp`/`PgDn` page through the focused panel and
-  `Home`/`End` jump to its start or end.
-- `r`, `b`, `s` work from anywhere and act using the selection in the matching
-  panel: `s` starts Sync and `b` starts Build for the selected target when
-  ready; `r` starts Run for the selected device or AVD, or explains why it
-  cannot.
-- `d` works from anywhere and refreshes the selected target's dependencies with
-  Gradle `--refresh-dependencies`, using the Sync pipeline and the Sync panel.
-- `e` toggles the Setup view.
-- `R` refreshes the focused panel: Run refreshes devices and AVDs (shown as
-  `R devices` in the footer only while Run is focused), Setup rechecks the
-  environment.
-- `l` toggles the Output panel full-screen.
-- `u` copies the update command to the clipboard and prints it to Output when
-  a newer release is available; otherwise it does nothing.
-- `esc` closes a full-screen view or cancels a running task.
-- `q` quits, but only while no task is running; during a task `q` is ignored.
-- Default focus on launch is the Run panel.
+| Key | Action |
+|-----|--------|
+| `s` | Sync the selected target |
+| `b` | Build the selected target |
+| `r` | Run the selected target |
+| `d` | Refresh the selected target's dependencies |
+| `t` | Open or close the target drawer |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment |
+| `e` | Open or close Environment details |
+| `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
+| `u` | Copy the update command when an update is available |
+| `esc` | Cancel a running task, close full-screen Output, close a drawer or Environment, or stop a running desktop app |
+| `q` | Quit while idle; ignored while a task runs |
+| `ctrl+c` | Cancel a running task; quit while idle |
 
-While a task runs, all action keys are ignored; Output scrolling and toggling
-fullscreen stay available, and `esc` / `ctrl+c` cancels the task.
-If Run has exactly one online device, it is selected by default, so a single `r`
-launches immediately.
+- There is no focus cycle and no permanent panel focus. `tab`, `shift+tab` and
+  `enter` on actions are removed; `enter` only confirms the highlighted row in
+  a drawer.
+- `↑`/`↓` move a drawer selection (with `PgUp`/`PgDn`/`Home`/`End` paging and
+  jumping). Without a drawer, arrow and paging keys scroll Output; in
+  Environment they scroll the checklist. Drawers and Environment scroll their
+  own content first, and Output keeps its scroll position when a drawer opens
+  or closes.
+- While a task runs, action keys, drawers and Environment are locked. Output
+  scrolling, full-screen Output and cancellation stay available.
+- `esc` resolves in this order: close full-screen Output, close the open
+  drawer or Environment, stop a running desktop app. During a running task it
+  cancels the task instead.
+- Unavailable actions set the readiness blocker instead of starting; `d` before
+  discovery explains that Sync must discover the project first.
+- With one ready Android device, Run launches immediately and readiness names
+  that device. With several ready devices or no valid manual selection, Run
+  opens the device drawer; selecting a ready device there makes it the manual
+  selection and closes the drawer. Selecting a stopped AVD starts it immediately.
+  `R` always opens the device drawer to refresh and change the selection. For a
+  desktop target `R` and the device drawer are inert and no Android controls
+  are shown.
 
 ## Execution model
 
@@ -147,13 +199,15 @@ launches immediately.
 - Subprocesses stream stdout/stderr line by line into Output through Bubble Tea
   messages. Gradle runs with `--console=plain`.
 - Cancelling kills the whole process group so no child processes survive.
-- Success is shown briefly in the action panel; failure shows a short reason in
-  the panel and the full log in Output (expandable).
+- Success collapses Output to its compact tail unless the user scrolled away;
+  failure and cancellation keep Output expanded with the full log. Short
+  failure reasons appear in readiness and the action tile.
 - Long-lived helper processes (Gradle runs, `adb track-devices`, desktop apps)
   follow the same pattern: start in a `tea.Cmd`, stream updates as messages,
   restart on failure. A desktop app keeps running after its launch task
-  completes and is stopped explicitly.
-- Sync, Build and Run results are remembered per target in-session only.
+  completes, does not block other tasks, and is stopped explicitly.
+- Sync, Build, Run and Refresh results are remembered per target in-session
+  only.
 
 ## Preconditions and tool resolution
 
@@ -174,7 +228,7 @@ Readiness is evaluated per action, not globally:
   state and explains what is missing.
 - **Android SDK** is resolved from `local.properties` (`sdk.dir`), then
   `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then the platform default
-  (`~/Library/Android/sdk` on macOS). The chosen source is shown in Setup.
+  (`~/Library/Android/sdk` on macOS). The chosen source is shown in Environment.
 - **`adb` and `emulator`** are taken from the resolved SDK first, then from `PATH`,
   so their version matches the SDK.
 - **JDK** is resolved from `JAVA_HOME`, then `java` from `PATH`. Using Android
