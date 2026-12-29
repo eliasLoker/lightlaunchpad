@@ -81,13 +81,14 @@ func spinnerTickCmd() tea.Cmd {
 	})
 }
 
-func startSyncCmd(p panel, report android.Report, dir string, target project.Target) tea.Cmd {
+func startSyncCmd(p panel, report android.Report, dir string, target project.Target, refreshDependencies bool) tea.Cmd {
 	return func() tea.Msg {
 		run, err := sync.Start(sync.Options{
-			Dir:         dir,
-			GradlewPath: report.GradlewPath,
-			Env:         android.GradleEnv(report, os.Environ()),
-			Target:      target,
+			Dir:                 dir,
+			GradlewPath:         report.GradlewPath,
+			Env:                 android.GradleEnv(report, os.Environ()),
+			Target:              target,
+			RefreshDependencies: refreshDependencies,
 		})
 		if err != nil {
 			log.Printf("start %s failed: %v", actionName(p), err)
@@ -190,7 +191,15 @@ func (m Model) gradleReady(platform project.Platform) (bool, string) {
 }
 
 func (m *Model) startSync() tea.Cmd {
-	if !m.envChecked {
+	return m.startSyncTask(false)
+}
+
+func (m *Model) startRefreshDependencies() tea.Cmd {
+	return m.startSyncTask(true)
+}
+
+func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
+	if !m.envChecked || m.running {
 		return nil
 	}
 	target := m.selection
@@ -213,6 +222,7 @@ func (m *Model) startSync() tea.Cmd {
 	m.pickerOpen = false
 	m.syncScroll = 0
 	m.taskPanel = panelSync
+	m.syncRefresh = refreshDependencies
 	m.syncRun = nil
 	m.buildRun = nil
 	m.cancelRequested = false
@@ -225,10 +235,14 @@ func (m *Model) startSync() tea.Cmd {
 		status: actionRunning,
 		phases: initialPhaseResults(),
 	}
-	m.output = []string{"$ ./gradlew llpSync --console=plain"}
+	command := "$ ./gradlew llpSync --console=plain"
+	if refreshDependencies {
+		command += " --refresh-dependencies"
+	}
+	m.output = []string{command}
 	m.outputScroll = 0
 	m.outputFollow = true
-	return tea.Batch(startSyncCmd(panelSync, m.report, m.projectDir, target), spinnerTickCmd())
+	return tea.Batch(startSyncCmd(panelSync, m.report, m.projectDir, target, refreshDependencies), spinnerTickCmd())
 }
 
 func (m *Model) cancelTask() tea.Cmd {
@@ -354,6 +368,8 @@ func (m *Model) finishSync(res sync.Result) {
 	m.syncRun = nil
 	m.cancelRequested = false
 	m.syncScroll = 0
+	refreshed := p == panelSync && m.syncRefresh
+	m.syncRefresh = false
 	log.Printf("task %s finished: exit=%d canceled=%v noTarget=%v duration=%v err=%v", actionName(p), res.ExitCode, res.Canceled, res.NoTarget, res.Duration, res.Err)
 
 	if len(res.Model.Modules) > 0 {
@@ -411,7 +427,11 @@ func (m *Model) finishSync(res sync.Result) {
 		state.summary = reason
 	default:
 		state.status = actionSuccess
-		state.summary = "Synced · " + shortDuration(res.Duration)
+		summary := "Synced"
+		if refreshed {
+			summary = "Dependencies refreshed"
+		}
+		state.summary = summary + " · " + shortDuration(res.Duration)
 	}
 	if m.targetStates == nil {
 		m.targetStates = map[targetKey]*targetState{}
@@ -438,6 +458,7 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 	}
 	m.running = false
 	m.syncRun = nil
+	m.syncRefresh = false
 	m.cancelRequested = false
 	m.syncScroll = 0
 	summary := msg.err.Error()

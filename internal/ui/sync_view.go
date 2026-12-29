@@ -114,7 +114,11 @@ func syncPanelLines(m Model) []string {
 	}
 	if m.running && m.taskPanel == panelSync {
 		frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
-		lines = append(lines, AccentText.Render(frame+" Syncing…"))
+		label := "Syncing…"
+		if m.syncRefresh {
+			label = "Refreshing dependencies…"
+		}
+		lines = append(lines, AccentText.Render(frame+" "+label))
 		return lines
 	}
 	if state == nil || state.status == actionIdle {

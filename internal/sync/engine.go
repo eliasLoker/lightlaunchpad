@@ -17,10 +17,11 @@ import (
 var initScript []byte
 
 type Options struct {
-	Dir         string
-	GradlewPath string
-	Env         []string
-	Target      project.Target
+	Dir                 string
+	GradlewPath         string
+	Env                 []string
+	Target              project.Target
+	RefreshDependencies bool
 }
 
 type Run struct {
@@ -57,7 +58,7 @@ func Start(options Options) (*Run, error) {
 	session, err := runner.Start(runner.Spec{
 		Name: "Sync",
 		Path: options.GradlewPath,
-		Args: invocationArgs(scriptPath, target),
+		Args: invocationArgs(scriptPath, target, options.RefreshDependencies),
 		Dir:  options.Dir,
 		Env:  options.Env,
 	})
@@ -78,15 +79,18 @@ func Start(options Options) (*Run, error) {
 	return run, nil
 }
 
-func invocationArgs(scriptPath string, target project.Target) []string {
-	return []string{
-		"--console=plain",
-		"--init-script", scriptPath,
-		"-PllpModule=" + target.Module,
-		"-PllpPlatform=" + platformProperty(target.Platform),
-		"-PllpVariant=" + target.Variant,
-		"llpSync",
+func invocationArgs(scriptPath string, target project.Target, refreshDependencies bool) []string {
+	args := []string{"--console=plain"}
+	if refreshDependencies {
+		args = append(args, "--refresh-dependencies")
 	}
+	return append(args,
+		"--init-script", scriptPath,
+		"-PllpModule="+target.Module,
+		"-PllpPlatform="+platformProperty(target.Platform),
+		"-PllpVariant="+target.Variant,
+		"llpSync",
+	)
 }
 
 func platformProperty(platform project.Platform) string {

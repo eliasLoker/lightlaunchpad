@@ -58,6 +58,12 @@ deferred work lives in [backlog.md](backlog.md).
   session is shown as `Sync needed`.
 - Sync is not a hard gate for Build and Run: those actions may resolve
   dependencies themselves later.
+- Refresh dependencies (`d`) runs the same pipeline for the selected target
+  with Gradle `--refresh-dependencies`, so changing and dynamic dependency
+  versions are re-resolved instead of served from Gradle's cache. It uses the
+  same preconditions, phases, output and cancellation as Sync; success is shown
+  as `Dependencies refreshed · <duration>`. Other targets keep their session
+  state.
 
 ## Sync phases
 
@@ -173,6 +179,8 @@ them in Output. Regular Gradle output still streams into Output.
   variants; Setup lists environment checks and all modules with kinds.
 - Sync of the selected target resolves its dependencies, streams output,
   cancels cleanly, and reports the failing phase with the log in Output.
+- `d` runs the selected target's sync with `--refresh-dependencies`, shows
+  `Dependencies refreshed · <duration>`, and stays available from the footer.
 - A second Android app module is not resolved while syncing the first one.
 - Switching module or variant shows the correct per-target status and
   `Sync needed` for targets not synced in this session.

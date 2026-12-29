@@ -168,13 +168,29 @@ func TestEmbeddedInitScriptRefinesDesktopDetection(t *testing.T) {
 }
 
 func TestInvocationArgs(t *testing.T) {
-	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
+	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}, false)
 	want := []string{
 		"--console=plain",
 		"--init-script", "/tmp/init.gradle",
 		"-PllpModule=:app",
 		"-PllpPlatform=android",
 		"-PllpVariant=debug",
+		"llpSync",
+	}
+	if strings.Join(args, "|") != strings.Join(want, "|") {
+		t.Errorf("args = %q, want %q", args, want)
+	}
+}
+
+func TestInvocationArgsRefreshDependencies(t *testing.T) {
+	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformDesktop}, true)
+	want := []string{
+		"--console=plain",
+		"--refresh-dependencies",
+		"--init-script", "/tmp/init.gradle",
+		"-PllpModule=:app",
+		"-PllpPlatform=desktop",
+		"-PllpVariant=",
 		"llpSync",
 	}
 	if strings.Join(args, "|") != strings.Join(want, "|") {

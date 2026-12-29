@@ -24,9 +24,10 @@ v1 product is complete and consists of:
 - **Sync** — one Gradle invocation driven by a generated init script for the
   selected target: configure the project, discover modules, discover variants
   and resolve Android or desktop dependencies; phase progress, per-target sync
-  state, `Sync needed` after target changes and failure attribution; Setup view
-  (`e`) with the environment checklist and module table; project files are
-  never modified.
+  state, `Sync needed` after target changes and failure attribution; Refresh
+  dependencies (`d`) with Gradle `--refresh-dependencies`; Setup view (`e`)
+  with the environment checklist and module table; project files are never
+  modified.
 - **Build** — assemble the selected Android application module and variant
   with `./gradlew :<module>:assemble<Variant> --console=plain`, or compile the
   JVM artifact of a desktop target; output in the Output panel, last outcome

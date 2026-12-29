@@ -125,6 +125,7 @@ type Model struct {
 
 	running         bool
 	taskPanel       panel
+	syncRefresh     bool
 	syncRun         *sync.Run
 	buildRun        *build.Run
 	runRun          *run.Run
@@ -305,6 +306,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "s":
 		m.focus = areaSync
 		return m, m.startAction(panelSync)
+	case "d":
+		m.focus = areaSync
+		return m, m.startRefreshDependencies()
 	case "e":
 		m.setupOpen = true
 		m.setupScroll = 0

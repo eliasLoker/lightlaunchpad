@@ -26,6 +26,9 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 These are deliberate trade-offs of v1, not planned work:
 
 - No config file: selections and results are kept in session only.
+- Gradle file changes are not watched: adding a module or variant requires Sync
+  (or Refresh dependencies) to rediscover the project; existing targets pick up
+  dependency changes on the next Build, Run or Refresh dependencies.
 - Startup checks do not run Gradle; discovery and dependency resolution happen
   only inside Sync.
 - Project files are never modified; the sync init script lives in a temporary

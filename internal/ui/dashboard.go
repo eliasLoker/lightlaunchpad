@@ -170,25 +170,40 @@ func (m Model) footerHints(width int) []hint {
 		return hints
 	}
 
-	base := []hint{{"s", "sync"}, {"b", "build"}, {"r", "run"}}
+	base := []hint{{"s", "sync"}, {"d", "refresh deps"}, {"b", "build"}, {"r", "run"}}
 	if m.desktopRunning() {
 		base = append(base, hint{"esc", "stop app"})
 	}
-	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"e", "setup"}, {"l", "output"}, {"R", "refresh"}}
+	extras := []hint{{"tab", "focus"}, {"↑↓", "select"}, {"l", "output"}, {"e", "setup"}}
 	if m.focus == areaOutput {
-		extras = []hint{{"tab", "focus"}, {"pgup/pgdn", "scroll"}, {"e", "setup"}, {"l", "output"}, {"R", "refresh"}}
+		extras = []hint{{"tab", "focus"}, {"pgup/pgdn", "scroll"}, {"l", "output"}, {"e", "setup"}}
+	}
+	if m.focus == areaRun {
+		extras = append(extras, hint{"R", "devices"})
 	}
 	quit := hint{"q", "quit"}
 
 	for {
 		candidate := append(append(append([]hint{}, base...), extras...), quit)
-		if hintsWidth(candidate) <= width || len(extras) == 0 {
-			if hintsWidth(candidate) <= width {
-				return candidate
-			}
-			return candidate[:len(candidate)-1]
+		if hintsWidth(candidate) <= width {
+			return candidate
 		}
-		extras = extras[:len(extras)-1]
+		if len(extras) > 0 {
+			extras = extras[:len(extras)-1]
+			continue
+		}
+		compact := make([]hint, 0, len(base))
+		for _, h := range base {
+			if h.key == "d" {
+				continue
+			}
+			compact = append(compact, h)
+		}
+		candidate = append(compact, quit)
+		if hintsWidth(candidate) <= width {
+			return candidate
+		}
+		return candidate[:len(candidate)-1]
 	}
 }
 

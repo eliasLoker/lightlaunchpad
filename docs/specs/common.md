@@ -46,7 +46,7 @@ environment handling. Feature specs build on this document.
 │ > :app:dependencies                                                  │
 │ BUILD SUCCESSFUL in 4s                                               │
 └──────────────────────────────────────────────────────────────────────┘
- s sync  b build  r run  e setup  tab focus  ↑↓ select  l output  q quit
+ s sync  d refresh deps  b build  r run  e setup  tab focus  ↑↓ select  l output  q quit
 ```
 
 - **Header** — three lines matching the Android mark rows: app name, version, path
@@ -81,7 +81,9 @@ environment handling. Feature specs build on this document.
 - **Footer** — one centered line of context-sensitive key hints at the very
   bottom. Keys are accented, labels muted, hints change with the active context
   (selection, running task, picker-free dashboard). During a running task
-  `esc cancel` is shown. Colors come from `theme.go`.
+  `esc cancel` is shown. Colors come from `theme.go`. The dashboard footer
+  shows `d refresh deps` after `s sync` and drops it only when the terminal is
+  too narrow for even the core action hints.
 - On narrow terminals the action panels stack vertically, the context bar
   keeps the Setup summary visible while truncating the target text, and Setup
   switches its module table to compact rows. When content does not fit, panels
@@ -112,9 +114,12 @@ panel so it cannot shift or overwrite neighboring panels.
   panel: `s` starts Sync and `b` starts Build for the selected target when
   ready; `r` starts Run for the selected device or AVD, or explains why it
   cannot.
+- `d` works from anywhere and refreshes the selected target's dependencies with
+  Gradle `--refresh-dependencies`, using the Sync pipeline and the Sync panel.
 - `e` toggles the Setup view.
-- `R` refreshes the focused panel: Run refreshes devices and AVDs, Setup
-  rechecks the environment.
+- `R` refreshes the focused panel: Run refreshes devices and AVDs (shown as
+  `R devices` in the footer only while Run is focused), Setup rechecks the
+  environment.
 - `l` toggles the Output panel full-screen.
 - `esc` closes a full-screen view or cancels a running task.
 - `q` quits, but only while no task is running; during a task `q` is ignored.

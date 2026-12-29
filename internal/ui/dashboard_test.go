@@ -103,14 +103,40 @@ func TestFooterHintsFit(t *testing.T) {
 			t.Errorf("width %d: quit hint must always be present", width)
 		}
 	}
-	var hasOutput bool
+	var hasOutput, hasRefreshDeps bool
 	for _, h := range m.footerHints(80) {
 		if h.key == "l" && h.label == "output" {
 			hasOutput = true
 		}
+		if h.key == "d" && h.label == "refresh deps" {
+			hasRefreshDeps = true
+		}
 	}
 	if !hasOutput {
 		t.Error("80-column footer should keep the output hint")
+	}
+	if !hasRefreshDeps {
+		t.Error("80-column footer should keep the refresh deps hint")
+	}
+
+	var hasDevices bool
+	for _, h := range m.footerHints(120) {
+		if h.key == "R" && h.label == "devices" {
+			hasDevices = true
+		}
+		if h.key == "R" && h.label == "refresh" {
+			t.Error("dashboard footer should not label R as refresh")
+		}
+	}
+	if !hasDevices {
+		t.Error("Run-focused footer should show the devices refresh hint")
+	}
+
+	m.focus = areaOutput
+	for _, h := range m.footerHints(120) {
+		if h.key == "R" {
+			t.Error("R hint should not be shown when another panel is focused")
+		}
 	}
 
 	m.focus = areaOutput

@@ -305,6 +305,44 @@ func TestStartSyncLocksActionsWhileRunning(t *testing.T) {
 	}
 }
 
+func TestRefreshDependenciesStartsSyncWithRefreshFlag(t *testing.T) {
+	m := dashboardModel()
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+
+	next, cmd := m.Update(key("d"))
+	m = next.(Model)
+	if !m.running || cmd == nil {
+		t.Fatal("refresh dependencies should start")
+	}
+	if m.focus != areaSync || !m.syncRefresh {
+		t.Errorf("focus = %v, syncRefresh = %v", m.focus, m.syncRefresh)
+	}
+	wantCommand := "$ ./gradlew llpSync --console=plain --refresh-dependencies"
+	if len(m.output) != 1 || m.output[0] != wantCommand {
+		t.Errorf("output = %q, want %q", m.output, wantCommand)
+	}
+	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Refreshing dependencies…") {
+		t.Errorf("sync panel should show refresh progress:\n%s", text)
+	}
+
+	m.syncRun = &sync.Run{}
+	done := sync.Result{
+		Succeeded: true,
+		Duration:  1500 * time.Millisecond,
+		Target:    project.Target{Module: ":app", Variant: "Debug"},
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &done}, ok: true})
+	m = next.(Model)
+	state := m.targetStates[keyForSelection(m.selection)]
+	if state == nil || state.status != actionSuccess || state.summary != "Dependencies refreshed · 1.5s" {
+		t.Errorf("sync state = %+v", state)
+	}
+	if m.syncRefresh {
+		t.Error("syncRefresh should be reset after the task")
+	}
+}
+
 func TestTaskEventsUpdateOutputAndFinish(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})
