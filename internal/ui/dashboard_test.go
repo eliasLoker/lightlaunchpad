@@ -60,6 +60,13 @@ func TestDashboardFillsTerminal(t *testing.T) {
 	}
 }
 
+func TestDashboardFitsTinyHeights(t *testing.T) {
+	for _, size := range [][2]int{{40, 6}, {20, 5}, {20, 4}, {20, 3}} {
+		content := renderDashboard(dashboardModel(), size[0], size[1])
+		assertScreenSize(t, content, size[0], size[1])
+	}
+}
+
 func TestDashboardDefaultSize(t *testing.T) {
 	m := dashboardModel()
 	content := m.View().Content

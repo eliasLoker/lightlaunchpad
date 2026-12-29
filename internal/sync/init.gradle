@@ -63,18 +63,30 @@ gradle.rootProject { root ->
 
             emit([type: "phase", phase: "configure", status: "done"])
 
+            def moduleKind = { candidate ->
+                if (candidate.plugins.hasPlugin("com.android.application")) {
+                    return "android_app"
+                }
+                if (candidate.plugins.hasPlugin("com.android.library") ||
+                    candidate.plugins.hasPlugin("com.android.kotlin.multiplatform.library")) {
+                    return "android_library"
+                }
+                if (candidate.plugins.hasPlugin("com.android.dynamic-feature")) {
+                    return "android_dynamic_feature"
+                }
+                if (candidate.plugins.hasPlugin("application")) {
+                    return "desktop_app"
+                }
+                if (candidate.plugins.hasPlugin("org.jetbrains.compose") &&
+                    candidate.tasks.names.contains("unpackDefaultComposeDesktopJvmApplicationResources")) {
+                    return "desktop_app"
+                }
+                return "other"
+            }
+
             runPhase("discover_modules", {
                 root.allprojects.toList().sort { it.path }.each { candidate ->
-                    def kind = "other"
-                    if (candidate.plugins.hasPlugin("com.android.application")) {
-                        kind = "android_app"
-                    } else if (candidate.plugins.hasPlugin("com.android.library")) {
-                        kind = "android_library"
-                    } else if (candidate.plugins.hasPlugin("com.android.dynamic-feature")) {
-                        kind = "android_dynamic_feature"
-                    } else if (candidate.plugins.hasPlugin("application") || candidate.plugins.hasPlugin("org.jetbrains.compose")) {
-                        kind = "desktop_app"
-                    }
+                    def kind = moduleKind(candidate)
                     if (candidate.path == ":" && kind == "other") {
                         return
                     }

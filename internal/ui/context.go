@@ -125,11 +125,23 @@ func (m Model) contextLine(width int) string {
 		Fill.Render("  ·  ") +
 		variantStyle.Render(m.contextVariantText()) + Hint.Render(" ▾")
 	right := m.setupSummary()
-	gap := width - lipgloss.Width(left) - lipgloss.Width(right)
+	if width <= 0 {
+		return ""
+	}
+	rightWidth := lipgloss.Width(right)
+	if rightWidth >= width {
+		return fitLine(right, width)
+	}
+	leftWidth := width - rightWidth - 1
+	var leftPart string
+	if leftWidth > 0 {
+		leftPart = Fill.MaxWidth(leftWidth).Render(left)
+	}
+	gap := width - lipgloss.Width(leftPart) - rightWidth
 	if gap < 1 {
 		gap = 1
 	}
-	line := left + Fill.Render(strings.Repeat(" ", gap)) + right
+	line := leftPart + Fill.Render(strings.Repeat(" ", gap)) + right
 	return fitLine(line, width)
 }
 

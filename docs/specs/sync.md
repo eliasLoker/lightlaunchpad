@@ -31,6 +31,9 @@ Feature spec for the full Sync action. Shared UI and interaction rules live in
 - Modules of every kind are part of the project model and are shown in Setup.
 - Library modules are never selectable as a target. They are included
   transitively when the selected Android variant is resolved.
+- Android KMP library modules count as `AndroidLibrary`. `DesktopApp` requires a
+  JVM application or a configured Compose Desktop application; applying a
+  Compose or multiplatform plugin alone does not make a module desktop.
 
 ## Selection and session state
 
@@ -122,8 +125,9 @@ them in Output. Regular Gradle output still streams into Output.
 - **Environment** — `settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`,
   `emulator`, with source and fix hint, using the resolution rules in
   `common.md`.
-- **Modules** — module path, kind, variants for Android modules (`—` otherwise)
-  and sync status of the selected target.
+- **Modules** — module path, kind, variants for Android application modules
+  (`—` otherwise) and sync status of the selected target. On narrow terminals
+  the table switches to compact per-module rows with wrapped variant lists.
 - The environment checklist moves out of the Sync panel into this view. The
   context bar keeps only the compact summary.
 

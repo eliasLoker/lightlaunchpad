@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
@@ -402,6 +403,91 @@ func TestLongOutputFullscreenDoesNotWrap(t *testing.T) {
 	m.output = []string{strings.Repeat("word ", 300), "tab\there"}
 	m.outputFullscreen = true
 	for _, size := range [][2]int{{80, 24}, {40, 20}, {20, 10}} {
+		content := renderDashboard(m, size[0], size[1])
+		assertScreenSize(t, content, size[0], size[1])
+	}
+}
+
+func narrowProjectModel() project.Model {
+	return project.NewModel([]project.Module{
+		project.NewModule(":feature:very-long-module-name", "very-long-module-name", project.KindAndroidApp,
+			project.Variant{Name: "freeDebug"},
+			project.Variant{Name: "freeRelease"},
+			project.Variant{Name: "paidDebug"},
+			project.Variant{Name: "paidRelease"},
+		),
+		project.NewModule(":lib", "lib", project.KindAndroidLibrary),
+		project.NewModule(":desktop", "desktop", project.KindDesktopApp),
+	})
+}
+
+func TestNarrowContextKeepsSetupSummary(t *testing.T) {
+	m := dashboardModel()
+	m.applyDiscoveredModel(narrowProjectModel())
+	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	report := readyReport()
+	report.Checks[1].OK = false
+	next, _ := m.Update(envMsg{report: report})
+	m = next.(Model)
+
+	for _, width := range []int{80, 60, 40, 30, 20} {
+		line := plain(m.contextLine(width))
+		if got := lipgloss.Width(line); got != width {
+			t.Errorf("width %d: context width = %d", width, got)
+		}
+		if !strings.Contains(line, "Setup ✗ 1") {
+			t.Errorf("width %d: setup summary missing: %q", width, line)
+		}
+		content := renderDashboard(m, width, 16)
+		assertScreenSize(t, content, width, 16)
+	}
+}
+
+func TestNarrowSetupUsesCompactModuleRows(t *testing.T) {
+	m := dashboardModel()
+	m.applyDiscoveredModel(narrowProjectModel())
+	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
+
+	for _, size := range [][2]int{{80, 24}, {60, 24}, {50, 20}, {40, 20}, {30, 12}} {
+		content := renderDashboard(m, size[0], size[1])
+		assertScreenSize(t, content, size[0], size[1])
+	}
+
+	text := plain(renderDashboard(m, 50, 24))
+	for _, want := range []string{
+		":feature:very-long-module-name",
+		"Android app",
+		"Sync needed",
+		"Variants:",
+		"FreeDebug",
+		"PaidRelease",
+		":desktop",
+		"Desktop app",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("narrow setup missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestNarrowPickerStaysInBounds(t *testing.T) {
+	m := dashboardModel()
+	m.applyDiscoveredModel(narrowProjectModel())
+	m.selection = project.Selection{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	m.focus = areaContext
+	m.contextColumn = contextColumnVariant
+	next, _ = m.Update(specialKey(tea.KeyEnter))
+	m = next.(Model)
+	if !m.pickerOpen {
+		t.Fatal("picker should open")
+	}
+	for _, size := range [][2]int{{60, 24}, {40, 20}, {30, 12}, {20, 8}} {
 		content := renderDashboard(m, size[0], size[1])
 		assertScreenSize(t, content, size[0], size[1])
 	}

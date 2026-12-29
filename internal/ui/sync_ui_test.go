@@ -189,6 +189,63 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	}
 }
 
+func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
+	model := project.NewModel([]project.Module{
+		project.NewModule(":app", "app", project.KindAndroidApp,
+			project.Variant{Name: "freeDebug"},
+			project.Variant{Name: "freeRelease"},
+			project.Variant{Name: "paidDebug"},
+			project.Variant{Name: "paidRelease"},
+		),
+		project.NewModule(":wear", "wear", project.KindAndroidApp,
+			project.Variant{Name: "qaDebug"},
+			project.Variant{Name: "qaRelease"},
+		),
+	})
+	m := dashboardModel()
+	m.applyDiscoveredModel(model)
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+
+	if m.selection.Module != ":app" || m.selection.Variant != "freeDebug" {
+		t.Fatalf("default flavored selection = %+v", m.selection)
+	}
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"app (Android)", "FreeDebug", "Sync needed"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("dashboard missing %q:\n%s", want, text)
+		}
+	}
+
+	m.targetStates[keyForSelection(m.selection)] = &targetState{
+		status:  actionSuccess,
+		summary: "Synced · 1s",
+		phases:  initialPhaseResults(),
+	}
+	m.selection = project.Selection{Module: ":app", Variant: "paidDebug"}
+	text = plain(strings.Join(syncPanelLines(m), "\n"))
+	if !strings.Contains(text, "Sync needed") || strings.Contains(text, "Synced") {
+		t.Errorf("paidDebug should need sync:\n%s", text)
+	}
+	if got := plain(m.contextLine(120)); !strings.Contains(got, "PaidDebug") {
+		t.Errorf("context line should show flavored variant: %q", got)
+	}
+
+	m.selection = project.Selection{Module: ":app", Variant: "freeDebug"}
+	if text := plain(strings.Join(syncPanelLines(m), "\n")); !strings.Contains(text, "Synced · 1s") {
+		t.Errorf("freeDebug should keep status:\n%s", text)
+	}
+
+	next, _ = m.Update(key("e"))
+	m = next.(Model)
+	setup := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"FreeDebug", "FreeRelease", "PaidDebug", "PaidRelease", "QaDebug", "QaRelease"} {
+		if !strings.Contains(setup, want) {
+			t.Errorf("setup missing flavored variant %q:\n%s", want, setup)
+		}
+	}
+}
+
 func TestSyncEventsStreamPhasesAndModel(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})

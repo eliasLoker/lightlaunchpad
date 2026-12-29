@@ -91,13 +91,20 @@ func panelInnerH(height int) int {
 }
 
 func renderDashboard(m Model, w, h int) string {
-	header := renderHeader(m, w)
-	footer := renderFooter(m, w)
-	contextHeight := m.contextHeightFor(h)
-	bodyHeight := max(h-headerHeight-1-contextHeight, 1)
-	context := m.renderContext(w, h)
-	body := renderBody(m, w, bodyHeight)
-	return header + "\n" + context + "\n" + body + "\n" + footer
+	if h <= 0 {
+		return ""
+	}
+	parts := []string{renderHeader(m, w), m.renderContext(w, h)}
+	bodyHeight := m.bodyHeightFor(h)
+	if bodyHeight > 0 {
+		parts = append(parts, renderBody(m, w, bodyHeight))
+	}
+	parts = append(parts, renderFooter(m, w))
+	lines := strings.Split(strings.Join(parts, "\n"), "\n")
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func renderHeader(m Model, w int) string {

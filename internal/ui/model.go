@@ -372,7 +372,7 @@ func (m Model) screenSize() (int, int) {
 }
 
 func (m Model) bodyHeightFor(h int) int {
-	return max(h-headerHeight-1-m.contextHeightFor(h), 1)
+	return max(h-headerHeight-1-m.contextHeightFor(h), 0)
 }
 
 func (m Model) layout() bodyLayout {

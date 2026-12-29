@@ -46,8 +46,8 @@ Acceptance:
 
 ## Milestone 2 — Full Sync
 
-Status: in progress. Project model, sync engine and Sync UI are implemented;
-edge cases remain. Spec: [sync.md](sync.md).
+Status: complete. Project model, sync engine, Sync UI and edge cases are
+implemented. Spec: [sync.md](sync.md).
 
 Deliverables:
 
@@ -76,8 +76,9 @@ Subtasks:
 2. **Sync UI** — done. Context bar, Setup view, phase-based Sync panel,
    per-target sync state, Build/Run placeholders adapted to the shared target,
    spec updates.
-3. **Edge cases** — multiple Android apps, flavors, desktop detection,
-   narrow terminals, cancellation at each phase.
+3. **Edge cases** — done. Multiple Android apps, flavors, refined desktop
+   detection (including Android KMP libraries and Compose Desktop applications),
+   responsive narrow-terminal rendering, cancellation coverage for each phase.
 
 Acceptance:
 

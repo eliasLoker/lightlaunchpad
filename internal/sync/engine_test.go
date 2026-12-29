@@ -148,10 +148,22 @@ func TestEmbeddedInitScriptMatchesProtocol(t *testing.T) {
 		"compileClasspath",
 		"runtimeConfiguration",
 		`"com.android.application"`,
+		`"com.android.kotlin.multiplatform.library"`,
+		`unpackDefaultComposeDesktopJvmApplicationResources`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("init script is missing %q", want)
 		}
+	}
+}
+
+func TestEmbeddedInitScriptRefinesDesktopDetection(t *testing.T) {
+	script := string(initScript)
+	if strings.Contains(script, `candidate.plugins.hasPlugin("application") || candidate.plugins.hasPlugin("org.jetbrains.compose")`) {
+		t.Error("compose plugin alone must not classify a module as desktop")
+	}
+	if !strings.Contains(script, `candidate.plugins.hasPlugin("org.jetbrains.compose")`) {
+		t.Error("compose desktop detection should still check the compose plugin")
 	}
 }
 
@@ -246,6 +258,179 @@ func TestRunSuccessParsesMarkersAndModel(t *testing.T) {
 	}
 	if _, err := os.Stat(run.tempDir); !os.IsNotExist(err) {
 		t.Errorf("temp directory still exists: %v", err)
+	}
+}
+
+func TestRunDiscoversMultipleAppsAndFlavors(t *testing.T) {
+	lines := []string{
+		payload(t, map[string]any{"type": "phase", "phase": "configure", "status": "done"}),
+		payload(t, map[string]any{"type": "phase", "phase": "discover_modules", "status": "started"}),
+		payload(t, map[string]any{
+			"type": "modules",
+			"modules": []map[string]any{
+				{"path": ":app", "name": "app", "kind": "android_app"},
+				{"path": ":wear", "name": "wear", "kind": "android_app"},
+				{"path": ":lib", "name": "lib", "kind": "android_library"},
+				{"path": ":desktop", "name": "desktop", "kind": "desktop_app"},
+			},
+		}),
+		payload(t, map[string]any{"type": "phase", "phase": "discover_modules", "status": "done", "count": 4}),
+		payload(t, map[string]any{"type": "phase", "phase": "discover_variants", "status": "started"}),
+		payload(t, map[string]any{
+			"type": "variants",
+			"variants": []map[string]any{
+				{"module": ":app", "variants": []string{"freeDebug", "freeRelease", "paidDebug", "paidRelease"}},
+				{"module": ":wear", "variants": []string{"qaDebug", "qaRelease"}},
+			},
+		}),
+		payload(t, map[string]any{"type": "phase", "phase": "discover_variants", "status": "done", "count": 6}),
+		payload(t, map[string]any{"type": "target", "module": ":app", "variant": "freeDebug"}),
+		payload(t, map[string]any{"type": "phase", "phase": "resolve_dependencies", "status": "started"}),
+		payload(t, map[string]any{"type": "phase", "phase": "resolve_dependencies", "status": "done"}),
+	}
+	path := writeGradlew(t, lines, 0)
+	run := startRun(t, path, project.Selection{Module: ":app", Variant: "freeDebug"})
+
+	_, result := collectRun(t, run)
+	if !result.Succeeded || result.FailedPhase != "" {
+		t.Fatalf("result = %+v", result)
+	}
+	if result.Target != (project.Selection{Module: ":app", Variant: "freeDebug"}) {
+		t.Errorf("target = %+v", result.Target)
+	}
+	app, ok := result.Model.Module(":app")
+	if !ok || len(app.Variants) != 4 || app.Variants[0].Name != "freeDebug" {
+		t.Errorf("app module = %+v", app)
+	}
+	wear, ok := result.Model.Module(":wear")
+	if !ok || len(wear.Variants) != 2 || wear.Variants[0].Name != "qaDebug" {
+		t.Errorf("wear module = %+v", wear)
+	}
+	desktop, ok := result.Model.Module(":desktop")
+	if !ok || desktop.Kind != project.KindDesktopApp || !desktop.Capabilities.Launchable || len(desktop.Variants) != 0 {
+		t.Errorf("desktop module = %+v", desktop)
+	}
+	lib, ok := result.Model.Module(":lib")
+	if !ok || lib.Capabilities.Launchable || len(lib.Variants) != 0 {
+		t.Errorf("library module = %+v", lib)
+	}
+	if result.Phases[2].Count != 6 {
+		t.Errorf("variant count = %d", result.Phases[2].Count)
+	}
+}
+
+func TestRunCancelDuringEachPhase(t *testing.T) {
+	tests := []struct {
+		name    string
+		phase   Phase
+		markers []string
+	}{
+		{
+			name:  "configure",
+			phase: PhaseConfigure,
+		},
+		{
+			name:  "discover modules",
+			phase: PhaseDiscoverModules,
+			markers: []string{
+				payload(t, map[string]any{"type": "phase", "phase": "configure", "status": "done"}),
+				payload(t, map[string]any{"type": "phase", "phase": "discover_modules", "status": "started"}),
+			},
+		},
+		{
+			name:  "discover variants",
+			phase: PhaseDiscoverVariants,
+			markers: []string{
+				payload(t, map[string]any{"type": "phase", "phase": "configure", "status": "done"}),
+				payload(t, map[string]any{"type": "phase", "phase": "discover_modules", "status": "started"}),
+				payload(t, map[string]any{
+					"type": "modules",
+					"modules": []map[string]any{
+						{"path": ":app", "name": "app", "kind": "android_app"},
+					},
+				}),
+				payload(t, map[string]any{"type": "phase", "phase": "discover_modules", "status": "done", "count": 1}),
+				payload(t, map[string]any{"type": "phase", "phase": "discover_variants", "status": "started"}),
+			},
+		},
+		{
+			name:    "resolve dependencies",
+			phase:   PhaseResolveDependencies,
+			markers: append(markerBundle(t, false), payload(t, map[string]any{"type": "phase", "phase": "resolve_dependencies", "status": "started"})),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var body strings.Builder
+			body.WriteString("#!/bin/sh\n")
+			for _, line := range tc.markers {
+				fmt.Fprintf(&body, "printf '%%s\\n' %s\n", shellQuote(line))
+			}
+			body.WriteString("printf 'waiting\\n'\n")
+			body.WriteString("sleep 30\n")
+			path := filepath.Join(t.TempDir(), "gradlew")
+			if err := os.WriteFile(path, []byte(body.String()), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			run := startRun(t, path, project.Selection{Module: ":app", Variant: "Debug"})
+			events := startReader(run)
+
+			for {
+				next := readNext(t, events)
+				if !next.ok {
+					t.Fatal("stream closed before waiting line")
+				}
+				if next.event.Kind == EventOutput && next.event.Line == "waiting" {
+					break
+				}
+			}
+			run.Cancel()
+
+			var result *Result
+			for {
+				next := readNext(t, events)
+				if !next.ok {
+					t.Fatal("stream closed before finished event")
+				}
+				if next.event.Kind == EventFinished {
+					result = next.event.Result
+					break
+				}
+			}
+			if result == nil {
+				t.Fatal("missing result")
+			}
+			if !result.Canceled || result.Succeeded || result.Reason != "Canceled" {
+				t.Errorf("result = %+v", result)
+			}
+			if result.FailedPhase != tc.phase {
+				t.Errorf("failed phase = %q, want %q", result.FailedPhase, tc.phase)
+			}
+			idx := -1
+			for i, phase := range result.Phases {
+				if phase.Phase == tc.phase {
+					idx = i
+					break
+				}
+			}
+			if idx < 0 {
+				t.Fatalf("phase %q missing from result: %+v", tc.phase, result.Phases)
+			}
+			for i, phase := range result.Phases {
+				switch {
+				case i < idx && phase.Status != PhaseDone:
+					t.Errorf("earlier phase %s = %s", phase.Phase, phase.Status)
+				case i == idx && phase.Status != PhaseFailed:
+					t.Errorf("canceled phase %s = %s, want failed", phase.Phase, phase.Status)
+				case i > idx && phase.Status != PhasePending:
+					t.Errorf("later phase %s = %s", phase.Phase, phase.Status)
+				}
+			}
+			if _, err := os.Stat(run.tempDir); !os.IsNotExist(err) {
+				t.Errorf("temp directory still exists: %v", err)
+			}
+		})
 	}
 }
 

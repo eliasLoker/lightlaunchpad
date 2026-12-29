@@ -77,10 +77,12 @@ environment handling. Feature specs build on this document.
   bottom. Keys are accented, labels muted, hints change with the active context
   (selection, running task, picker-free dashboard). During a running task
   `esc cancel` is shown. Colors come from `theme.go`.
-- On narrow terminals the action panels stack vertically. When content does not
-  fit, panels scroll and show `▲`/`▼` markers on the border. At very low
-  heights only the focused action panel and Output are shown. The context bar
-  stays on top, and Setup replaces the body like fullscreen Output.
+- On narrow terminals the action panels stack vertically, the context bar
+  keeps the Setup summary visible while truncating the target text, and Setup
+  switches its module table to compact rows. When content does not fit, panels
+  scroll and show `▲`/`▼` markers on the border. At very low heights only the
+  focused action panel and Output are shown. The context bar stays on top, and
+  Setup replaces the body like fullscreen Output.
 
 Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
 follow the same order.
