@@ -61,8 +61,9 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 	if len(m.runTargets) > 0 {
 		cursor = clamp(m.deviceCursor, 0, len(m.runTargets)-1)
 	}
+	selectedItem, hasSelected := m.readyRunItem()
 	for i, item := range m.runTargets {
-		selected := i == m.runSel
+		selected := hasSelected && item.key() == selectedItem.key()
 		prefix := "  "
 		if i == cursor {
 			prefix = "  › "

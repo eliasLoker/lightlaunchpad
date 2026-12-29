@@ -74,6 +74,8 @@ func startDesktop(options Options) (*Run, error) {
 		Path: options.GradlewPath,
 		Args: []string{
 			"--console=plain",
+			"--no-configuration-cache",
+			"--no-parallel",
 			"--init-script", scriptPath,
 			"-PllpModule=" + options.Target.Module,
 			Task(options.Target),

@@ -174,6 +174,8 @@ them in Output. Regular Gradle output still streams into Output.
   and the project root, `ProjectModel` with modules, kinds and targets.
 - The sync engine (init script, phase markers, dependency resolution) lives in
   a domain package free of UI imports and is unit-testable.
+- The Gradle invocation disables the configuration cache and parallel project
+  execution so projects that enable either still run the generated sync task.
 - Side effects still go through `tea.Cmd` and messages; one task at a time.
 - Build and Run read the shared target selection; Build is wired in
   [build.md](build.md), Run in [run.md](run.md).

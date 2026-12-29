@@ -48,6 +48,9 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 	if strings.Contains(text, "Pixel_8_API_34 (AVD)") {
 		t.Errorf("running AVD should not be listed as stopped:\n%s", text)
 	}
+	if strings.Contains(text, "· selected") {
+		t.Errorf("no device should be marked selected before one is chosen:\n%s", text)
+	}
 
 	m.deviceCursor = 1
 	next, cmd = m.Update(specialKey(tea.KeyEnter))

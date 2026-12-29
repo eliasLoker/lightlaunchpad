@@ -355,15 +355,15 @@ func (m *Model) moveActiveState(newKey targetKey) {
 
 func (m *Model) applyDiscoveredModel(model project.Model) {
 	m.projectModel = model
+	if m.running {
+		return
+	}
 	m.selection = project.ReconcileSelection(model, m.selection, m.remembered)
 	if m.selection.Module != "" {
 		if m.remembered == nil {
 			m.remembered = map[string]project.Target{}
 		}
 		m.remembered[m.selection.Module] = m.selection
-	}
-	if m.running && m.selection.Module != "" {
-		m.moveActiveState(keyForSelection(m.selection))
 	}
 }
 

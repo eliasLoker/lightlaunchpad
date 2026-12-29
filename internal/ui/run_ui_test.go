@@ -63,12 +63,24 @@ func TestRunSelectsSoleOnlineDeviceByDefault(t *testing.T) {
 	m := readyRunModel()
 	m.devices = []run.Device{
 		{Serial: "AAA", State: "unauthorized"},
+		{Serial: "OFF", State: "offline"},
 		{Serial: "emulator-5554", State: "device"},
 	}
 	m.avds = []run.AVD{{Name: "Medium_Phone"}}
 	m.rebuildRunItems()
 	if m.runSelTarget().serial != "emulator-5554" {
 		t.Fatalf("default selection = %+v", m.runSelTarget())
+	}
+	order := []string{}
+	for _, item := range m.runTargets {
+		order = append(order, m.runItemLabel(item))
+	}
+	joined := strings.Join(order, "|")
+	readyAt := strings.Index(joined, "emulator-5554")
+	unauthAt := strings.Index(joined, "AAA")
+	avdAt := strings.Index(joined, "Medium_Phone")
+	if readyAt < 0 || unauthAt < 0 || avdAt < 0 || readyAt > unauthAt || unauthAt > avdAt {
+		t.Fatalf("device order should put ready devices before other devices and AVDs: %s", joined)
 	}
 
 	m = readyRunModel()

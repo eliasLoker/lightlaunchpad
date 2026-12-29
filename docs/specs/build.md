@@ -79,5 +79,7 @@ use the compact `B BUILD` button.
 - The build engine lives in `internal/build`, free of UI imports and
   unit-testable. It reuses the shared process runner and process-group
   cancellation.
+- The generated desktop build task disables the configuration cache and
+  parallel project execution so projects that enable either can still build.
 - Side effects still go through `tea.Cmd` and messages; one task at a time.
 - Build state is separate from Sync state and keyed by the same target key.

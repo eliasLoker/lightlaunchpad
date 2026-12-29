@@ -28,12 +28,10 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | S8. Update flow and secondary controls | Done | Update copy reveals hidden and compact Output; header badge, footer priority, copy messages and dev-build behavior covered by tests |
 | S9. Remove legacy UI and replace UI tests | Done | Legacy panel renderers, helpers, old layout/output code and obsolete styles removed; UI tests exercise the single-frame screen and remaining task handlers |
 | S10. Update specs and screenshots | Done | Shared and feature specs rewritten for the single-frame screen; `main_screen.png` and `splash_screen.png` replaced, README updated |
-| S11. Full verification | Not started | |
+| S11. Full verification | Done | Automated checks and the manual terminal matrix ran across Android-only, mixed Compose Multiplatform and multi-module projects; discovered fixes are noted under S11 |
 
-**Next action:** start S11 with the automated checks (`go test ./...`,
-`go vet ./...`, `gofmt -l .`), then the manual terminal matrix below. Keep the
-throwaway prototype in `spikes/ui-simplification/` as a visual reference and
-remove it before merging the migration.
+**Next action:** remove the throwaway prototype in `spikes/ui-simplification/`
+before merging the migration.
 
 ## Goal
 
@@ -471,7 +469,21 @@ context-bar focus cycle, the Setup view or `R` as a focus-dependent key.
 
 ### S11. Full verification
 
-**Status:** Not started.
+**Status:** Done — `go test ./...`, `go vet ./...` and `gofmt -l .` pass; the
+terminal matrix was exercised with the real binary against CommandsBox
+(Android and desktop modules), TestTwoAppsInOneProject, TestTwoTargentInOneModule
+and a non-project directory, including missing JDK/SDK checks, desktop without
+SDK, single/multiple devices, stopped AVD startup, offline device, failure,
+cancellation, update copy and fallbacks, scrolling, full-screen Output and
+resizes to short and narrow terminals. Fixes found during verification:
+generated Gradle tasks disable the configuration cache and parallel project
+execution for projects that enable them; syncing another target keeps other
+targets' sync state; the target drawer caps at six rows with scrolling; device
+ordering puts ready devices first and only marks a chosen device as selected;
+desktop Run uses the project's compile toolchain JDK. A standalone desktop-only
+fixture was not created; desktop without SDK was verified on the mixed project.
+Unauthorized/offline row behavior is covered by UI tests, with the offline row
+also exercised manually against a dummy TCP device.
 
 Run the automated checks, then verify the flows manually in a real terminal.
 Use Android-only, separate desktop and mixed Compose Multiplatform projects,

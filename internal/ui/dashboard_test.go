@@ -458,6 +458,10 @@ func TestSelectionDrawersScroll(t *testing.T) {
 	if strings.Contains(start, "mod09") {
 		t.Fatalf("last target should be hidden before scrolling:\\n%s", start)
 	}
+	tall := plain(renderDashboard(m, 100, 36))
+	if !strings.Contains(tall, "mod05") || strings.Contains(tall, "mod06") || !strings.Contains(tall, "▼") {
+		t.Fatalf("tall target drawer should cap at six rows with overflow marker:\\n%s", tall)
+	}
 	next, _ = m.Update(specialKey(tea.KeyEnd))
 	m = next.(Model)
 	content = renderDashboard(m, 50, 16)

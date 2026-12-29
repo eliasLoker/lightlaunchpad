@@ -97,7 +97,58 @@ gradle.projectsEvaluated {
             if (classpath.isEmpty()) {
                 throw new GradleException("No desktop runtime classpath found for ${requestedModule}")
             }
-            println(markerPrefix + JsonOutput.toJson([mainClass: mainClass, classpath: classpath]))
+            def javaPath = null
+            def kotlinTasks = project.tasks.findAll {
+                it.class.name.contains("KotlinCompile") && !it.name.toLowerCase().contains("test")
+            }
+            def kotlinTask = kotlinTasks.find { it.name.toLowerCase().contains("desktop") } ?:
+                kotlinTasks.find { it.name == "compileKotlin" } ?:
+                kotlinTasks.find {
+                    def name = it.name.toLowerCase()
+                    !name.contains("android") && !name.contains("metadata")
+                }
+            if (kotlinTask != null) {
+                try {
+                    if (kotlinTask.hasProperty("kotlinJavaToolchain")) {
+                        def toolchain = kotlinTask.property("kotlinJavaToolchain")
+                        def getter = toolchain.class.methods.find {
+                            it.name.startsWith("getJavaExecutable") && it.parameterCount == 0
+                        }
+                        if (getter != null) {
+                            def value = getter.invoke(toolchain).get()
+                            if (value != null && !value.toString().trim().isEmpty()) {
+                                javaPath = value.toString().trim()
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (javaPath == null) {
+                def javaTasks = project.tasks.findAll {
+                    it.class.name.contains("JavaCompile") && !it.name.toLowerCase().contains("test")
+                }
+                def javaTask = javaTasks.find { it.name.toLowerCase().contains("desktop") } ?:
+                    javaTasks.find { it.name == "compileJava" } ?:
+                    javaTasks.find { !it.name.toLowerCase().contains("android") }
+                if (javaTask != null) {
+                    try {
+                        def executable = javaTask.javaCompiler.get().executablePath
+                        if (executable != null) {
+                            def bin = new File(executable.toString()).parentFile
+                            if (bin != null && bin.name == "bin" && bin.parentFile != null) {
+                                def javaName = System.getProperty("os.name").toLowerCase().contains("windows") ? "java.exe" : "java"
+                                def candidate = new File(bin, javaName)
+                                if (candidate.exists()) {
+                                    javaPath = candidate.absolutePath
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            println(markerPrefix + JsonOutput.toJson([mainClass: mainClass, classpath: classpath, javaPath: javaPath]))
             System.out.flush()
         }
     }

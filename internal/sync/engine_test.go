@@ -171,6 +171,8 @@ func TestInvocationArgs(t *testing.T) {
 	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}, false)
 	want := []string{
 		"--console=plain",
+		"--no-configuration-cache",
+		"--no-parallel",
 		"--init-script", "/tmp/init.gradle",
 		"-PllpModule=:app",
 		"-PllpPlatform=android",
@@ -186,6 +188,8 @@ func TestInvocationArgsRefreshDependencies(t *testing.T) {
 	args := invocationArgs("/tmp/init.gradle", project.Target{Module: ":app", Platform: project.PlatformDesktop}, true)
 	want := []string{
 		"--console=plain",
+		"--no-configuration-cache",
+		"--no-parallel",
 		"--refresh-dependencies",
 		"--init-script", "/tmp/init.gradle",
 		"-PllpModule=:app",

@@ -168,7 +168,11 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	}
 
 	hasOut := m.hasOutput()
-	drawerBlock := 1 + len(content)
+	contentRows := len(content)
+	if m.drawer == drawerTarget {
+		contentRows = min(contentRows, targetDrawerMaxRows)
+	}
+	drawerBlock := 1 + contentRows
 	outBlock := 0
 	if hasOut {
 		reserve := 2

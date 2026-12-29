@@ -32,6 +32,7 @@ type DesktopOptions struct {
 type desktopInfo struct {
 	MainClass string   `json:"mainClass"`
 	Classpath []string `json:"classpath"`
+	JavaPath  string   `json:"javaPath"`
 }
 
 type Desktop struct {
@@ -147,11 +148,15 @@ func (d *Desktop) execute() {
 	}
 
 	d.emit(Event{Kind: EventStage, Stage: StageLaunching})
-	d.emitOutput("$ " + d.options.JavaPath + " -cp " + strings.Join(info.Classpath, string(os.PathListSeparator)) + " " + info.MainClass)
+	javaPath := d.options.JavaPath
+	if info.JavaPath != "" {
+		javaPath = info.JavaPath
+	}
+	d.emitOutput("$ " + javaPath + " -cp " + strings.Join(info.Classpath, string(os.PathListSeparator)) + " " + info.MainClass)
 	args := append([]string{"-cp", strings.Join(info.Classpath, string(os.PathListSeparator)), info.MainClass}, d.extraArgs()...)
 	session, err := runner.Start(runner.Spec{
 		Name: "Desktop app",
-		Path: d.options.JavaPath,
+		Path: javaPath,
 		Args: args,
 		Dir:  d.options.Dir,
 		Env:  d.options.Env,
@@ -214,6 +219,8 @@ func (d *Desktop) resolveInfo() (desktopInfo, error) {
 		Path: d.options.GradlewPath,
 		Args: []string{
 			"--console=plain",
+			"--no-configuration-cache",
+			"--no-parallel",
 			"--init-script", scriptPath,
 			"-PllpModule=" + d.options.Target.Module,
 			d.options.Target.Module + ":llpDesktopInfo",

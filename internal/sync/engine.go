@@ -80,7 +80,7 @@ func Start(options Options) (*Run, error) {
 }
 
 func invocationArgs(scriptPath string, target project.Target, refreshDependencies bool) []string {
-	args := []string{"--console=plain"}
+	args := []string{"--console=plain", "--no-configuration-cache", "--no-parallel"}
 	if refreshDependencies {
 		args = append(args, "--refresh-dependencies")
 	}

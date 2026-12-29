@@ -16,9 +16,11 @@ deferred work lives in [backlog.md](backlog.md).
   after any run/start action completes.
 - No project files are modified and no config file is added.
 - Desktop targets run as a `java` process launched from the resolved desktop
-  main class and runtime classpath. The process is detached from the launch
-  task so the screen stays usable, its exit status is shown, and `esc` stops
-  it.
+  main class and runtime classpath. The launcher uses the JDK reported by the
+  desktop compile toolchain, falling back to the detected JDK, so projects with
+  a `jvmToolchain` different from `JAVA_HOME` still start. The process is
+  detached from the launch task so the screen stays usable, its exit status is
+  shown, and `esc` stops it.
 
 ## Preconditions
 
@@ -154,6 +156,8 @@ main screen shows the selected device in readiness and on the Run tile.
 - The run engine lives in `internal/run`, free of UI imports and
   unit-testable: device parsing, `track-devices` frame decoding, AVD discovery,
   `applicationId` lookup, install and launch, and AVD boot waiting.
+- The generated desktop info task disables the configuration cache and parallel
+  project execution so projects that enable either still run it.
 - Side effects go through `tea.Cmd` and messages; one task at a time.
 - The device tracker is a long-lived helper process; its stream drives device
   state and is restarted on failure.

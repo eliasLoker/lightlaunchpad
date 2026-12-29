@@ -166,6 +166,47 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	}
 }
 
+func TestSyncingTargetKeepsOtherTargetSyncState(t *testing.T) {
+	m := dashboardModel()
+	m.applyDiscoveredModel(sampleModel())
+	next, _ := m.Update(envMsg{report: readyReport()})
+	m = next.(Model)
+	appKey := keyForSelection(project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"})
+	m.targetStates[appKey] = &targetState{status: actionSuccess, summary: "Synced · 1s", action: actionSync}
+	m.selection = project.Target{Module: ":wear", Platform: project.PlatformAndroid, Variant: "debug"}
+	m.remembered[":wear"] = m.selection
+
+	next, _ = m.Update(key("s"))
+	m = next.(Model)
+	m.syncRun = &sync.Run{}
+
+	modulesOnly := project.NewModel([]project.Module{
+		project.NewModule(":app", "app", project.KindAndroidApp),
+		project.NewModule(":wear", "wear", project.KindAndroidApp),
+		project.NewModule(":lib", "lib", project.KindAndroidLibrary),
+	})
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventModel, Model: modulesOnly}, ok: true})
+	m = next.(Model)
+	if m.selection.Module != ":wear" {
+		t.Fatalf("running sync must keep selection during partial discovery: %+v", m.selection)
+	}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventModel, Model: sampleModel()}, ok: true})
+	m = next.(Model)
+	target := project.Target{Module: ":wear", Platform: project.PlatformAndroid, Variant: "debug"}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventTarget, Target: target}, ok: true})
+	m = next.(Model)
+	done := sync.Result{Succeeded: true, Duration: time.Second, Target: target}
+	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &done}, ok: true})
+	m = next.(Model)
+
+	if st := m.targetStates[appKey]; st == nil || st.status != actionSuccess {
+		t.Fatalf("other target sync state lost: %+v", st)
+	}
+	if st := m.targetStates[keyForSelection(target)]; st == nil || st.status != actionSuccess {
+		t.Fatalf("synced target state missing: %+v", st)
+	}
+}
+
 func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 	model := project.NewModel([]project.Module{
 		project.NewModule(":app", "app", project.KindAndroidApp,

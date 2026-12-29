@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -345,7 +346,18 @@ func (m *Model) setDevices(devices []run.Device) {
 func (m *Model) rebuildRunItems() {
 	items := make([]runItem, 0, len(m.devices)+len(m.avds))
 	runningAVDs := map[string]bool{}
-	for _, device := range m.devices {
+	devices := append([]run.Device(nil), m.devices...)
+	sort.SliceStable(devices, func(i, j int) bool {
+		left, right := 0, 0
+		if !devices[i].Ready() {
+			left = 1
+		}
+		if !devices[j].Ready() {
+			right = 1
+		}
+		return left < right
+	})
+	for _, device := range devices {
 		item := runItem{
 			kind:   runItemDevice,
 			serial: device.Serial,
