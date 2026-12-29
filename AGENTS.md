@@ -34,8 +34,9 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 ## Architecture
 
 - `cmd/lightlaunchpad` — entry point
-- `internal/ui` — Bubble Tea model (`model.go`) and styles (`theme.go`)
+- `internal/ui` — Bubble Tea model (`model.go`), dashboard layout (`dashboard.go`), panel rendering (`panel.go`) and styles (`theme.go`)
 - `internal/version` — single source of truth for `VersionName` and `VersionCode`
+- `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `roadmap.md` for the work plan; keep them in sync when behavior changes
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal
 

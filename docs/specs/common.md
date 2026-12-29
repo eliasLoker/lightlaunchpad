@@ -20,10 +20,19 @@ environment handling. Feature specs build on this document.
 - **Stream long-running work.** Gradle can take minutes (first wrapper download,
   dependency resolution), so output appears as it arrives and can be cancelled.
 
+## Splash
+
+- Shown once on launch: the wordmark centered on screen with the version below it.
+  On narrow terminals the wordmark falls back to the Android mark with the app name.
+- Lasts about 1.2 seconds; any key skips it immediately, `ctrl+c` quits.
+- Not shown again when returning to the dashboard.
+
 ## Screen layout
 
 ```
- LightLaunchpad v0.1.0            ~/projects/app
+ ╲▄▄▄╱  LightLaunchpad
+ ▐● ●▌  v0.1.0 (1)
+ ▀▀▀▀▀  ~/projects/app
 ┌─ Sync ─────────────────┐┌─ Build ──────────┐┌─ Run ──────────────────┐
 │ ✓ settings.gradle.kts  ││ ▸ Debug          ││ ▸ Pixel 8 (emulator)   │
 │ ✓ gradlew              ││                  ││   Pixel 6a (unauth.)   │
@@ -35,10 +44,11 @@ environment handling. Feature specs build on this document.
 │ > :app:assembleDebug                                                 │
 │ BUILD SUCCESSFUL in 4s                                              │
 └──────────────────────────────────────────────────────────────────────┘
- s sync  b build  r run  tab focus  ↑↓ select  R refresh  esc cancel  q quit
+ s sync  b build  r run  tab focus  ↑↓ select  R refresh  l output  q quit
 ```
 
-- **Header** — brand, version, path to the project.
+- **Header** — three lines matching the Android mark rows: app name, version, path
+  to the project.
 - **Sync** — project root and environment checklist: `settings.gradle[.kts]`,
   `gradlew`, JDK, SDK, adb. It is the single place that shows whether the working
   directory is an Android project root and what is missing, including the source
@@ -46,17 +56,18 @@ environment handling. Feature specs build on this document.
 - **Build** — build variants. Only Debug in v1, but the panel is ready for a list.
 - **Run** — run targets: connected devices and stopped AVDs. The selected row is
   the target for `r`.
-
-Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
-follow the same order.
 - **Output** — shared log of the current or last task. Always visible, starts with
   a `No output yet` placeholder so the layout never jumps, auto-scrolls to the
   tail. `l` expands it full-screen. Gradle failures highlight the
   `What went wrong` section.
 - **Footer** — one centered line of context-sensitive key hints at the very
   bottom. Keys are accented, labels muted, hints change with the active context
-  (selection, running task, picker-free dashboard). Colors come from `theme.go`.
+  (selection, running task, picker-free dashboard). During a running task
+  `esc cancel` is shown. Colors come from `theme.go`.
 - On narrow terminals the three action panels stack vertically.
+
+Panels are ordered left to right as the pipeline: Sync, Build, Run. Footer hints
+follow the same order.
 
 Each action panel shows its own status: idle hint, running spinner, short success
 summary (e.g. `Synced · 12s ago`), or `✗` with a short failure reason.

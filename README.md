@@ -29,4 +29,11 @@ cd path/to/android-project
 lightlaunchpad
 ```
 
-`q` or `ctrl+c` quits.
+The dashboard is currently a layout prototype: panels show placeholders and
+commands are not wired yet.
+
+Keys: any key skips the splash; `tab` / `shift+tab` switch panels; `↑`/`↓` select;
+`r`, `b`, `s` focus the Run, Build and Sync panels; `l` toggles fullscreen output;
+`esc` closes it; `q` or `ctrl+c` quits.
+
+Product specs and the work plan live in [docs/specs](docs/specs).
