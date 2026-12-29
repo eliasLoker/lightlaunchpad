@@ -58,7 +58,7 @@ environment handling. Feature specs build on this document.
 - **Setup** — full-screen view toggled with `e`: the environment checklist
   (`settings.gradle[.kts]`, `gradlew`, JDK, SDK, `adb`, `emulator`, with sources
   and fixes) and the table of discovered modules with kinds and targets. It is
-  the single place that shows whether the working directory is an Android
+  the single place that shows whether the working directory is a supported
   project root and what is missing.
 - **Sync** — phases of the selected target: Configure project, Discover modules,
   Discover variants, Resolve dependencies, plus the current status and last
@@ -107,7 +107,7 @@ panel so it cannot shift or overwrite neighboring panels.
 - `tab` / `shift+tab` cycle the context bar, action panels and Output; `↑`/`↓`
   select an item in the focused panel (or scroll Output when it is focused);
   `←`/`→` switch between the module and target selectors in the context bar;
-  `enter` opens the inline module or variant list there or runs the focused
+  `enter` opens the inline module or target list there or runs the focused
   panel's action; `PgUp`/`PgDn` page through the focused panel and
   `Home`/`End` jump to its start or end.
 - `r`, `b`, `s` work from anywhere and act using the selection in the matching
@@ -159,7 +159,7 @@ Readiness is evaluated per action, not globally:
 | device or AVD (Android targets only) |  no  |  no   | yes |
 
 - **Project root** is detected by `settings.gradle` or `settings.gradle.kts` in the
-  working directory. Without it the app stays usable in a "not an Android project"
+  working directory. Without it the app stays usable in a "not a project"
   state and explains what is missing.
 - **Android SDK** is resolved from `local.properties` (`sdk.dir`), then
   `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then the platform default

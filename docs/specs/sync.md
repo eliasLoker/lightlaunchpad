@@ -108,7 +108,7 @@ them in Output. Regular Gradle output still streams into Output.
 
 - Shows `<module> (<Kind>) ▾  ·  <target> ▾` on the left and
   `Setup ✓` / `Setup ✗ N` on the right.
-- Included in the `tab` cycle: Context → Sync → Build → Run.
+- Included in the `tab` cycle: Context → Sync → Build → Run → Output.
 - `←`/`→` switch between the module and target selector.
 - `enter` opens an inline list below the bar: launchable modules with their
   kind, or the module's targets (`Desktop`, `Debug`, `Release`, …). `↑`/`↓`

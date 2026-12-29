@@ -4,9 +4,9 @@ Guidance for coding agents working on LightLaunchpad.
 
 ## Overview
 
-LightLaunchpad is a terminal launchpad for Android projects: sync, build, install and launch apps without opening Android Studio. It is run from the root of an Android project.
+LightLaunchpad is a terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio. It is run from the root of a project containing `settings.gradle` or `settings.gradle.kts`.
 
-v1 scope: Android only, any number of modules and Android app modules, with build variants discovered from Gradle; desktop modules are detected but not supported. Do not add iOS support or a config file yet, and do not build abstractions for them in advance.
+v1 scope: any number of modules and launchable targets — Android application modules with build variants discovered from Gradle, JVM/Compose Desktop modules, and mixed Compose Multiplatform modules with both platforms. Do not add iOS support or a config file yet, and do not build abstractions for them in advance.
 
 ## Language
 
@@ -35,11 +35,15 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 
 - `cmd/lightlaunchpad` — entry point
 - `internal/ui` — Bubble Tea model (`model.go`), dashboard layout (`dashboard.go`), panel rendering (`panel.go`) and styles (`theme.go`)
-- `internal/build` — Gradle assemble action for the selected target
-- `internal/run` — device tracking, AVD discovery/startup, install and launch
+- `internal/project` — project model (`ProjectModel`: modules, kinds, targets) and selection reconciliation
+- `internal/android` — environment detection: project root, Gradle wrapper, JDK, SDK, `adb`, `emulator`
+- `internal/sync` — Gradle init script, phase markers and dependency resolution for Android and desktop targets
+- `internal/build` — Android assemble and desktop JVM build for the selected target
+- `internal/run` — device tracking, AVD discovery/startup, install and launch, desktop app sessions
+- `internal/runner` — shared subprocess streaming and process-group cancellation
 - `internal/version` — single source of truth for `VersionName` and `VersionCode`
 - `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `run.md` for Run, `roadmap.md` for product scope, `backlog.md` for deferred work and known gaps, `desktop-support.md` for the desktop support plan and task statuses; keep them in sync when behavior changes
-- Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, variants); the sync engine lives in a domain package free of UI imports
+- Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, targets); the sync engine lives in a domain package free of UI imports
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal
 

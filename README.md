@@ -1,8 +1,6 @@
 # LightLaunchpad
 
-A terminal launchpad for Android projects: sync, build, install and launch apps without opening Android Studio.
-
-Early development.
+A terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio.
 
 ## Stack
 
@@ -15,8 +13,8 @@ Early development.
 - Go 1.27 or newer, to build from source
 - JDK 17 or newer
 - Gradle 8.0 or newer through the project's wrapper
-- Android Gradle Plugin 8.0 or newer
-- Android SDK for the project's compile SDK
+- Android targets: Android Gradle Plugin 8.0 or newer and the Android SDK for the project's compile SDK
+- Desktop targets: a JVM `application` or Compose Desktop setup; desktop targets do not require the Android SDK, `adb`, a device or an AVD
 
 ## Build & run
 
@@ -29,29 +27,39 @@ make install   # install to ~/.local/bin/lightlaunchpad
 ## Usage
 
 ```sh
-cd path/to/android-project
+cd path/to/project
 lightlaunchpad
 ```
 
-The context bar under the header selects the launch module and, for Android
-apps, its build variant. Press `e` for the Setup view with environment checks
-and the discovered modules. Press `s` or `enter` in the Sync panel to run a full
-sync for the selected target: configure the project, discover modules and
-variants, and resolve dependencies. Press `b` or `enter` in the Build panel to
-assemble the selected target. Press `r` or `enter` in the Run panel to install
-and launch on the selected device, or to start and boot a stopped AVD and then
-install and launch on it. Output streams into Output and `esc` cancels the
-task.
+Run from the project root containing `settings.gradle` or `settings.gradle.kts`.
+The context bar under the header selects the launch module and its target:
+`Desktop` for a desktop module, Android variants such as `Debug` and `Release`
+for an Android app, and both for a Compose Multiplatform module.
 
-Keys: any key skips the splash; `tab` / `shift+tab` switch between the context
-bar and panels; `←`/`→` switch module and variant in the context bar, `enter`
-opens the inline list; `↑`/`↓` select; `PgUp`/`PgDn`/`Home`/`End` scroll the
-focused panel (or fullscreen output); `s` focuses Sync and starts it when ready;
-`b` focuses Build and starts it when ready; `r` focuses Run and starts it when
-ready; `R` refreshes the focused panel; `e` toggles the Setup view; `l`
-toggles fullscreen output; `esc` closes a view or cancels a running task; `q`
-or
-`ctrl+c` quits.
+Press `e` for the Setup view with environment checks and the discovered modules.
+Press `s` to sync the selected target: configure the project, discover modules
+and variants, and resolve dependencies. Press `d` to refresh the selected
+target's dependencies with Gradle `--refresh-dependencies`. Press `b` to build
+the selected target: assemble the Android application variant, or compile the
+desktop target. Press `r` to run the selected target: install and launch on the
+selected device, or start and boot a stopped AVD and launch on it. For a desktop
+target, `r` starts the app as a background `java` session, leaving the dashboard
+usable until the app exits or `esc` stops it. Output streams into the Output
+panel, wraps long lines, highlights Gradle's `What went wrong` section, and
+`esc` cancels the current task.
+
+Keys: any key skips the splash; `tab` / `shift+tab` cycle the context bar,
+action panels and Output; `←`/`→` switch between the module and target
+selectors in the context bar, and `enter` opens the inline list; `↑`/`↓`
+select an item in the focused panel or scroll Output when it is focused;
+`PgUp`/`PgDn`/`Home`/`End` page or jump through the focused panel or Output;
+`s` focuses Sync and starts it when ready; `d` focuses Sync and refreshes
+dependencies; `b` focuses Build and starts it when ready; `r` focuses Run and
+starts it when ready; `R` refreshes the focused Run devices and AVDs or rechecks
+the Setup environment; `e` toggles the Setup view; `l` toggles fullscreen
+Output; `esc` closes a view, stops a running desktop app or cancels a running
+task; `q` quits when no task is running and is ignored during a task; `ctrl+c`
+cancels a running task or quits.
 
 Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
 

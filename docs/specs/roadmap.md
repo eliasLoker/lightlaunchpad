@@ -13,7 +13,7 @@ v1 product is complete and consists of:
 
 - **Dashboard shell** — persistent header, context bar, Sync/Build/Run panels,
   Output and contextual footer with key hints; focus and selection model,
-  inline module and variant selectors, scrolling, resizing and narrow-terminal
+  inline module and target selectors, scrolling, resizing and narrow-terminal
   layout; splash on launch; in-session memory of selections and last results.
 - **Environment and project model** — startup detection of the project root,
   `gradlew`, JDK, SDK, `adb` and `emulator` with their sources and fix hints;
