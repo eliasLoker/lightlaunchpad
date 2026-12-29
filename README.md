@@ -2,9 +2,10 @@
 
 A terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio.
 
-![Splash screen](docs/screenshots/splash_screen.png)
-
-![Main screen](docs/screenshots/main_screen.png)
+<p align="center">
+  <img src="docs/screenshots/splash_screen.png" alt="Splash screen" width="49%" />
+  <img src="docs/screenshots/main_screen.png" alt="Main screen" width="49%" />
+</p>
 
 ## Latest release
 
