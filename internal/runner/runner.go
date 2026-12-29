@@ -89,6 +89,10 @@ func (s *Session) Events() <-chan Event {
 	return s.events
 }
 
+func (s *Session) Done() <-chan struct{} {
+	return s.exited
+}
+
 func (s *Session) Cancel() {
 	s.cancelOnce.Do(func() {
 		s.canceled.Store(true)

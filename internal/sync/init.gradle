@@ -1,0 +1,157 @@
+import groovy.json.JsonOutput
+import org.gradle.api.GradleException
+import org.gradle.api.attributes.Attribute
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+def markerPrefix = "@@LIGHLLAUNCHPAD_SYNC@@"
+def emit = { Map payload ->
+    System.out.println(markerPrefix + JsonOutput.toJson(payload))
+    System.out.flush()
+}
+
+def variantsByModule = new ConcurrentHashMap<String, CopyOnWriteArrayList<Object>>()
+
+gradle.beforeProject { project ->
+    project.plugins.withId("com.android.application") {
+        def components = project.extensions.findByName("androidComponents")
+        if (components != null) {
+            components.onVariants(components.selector().all()) { variant ->
+                def variants = variantsByModule.get(project.path)
+                if (variants == null) {
+                    variants = new CopyOnWriteArrayList<Object>()
+                    def existing = variantsByModule.putIfAbsent(project.path, variants)
+                    if (existing != null) {
+                        variants = existing
+                    }
+                }
+                if (variants.find { it.name == variant.name } == null) {
+                    variants.add(variant)
+                }
+            }
+        }
+    }
+}
+
+gradle.rootProject { root ->
+    root.tasks.register("llpSync") {
+        doLast {
+            def properties = gradle.startParameter.projectProperties
+            def requestedModule = properties["llpModule"] ?: ""
+            def requestedVariant = properties["llpVariant"] ?: ""
+            def modules = []
+            def variantRows = []
+
+            def runPhase = { String phase, Closure action ->
+                emit([type: "phase", phase: phase, status: "started"])
+                try {
+                    def count = action.call()
+                    def payload = [type: "phase", phase: phase, status: "done"]
+                    if (count != null) {
+                        payload["count"] = count
+                    }
+                    emit(payload)
+                } catch (Throwable error) {
+                    def message = error.message
+                    if (message == null || message.trim().isEmpty()) {
+                        message = error.class.name
+                    }
+                    emit([type: "phase", phase: phase, status: "failed", reason: message])
+                    throw error
+                }
+            }
+
+            emit([type: "phase", phase: "configure", status: "done"])
+
+            runPhase("discover_modules", {
+                root.allprojects.toList().sort { it.path }.each { candidate ->
+                    def kind = "other"
+                    if (candidate.plugins.hasPlugin("com.android.application")) {
+                        kind = "android_app"
+                    } else if (candidate.plugins.hasPlugin("com.android.library")) {
+                        kind = "android_library"
+                    } else if (candidate.plugins.hasPlugin("com.android.dynamic-feature")) {
+                        kind = "android_dynamic_feature"
+                    } else if (candidate.plugins.hasPlugin("application") || candidate.plugins.hasPlugin("org.jetbrains.compose")) {
+                        kind = "desktop_app"
+                    }
+                    if (candidate.path == ":" && kind == "other") {
+                        return
+                    }
+                    modules << [path: candidate.path, name: candidate.name, kind: kind]
+                }
+                emit([type: "modules", modules: modules])
+                return modules.size()
+            })
+
+            runPhase("discover_variants", {
+                modules.findAll { it.kind == "android_app" }.each { module ->
+                    def variants = variantsByModule.get(module.path)
+                    def names = variants == null ? [] : variants.collect { it.name }
+                    variantRows << [module: module.path, variants: names]
+                }
+                emit([type: "variants", variants: variantRows])
+                return variantRows.inject(0) { total, row -> total + row.variants.size() }
+            })
+
+            def launchable = modules.findAll { it.kind == "android_app" || it.kind == "desktop_app" }
+            def selected = null
+            if (requestedModule != "") {
+                selected = launchable.find { it.path == requestedModule }
+            }
+            if (selected == null) {
+                selected = launchable.find { it.path == ":app" || it.name == "app" }
+            }
+            if (selected == null && launchable.size() == 1) {
+                selected = launchable[0]
+            }
+            if (selected == null && !launchable.isEmpty()) {
+                selected = launchable[0]
+            }
+            if (selected == null) {
+                emit([type: "no_target", reason: "No syncable target"])
+                return
+            }
+
+            def selectedVariant = ""
+            if (selected.kind == "android_app") {
+                def selectedVariants = variantRows.find { it.module == selected.path }?.variants ?: []
+                if (requestedVariant != "") {
+                    selectedVariant = selectedVariants.find { it.equalsIgnoreCase(requestedVariant) } ?: ""
+                }
+                if (selectedVariant == "") {
+                    selectedVariant = selectedVariants.find { it.equalsIgnoreCase("debug") } ?: ""
+                }
+                if (selectedVariant == "" && !selectedVariants.isEmpty()) {
+                    selectedVariant = selectedVariants[0]
+                }
+            }
+
+            emit([type: "target", module: selected.path, variant: selectedVariant])
+
+            if (selected.kind != "android_app") {
+                emit([type: "no_target", reason: "Desktop modules are not supported yet"])
+                return
+            }
+            if (selectedVariant == "") {
+                emit([type: "no_target", reason: "No build variant found for ${selected.path}"])
+                return
+            }
+
+            runPhase("resolve_dependencies", {
+                def selectedVariants = variantsByModule.get(selected.path) ?: []
+                def variant = selectedVariants.find { it.name == selectedVariant }
+                if (variant == null) {
+                    throw new GradleException("Variant ${selectedVariant} not found for ${selected.path}")
+                }
+                variant.compileClasspath.files
+                variant.runtimeConfiguration.incoming.artifactView {
+                    attributes {
+                        attribute(Attribute.of("artifactType", String), "android-classes-jar")
+                    }
+                }.files.files
+                return null
+            })
+        }
+    }
+}

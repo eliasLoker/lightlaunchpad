@@ -12,7 +12,11 @@ Early development.
 
 ## Requirements
 
-- Go 1.27 or newer
+- Go 1.27 or newer, to build from source
+- JDK 17 or newer
+- Gradle 8.0 or newer through the project's wrapper
+- Android Gradle Plugin 8.0 or newer
+- Android SDK for the project's compile SDK
 
 ## Build & run
 

@@ -46,7 +46,8 @@ Acceptance:
 
 ## Milestone 2 — Full Sync
 
-Status: not started. Spec: [sync.md](sync.md).
+Status: in progress. Project model and sync engine are implemented; Sync UI and
+edge cases remain. Spec: [sync.md](sync.md).
 
 Deliverables:
 
@@ -68,7 +69,7 @@ Deliverables:
 
 Subtasks:
 
-1. **Project model and sync engine** — domain types (`Module`, `Kind`,
+1. **Project model and sync engine** — done. Domain types (`Module`, `Kind`,
    `Variant`, capabilities), split `Environment` from `ProjectModel`, embedded
    init script for discovery and resolution, structured phase markers,
    selection defaults, unit tests. No UI changes.
