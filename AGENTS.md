@@ -1,0 +1,47 @@
+# AGENTS.md
+
+Guidance for coding agents working on LightLaunchpad.
+
+## Overview
+
+LightLaunchpad is a terminal launchpad for Android projects: sync, build, install and launch apps without opening Android Studio. It is run from the root of an Android project.
+
+v1 scope: Android only, debug builds, a single app module by default. Do not add iOS support or a config file yet, and do not build abstractions for them in advance.
+
+## Language
+
+All repository content — code, comments, UI strings, docs, commit messages — must be in English.
+
+## Git
+
+Never commit or push without an explicit request from the owner.
+
+## Commands
+
+- `make run` — run from source
+- `make build` — build to `bin/lightlaunchpad`
+- `make install` — install to `~/.local/bin/lightlaunchpad`
+- `go test ./...`, `go vet ./...`, `gofmt -l .`
+
+## Stack
+
+- Go
+- Bubble Tea v2 (`charm.land/bubbletea/v2`) — Elm-style TUI (`Init`, `Update`, `View`)
+- Lip Gloss v2 (`charm.land/lipgloss/v2`) — styling
+
+Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
+
+## Architecture
+
+- `cmd/lightlaunchpad` — entry point
+- `internal/ui` — Bubble Tea model (`model.go`) and styles (`theme.go`)
+- `internal/version` — single source of truth for `VersionName` and `VersionCode`
+- Side effects go through `tea.Cmd` and messages
+- Keep domain logic free of UI imports so it can be tested without a terminal
+
+## Conventions
+
+- Colors and styles live in `theme.go`; no raw colors in views
+- Add dependencies deliberately
+- Errors carry context and a clear message for the user
+- Check the TUI in a real terminal; cover pure logic with unit tests

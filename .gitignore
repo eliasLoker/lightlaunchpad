@@ -1,0 +1,5 @@
+/bin/
+/lightlaunchpad
+*.out
+coverage.*
+.DS_Store
