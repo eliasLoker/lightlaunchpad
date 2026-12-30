@@ -102,6 +102,11 @@ var (
 			Foreground(Orange).
 			Background(Background)
 
+	TargetKey = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Blue).
+			Background(Background)
+
 	TargetBadge = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(Background).

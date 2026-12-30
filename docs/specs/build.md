@@ -64,7 +64,7 @@ deferred work lives in [backlog.md](backlog.md).
 
 ```
 ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮
-│  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │
+│ [S] SYNC    │  │ [B] BUILD   │  │ [R] RUN     │  │ [D] REFRESH         │
 │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │
 │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │
 ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯
@@ -73,7 +73,7 @@ deferred work lives in [backlog.md](backlog.md).
 
 The Build tile carries the label, keycap, description (`assemble app`) and short
 status; readiness repeats the build duration or failure reason for the selected
-target. Narrow terminals use the compact `B BUILD` button.
+target. Narrow terminals use the compact `[B] BUILD` button.
 
 ## Architecture notes
 

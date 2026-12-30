@@ -70,7 +70,8 @@ func (m Model) outputBlock(cw, blockH int) (screenRow, []screenRow, int) {
 	}
 	above := start > 0
 	below := contentH > 0 && start+contentH < len(rows)
-	div := screenRow{kind: rowDivider, label: m.outputLabel(), marker: overflowMarker(above, below)}
+	marker := overflowMarker(above, below)
+	div := screenRow{kind: rowDivider, label: m.outputDividerLabel(cw+4, marker), marker: marker}
 	content := make([]screenRow, 0, len(visible))
 	for _, line := range visible {
 		content = append(content, screenRow{kind: rowContent, text: styleText(line)})

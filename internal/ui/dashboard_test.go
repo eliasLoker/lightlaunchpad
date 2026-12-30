@@ -223,10 +223,10 @@ func TestActionBarTilesAndCompactButtons(t *testing.T) {
 	m := richModel()
 	tiles := styledLinesContent(m.actionLines(96, 24))
 	for _, want := range []string{
-		"SYNC", "resolve deps",
-		"BUILD", "assemble app",
-		"RUN", "launch app",
-		"REFRESH", "re-resolve deps",
+		"[S] SYNC", "resolve deps",
+		"[B] BUILD", "assemble app",
+		"[R] RUN", "launch app",
+		"[D] REFRESH", "re-resolve deps",
 		"○ not refreshed",
 	} {
 		if !strings.Contains(tiles, want) {
@@ -238,7 +238,7 @@ func TestActionBarTilesAndCompactButtons(t *testing.T) {
 	}
 
 	compact := styledLinesContent(m.actionLines(56, 14))
-	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH DEPS"} {
+	for _, want := range []string{"[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS"} {
 		if !strings.Contains(compact, want) {
 			t.Errorf("compact buttons missing %q:\\n%s", want, compact)
 		}
@@ -253,11 +253,11 @@ func TestActionBarTilesAndCompactButtons(t *testing.T) {
 			t.Errorf("narrow action line exceeds width: %q", plain(line))
 		}
 	}
-	if !strings.HasPrefix(plain(narrow[0]), " S") || strings.HasPrefix(plain(narrow[0]), "   ") {
+	if !strings.HasPrefix(plain(narrow[0]), "[S]") || strings.HasPrefix(plain(narrow[0]), "   ") {
 		t.Errorf("action indent should be removed below 46 columns: %q", plain(narrow[0]))
 	}
 	joined := styledLinesContent(narrow)
-	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH DEPS"} {
+	for _, want := range []string{"[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("wrapped compact buttons missing %q:\\n%s", want, joined)
 		}
@@ -412,9 +412,18 @@ func TestOutputRegions(t *testing.T) {
 	if strings.Contains(compact, "line 3") {
 		t.Errorf("compact output should show only the last lines:\\n%s", compact)
 	}
-	if !strings.Contains(compact, "Output") {
-		t.Error("compact output missing its divider label")
+	if !strings.Contains(compact, "Output [l] full-screen") {
+		t.Error("compact output missing its divider label or hint")
 	}
+
+	m.outputMode = outputExpanded
+	if got := m.outputDividerLabel(24, "▲ 3 ▼ 4"); got != "Output" {
+		t.Errorf("narrow output divider should drop hints before markers: %q", got)
+	}
+	if got := m.outputDividerLabel(80, "▲ 3 ▼ 4"); got != "Output [l] full-screen [↑↓] scroll" {
+		t.Errorf("wide output divider label = %q", got)
+	}
+	m.outputMode = outputCompact
 
 	oneLine := renderDashboard(m, 100, 7)
 	oneText := plain(oneLine)
@@ -435,6 +444,9 @@ func TestOutputRegions(t *testing.T) {
 	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 05") || !strings.Contains(expanded, "▲") {
 		t.Errorf("expanded output should scroll to the tail with an overflow marker:\\n%s", expanded)
 	}
+	if !strings.Contains(expanded, "Output [l] full-screen [↑↓] scroll") {
+		t.Errorf("expanded output should show reading hints:\\n%s", expanded)
+	}
 	if expandedPlan.outputViewport < 3 {
 		t.Fatalf("expanded output viewport = %d", expandedPlan.outputViewport)
 	}
@@ -454,8 +466,8 @@ func TestOutputRegions(t *testing.T) {
 	m.outputMode = outputFullscreen
 	fullPlan := m.computeScreenPlan(80, 24)
 	full := plain(renderDashboard(m, 80, 24))
-	if !strings.Contains(full, "Output · full-screen") || !strings.Contains(full, "LightLaunchpad") {
-		t.Errorf("fullscreen output missing header or label:\\n%s", full)
+	if !strings.Contains(full, "Output · full-screen") || !strings.Contains(full, "[Esc] close") || !strings.Contains(full, "LightLaunchpad") {
+		t.Errorf("fullscreen output missing header, label or hint:\\n%s", full)
 	}
 	if strings.Contains(full, "REFRESH") || strings.Contains(full, "SYNC") {
 		t.Errorf("fullscreen output should replace the action area:\\n%s", full)
@@ -518,7 +530,7 @@ func TestSelectionDrawerKeepsOutputStable(t *testing.T) {
 		m.outputMode = outputExpanded
 
 		closed := plain(renderDashboard(m, 100, 30))
-		chipClosed := strings.Contains(closed, "▾")
+		chipClosed := strings.Contains(closed, "[T]") && strings.Contains(closed, "▾")
 		next, _ = m.Update(key("t"))
 		m = next.(Model)
 		opened := plain(renderDashboard(m, 100, 30))

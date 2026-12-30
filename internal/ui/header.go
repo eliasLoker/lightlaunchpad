@@ -100,6 +100,10 @@ func (m Model) targetChip(display string) string {
 	return TargetBadge.Render(text)
 }
 
+func (m Model) targetButton(display string) string {
+	return TargetKey.Render("[T]") + " " + m.targetChip(display)
+}
+
 func (m Model) headerMetaRow(cw int) screenRow {
 	row := screenRow{kind: rowContent}
 	parts := []string{}
@@ -124,7 +128,7 @@ func (m Model) headerMetaRow(cw int) screenRow {
 		appendPart(UpdateBadge.Render("↑ v"+sanitizeText(m.updateLatest)), false)
 	}
 	if display, ok := m.selectedTargetDisplay(); ok {
-		appendPart(m.targetChip(display), true)
+		appendPart(m.targetButton(display), true)
 	}
 	if len(parts) == 0 {
 		return row
@@ -167,7 +171,7 @@ func (m Model) compactBrandLine(cw int) screenRow {
 	}
 	target := ""
 	if display, ok := m.selectedTargetDisplay(); ok {
-		target = m.targetChip(display)
+		target = m.targetButton(display)
 	}
 	candidates := [][]string{
 		{brand, path, ver, update, target},

@@ -295,7 +295,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 func tileKeycap(key string) string {
 	upper := strings.ToUpper(key)
 	if len([]rune(upper)) == 1 {
-		return " " + upper + " "
+		return "[" + upper + "]"
 	}
 	return upper
 }

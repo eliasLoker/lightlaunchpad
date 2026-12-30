@@ -46,9 +46,9 @@ Output region and footer:
 │                            ╲▄▄▄╱  LightLaunchpad                             │
 │                            ▐● ●▌  v0.3.2                                     │
 │                            ▀▀▀▀▀  ~/projects/app                             │
-│                         ↑ v0.4.0    :app · Debug ▾                           │
+│                         ↑ v0.4.0  [T] :app · Debug ▾                         │
 │   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
-│   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
+│   │ [S] SYNC    │  │ [B] BUILD   │  │ [R] RUN     │  │ [D] REFRESH         │ │
 │   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
 │   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
@@ -65,7 +65,8 @@ Output region and footer:
 - **Header** — a centered brand block with the Android-head logo with orange
   eyes, the LightLaunchpad title with an orange `A`, running version and project
   path (home replaced with `~`). A centered meta row carries the selected target
-  as an orange chip (`<module> · <target> ▾`) and, when a newer release is known,
+  as a blue `[T]` keycap followed by an orange chip (`<module> · <target> ▾`)
+  and, when a newer release is known,
   an orange `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
   While the target drawer is open the chip switches to the open state
   (`<module> · <target> ▴`, reversed blue) so the expanded list is obvious.
@@ -87,7 +88,8 @@ Output region and footer:
   secondary tile. For a running desktop app the Run slot becomes `Stop app`
   with `esc`; Sync and Build stay available.
   - Wide and tall terminals (height at least 16, content width at least 72)
-    render five-row tiles: border, keycap and uppercase label, a muted
+    render five-row tiles: border, bracketed single-letter keycap (`[S]`) and
+    uppercase label, a muted
     one-line description of what the action does, status line, border. The
     description is static per action and fits the narrowest tile without
     truncation: Sync shows `discover & resolve` before discovery and
@@ -97,9 +99,11 @@ Output region and footer:
     the description; success colors border and status green, failure red and
     cancellation orange. Disabled tiles are dimmed and show `blocked`
     (`locked` while a task runs).
-  - Narrow or short terminals use filled one-line buttons (`S SYNC`, `B BUILD`,
-    `R RUN`, `D REFRESH DEPS`, `ESC STOP APP`) that wrap across lines and carry
-    no description line. Below 46 content columns the action indent is removed.
+  - Narrow or short terminals use filled one-line buttons (`[S] SYNC`, `[B] BUILD`,
+    `[R] RUN`, `[D] REFRESH DEPS`, `ESC STOP APP`) that wrap across lines and
+    carry no description line. Single-letter keycaps are bracketed so the key
+    does not read as the first letter of the label; multi-letter keys such as
+    `ESC` stay bare. Below 46 content columns the action indent is removed.
   - Tile and button statuses: Sync shows `● discover` before discovery,
     `! needs sync`, `running…`, `✓ synced`, `✗ failed` or `■ cancelled`; Build
     shows `○ not built`, `✓ built`, `✗ failed` or `■ cancelled`; Run shows the
@@ -144,7 +148,10 @@ Output region and footer:
   absent before the first task, compact when idle after success (the last rows,
   anchored above the footer), expanded while a task runs and after failure or
   cancellation, and full-screen on `l`. The header divider reads `Output`, or
-  `Output · full-screen`. Compact Output shows the available tail (up to two
+  `Output · full-screen`. The divider also carries contextual reading hints in
+  brackets: `[l] full-screen` when compact, `[l] full-screen [↑↓] scroll` when
+  expanded, and `[Esc] close` in full-screen; hints drop before the `▲`/`▼`
+  overflow markers when width is tight. Compact Output shows the available tail (up to two
   rows normally, fewer when the log is short or height is tight), with `↑`
   expanding it one row above the tail. Success collapses Output only while the
   user is still following the tail; a scrolled log stays expanded. Long lines
