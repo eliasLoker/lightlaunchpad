@@ -144,13 +144,17 @@ The list is a three-level hierarchy `module -> file -> preview`:
 
 ## Spikes
 
-Spikes are implemented and verified before dependent tasks start.
+Spikes S1–S3 are required only for tasks that execute the real Android CLI
+or depend on its output. The missing-CLI slice (detection without a version
+check, dashboard tile, CLI tools screen in the not-found state) is implemented
+and tested with a fake environment first and does not wait for S1. Once the
+Android CLI is installed, the spikes unblock the rest.
 
 | ID | Status | Spike |
 |----|--------|-------|
-| S1 | Ready | Install the current Android CLI and inspect `--version`, `preview list`, `preview render` and `preview release`: flags, output format, file paths, machine-readable options, exit codes and version requirements |
-| S2 | Ready | Run discovery and render on a real multi-module project (app, library, flavors, Compose Multiplatform, duplicate preview/file names, no-preview module, failing module): verify variant syntax, timing, partial failures, whether list builds, and that project files are untouched |
-| S3 | Ready | Verify the system-opener behavior and generated PNG paths on supported platforms, including spaces in paths and viewer reuse when a file is overwritten |
+| S1 | Blocked | Install the current Android CLI and inspect `--version`, `preview list`, `preview render` and `preview release`: flags, output format, file paths, machine-readable options, exit codes and version requirements. Blocked on installing the Android CLI |
+| S2 | Blocked | Run discovery and render on a real multi-module project (app, library, flavors, Compose Multiplatform, duplicate preview/file names, no-preview module, failing module): verify variant syntax, timing, partial failures, whether list builds, and that project files are untouched. Waits for S1 |
+| S3 | Blocked | Verify the system-opener behavior and generated PNG paths on supported platforms, including spaces in paths and viewer reuse when a file is overwritten. Waits for S1 |
 
 Spike findings must be recorded in this document or in the tasks below before
 the affected implementation task is marked `Done`.
@@ -159,47 +163,53 @@ the affected implementation task is marked `Done`.
 
 Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 
+The missing-CLI slice starts now: tasks 1.1, 2.1, 2.2, 2.3, 2.4 and 5.3 are
+`Ready`. Everything marked `Blocked` runs the real CLI or depends on its
+output and waits for the spikes after the Android CLI is installed.
+
 ### Discovery and parsing
 
 | ID | Status | Task |
 |----|--------|------|
-| 1.1 | Ready | Add `internal/androidcli` detection: find `android`, read version, classify missing and unsupported versions |
-| 1.2 | Ready | Implement `preview list` invocation per module and parse results into module, variant, file and FQN preview records |
-| 1.3 | Ready | Support app and library Android modules from the project model with the default variant; cover empty and partial-failure results |
-| 1.4 | Ready | Add unit tests with fake CLI output and failures |
+| 1.1 | Ready | Add `internal/androidcli` detection for the missing-CLI state: look up `android` on `PATH` and return a not-found result when absent, without executing it |
+| 1.2 | Blocked | Read `android --version` and classify supported and unsupported versions. Waits for S1 |
+| 1.3 | Blocked | Implement `preview list` invocation per module and parse results into module, variant, file and FQN preview records. Waits for S1 and S2 |
+| 1.4 | Blocked | Support app and library Android modules from the project model with the default variant; cover empty and partial-failure results. Waits for S1 and S2 |
+| 1.5 | Blocked | Add unit tests with fake CLI output and failures, including version classification. Waits for S1 |
 
 ### CLI tools screen
 
 | ID | Status | Task |
 |----|--------|------|
-| 2.1 | Ready | Add the optional CLI check and install/upgrade hints per OS, excluding it from required readiness checks |
+| 2.1 | Ready | Add the optional CLI check and per-OS install hints for the missing-CLI state, excluding it from required readiness checks |
 | 2.2 | Ready | Add the `CLI tools` dashboard tile after Sync for projects with Android modules, with key `c` and footer hint |
-| 2.3 | Ready | Implement the CLI tools screen: found/missing status, `Screenshots` entry, disabled reason, `R` recheck and `esc` back |
-| 2.4 | Ready | Add screen navigation state, key handling, footer hints, strings and styles; cover with UI tests |
+| 2.3 | Ready | Implement the CLI tools screen for the not-found state: missing status, disabled `Screenshots` entry with reason, per-OS install hint and docs link, `R` recheck and `esc` back |
+| 2.4 | Ready | Add screen navigation state, key handling, footer hints, strings and styles; cover the missing-CLI slice with unit/UI tests using a fake environment |
+| 2.5 | Blocked | Add the found and unsupported states: path, version, enabled `Screenshots` entry, unsupported reason and per-OS upgrade hint. Waits for S1 |
 
 ### Preview list
 
 | ID | Status | Task |
 |----|--------|------|
-| 3.1 | Ready | Run project-wide discovery as a cancellable task with per-module progress and streamed output |
-| 3.2 | Ready | Render the `module -> file -> preview` list with non-selectable headers, ordering and per-module errors |
-| 3.3 | Ready | Implement arrow navigation, `R` rescan, `esc` back, empty state and log access |
-| 3.4 | Ready | Cover discovery states, grouping, navigation and failures with UI tests |
+| 3.1 | Blocked | Run project-wide discovery as a cancellable task with per-module progress and streamed output. Waits for S1 and S2 |
+| 3.2 | Blocked | Render the `module -> file -> preview` list with non-selectable headers, ordering and per-module errors. Waits for S1 and S2 |
+| 3.3 | Blocked | Implement arrow navigation, `R` rescan, `esc` back, empty state and log access. Waits for S1 and S2 |
+| 3.4 | Blocked | Cover discovery states, grouping, navigation and failures with UI tests. Waits for S1 and S2 |
 
 ### Render and open
 
 | ID | Status | Task |
 |----|--------|------|
-| 4.1 | Ready | Invoke `preview render` for the selected preview as a cancellable task with spinner and streamed output |
-| 4.2 | Ready | Write PNGs outside the project and open them with the OS viewer on success; report opener failures |
-| 4.3 | Ready | Preserve list selection and scroll after render, show status/errors and keep `esc` cancel on the list |
-| 4.4 | Ready | Cover render success, failure, cancellation and opener errors with unit/UI tests |
+| 4.1 | Blocked | Invoke `preview render` for the selected preview as a cancellable task with spinner and streamed output. Waits for S1 |
+| 4.2 | Blocked | Write PNGs outside the project and open them with the OS viewer on success; report opener failures. Waits for S1 and S3 |
+| 4.3 | Blocked | Preserve list selection and scroll after render, show status/errors and keep `esc` cancel on the list. Waits for S1 and S2 |
+| 4.4 | Blocked | Cover render success, failure, cancellation and opener errors with unit/UI tests. Waits for S1 and S3 |
 
 ### Verification and docs
 
 | ID | Status | Task |
 |----|--------|------|
-| 5.1 | Ready | Verify the full flow manually in a real terminal on Android-only, multi-module and mixed Compose Multiplatform projects |
+| 5.1 | Blocked | Verify the full flow manually in a real terminal on Android-only, multi-module and mixed Compose Multiplatform projects. Waits for S1 and S2 |
 | 5.2 | Ready | Update [common.md](common.md), [roadmap.md](roadmap.md), [backlog.md](backlog.md) and the README as needed |
 | 5.3 | Ready | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
 
