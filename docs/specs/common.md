@@ -202,6 +202,31 @@ footer cannot fit.
   desktop target `R` and the device drawer are inert and no Android controls
   are shown.
 
+## Mouse
+
+- Mouse controls are active on the dashboard while idle, except in full-screen
+  Output. During the splash, while a task runs and in full-screen Output the
+  application releases mouse tracking so native terminal selection and copying
+  work without modifiers. Closing full-screen Output or finishing the task
+  restores mouse controls.
+- Hovering a clickable control highlights it without changing layout, text,
+  selection or the keyboard cursor. Hover uses the dedicated violet accent
+  (`#B388FF`), never the semantic blue, orange, green or red; pressing deepens
+  it (`#6D3FE0`). Releasing over the same control activates it, and dragging
+  away cancels.
+- Action tiles and compact action buttons activate the same actions as their
+  keys, including blocker feedback for unavailable actions and task locking.
+  The Stop app tile cancels the running desktop app.
+- The target chip toggles the target drawer like `t`. Selectable target rows and
+  device rows are chosen on click like `enter`; clicking an unauthorized or
+  offline device row shows the same notice as the keyboard. Non-selectable rows
+  and the action bar shown inside Environment are not clickable.
+- The mouse wheel mirrors the `↑`/`↓` keys: it scrolls Output on the dashboard
+  and moves the drawer cursor or scrolls Environment while one is open.
+- Interactive regions come from the rendered layout and include only visible
+  parts of controls. Resizing, scrolling, opening or closing a drawer, a task
+  state change and keyboard input clear hover and armed press state.
+
 ## Execution model
 
 - One task at a time. Actions are locked while a task runs.

@@ -14,10 +14,11 @@ const (
 )
 
 type screenRow struct {
-	kind   screenRowKind
-	text   string
-	label  string
-	marker string
+	kind     screenRowKind
+	text     string
+	label    string
+	marker   string
+	controls []controlSpan
 }
 
 type framePlan struct {
@@ -233,8 +234,17 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	above := start > 0
 	below := start+viewport < len(content)
 	rows = append(rows, screenRow{kind: rowDivider, label: label, marker: overflowMarker(above, below)})
-	for _, line := range visible {
-		rows = append(rows, screenRow{kind: rowContent, text: styleText(line)})
+	for i, line := range visible {
+		row := screenRow{kind: rowContent}
+		row.text = styleText(line)
+		if id, ok := m.drawerRowControl(m.drawer, start+i); ok {
+			row.controls = []controlSpan{{id: id, x: 0, width: cw}}
+			if visual := m.visualFor(id); visual != controlIdle {
+				line.kind = drawerRowVisualKind(visual)
+				row.text = renderStyledRow(line, cw)
+			}
+		}
+		rows = append(rows, row)
 	}
 
 	outBlock = m.fitOutputBlock(cw, outBlock)
@@ -260,15 +270,47 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	return rows, outViewport
 }
 
+func (m Model) drawerRowControl(drawer drawerKind, index int) (controlID, bool) {
+	switch drawer {
+	case drawerTarget:
+		entries := m.targetDrawerEntries()
+		if index < 0 || index >= len(entries) || !entries[index].selectable {
+			return controlID{}, false
+		}
+		return targetRowControlID(entries[index]), true
+	case drawerDevice:
+		if index < 0 || index >= len(m.runTargets) {
+			return controlID{}, false
+		}
+		return deviceRowControlID(m.runTargets[index]), true
+	}
+	return controlID{}, false
+}
+
+func renderStyledRow(line styledText, width int) string {
+	style := styleForKind(line.kind)
+	gap := max(width-ansi.StringWidth(line.text), 0)
+	return style.Render(line.text) + style.Render(strings.Repeat(" ", gap))
+}
+
+func drawerRowVisualKind(visual controlVisual) textKind {
+	if visual == controlPressed {
+		return textPressed
+	}
+	return textHover
+}
+
 func (m Model) planEnvBody(cw, bodyH, h int) ([]screenRow, int, int) {
 	rows := make([]screenRow, 0, bodyH)
 	if bodyH <= 0 {
 		return rows, 0, 0
 	}
-	actions := m.actionLines(cw, h)
+	actions := m.actionRows(cw, h)
 	actionsShown := min(len(actions), bodyH)
 	for i := 0; i < actionsShown; i++ {
-		rows = append(rows, screenRow{kind: rowContent, text: actions[i]})
+		row := actions[i]
+		row.controls = nil
+		rows = append(rows, row)
 	}
 	remaining := bodyH - actionsShown
 	if remaining <= 0 {
@@ -356,10 +398,10 @@ func (m Model) planMainBody(cw, bodyH, h int) ([]screenRow, int) {
 	if bodyH <= 0 {
 		return rows, 0
 	}
-	actions := m.actionLines(cw, h)
+	actions := m.actionRows(cw, h)
 	actionsShown := min(len(actions), bodyH)
 	for i := 0; i < actionsShown; i++ {
-		rows = append(rows, screenRow{kind: rowContent, text: actions[i]})
+		rows = append(rows, actions[i])
 	}
 	remaining := bodyH - actionsShown
 	if remaining <= 0 {

@@ -15,6 +15,9 @@ var (
 	Green      = lipgloss.Color("#6fcf97")
 	Red        = lipgloss.Color("#e56b73")
 
+	HoverViolet     = lipgloss.Color("#b388ff")
+	HoverVioletDeep = lipgloss.Color("#6d3fe0")
+
 	Glow = lipgloss.Color("#c9f7d8")
 )
 
@@ -104,10 +107,30 @@ var (
 			Foreground(Background).
 			Background(Orange)
 
+	TargetBadgeHover = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Background).
+				Background(HoverViolet)
+
+	TargetBadgePressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+
 	SelectedItem = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(Orange).
 			Background(Background)
+
+	HoverItem = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Background).
+			Background(HoverViolet)
+
+	PressedItem = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Foreground).
+			Background(HoverVioletDeep)
 
 	FooterKey = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#5f8fbe")).
@@ -131,6 +154,18 @@ var (
 			Bold(true).
 			Foreground(lipgloss.Color("#f3f8fc")).
 			Background(Surface)
+
+	TileLabelHover = lipgloss.NewStyle().
+			Bold(true).
+			Underline(true).
+			Foreground(HoverViolet).
+			Background(Surface)
+
+	TileLabelPressed = lipgloss.NewStyle().
+				Bold(true).
+				Underline(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
 
 	TileLabelSecondary = lipgloss.NewStyle().
 				Bold(true).
@@ -235,6 +270,16 @@ var (
 				Foreground(Orange).
 				Background(Background)
 
+	TileBorderHover = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(HoverViolet).
+			Background(Background)
+
+	TileBorderPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(HoverVioletDeep).
+				Background(Background)
+
 	TileRunning = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(lipgloss.Color("#1a1006")).
@@ -259,6 +304,26 @@ var (
 				Bold(true).
 				Foreground(lipgloss.Color("#f5fbff")).
 				Background(lipgloss.Color("#2b6cb0"))
+
+	CompactKeyHover = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Foreground).
+			Background(HoverVioletDeep)
+
+	CompactBtnHover = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Background).
+			Background(HoverViolet)
+
+	CompactKeyPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Background).
+				Background(HoverViolet)
+
+	CompactBtnPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
 
 	CompactKeySecondary = lipgloss.NewStyle().
 				Bold(true).

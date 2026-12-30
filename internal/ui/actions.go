@@ -16,6 +16,7 @@ type actionSpec struct {
 	subtitle string
 	status   actionStatus
 	disabled bool
+	visual   controlVisual
 }
 
 func actionKey(a actionKind) string {
@@ -145,19 +146,30 @@ func (m Model) actionSpecs() []actionSpec {
 	kinds := m.actionKinds()
 	specs := make([]actionSpec, 0, len(kinds))
 	for _, kind := range kinds {
-		specs = append(specs, m.actionSpecFor(kind))
+		spec := m.actionSpecFor(kind)
+		spec.visual = m.visualFor(actionControlID(kind))
+		specs = append(specs, spec)
 	}
 	return specs
 }
 
 func (m Model) actionLines(cw, h int) []string {
-	if h >= 16 && cw >= 72 {
-		return m.actionTiles(cw)
+	rows := m.actionRows(cw, h)
+	lines := make([]string, len(rows))
+	for i, row := range rows {
+		lines[i] = row.text
 	}
-	return m.actionCompactLines(cw)
+	return lines
 }
 
-func (m Model) actionTiles(cw int) []string {
+func (m Model) actionRows(cw, h int) []screenRow {
+	if h >= 16 && cw >= 72 {
+		return m.actionTileRows(cw)
+	}
+	return m.actionCompactRows(cw)
+}
+
+func (m Model) actionTileRows(cw int) []screenRow {
 	specs := m.actionSpecs()
 	if len(specs) == 1 {
 		indent := "  "
@@ -166,15 +178,21 @@ func (m Model) actionTiles(cw int) []string {
 			indent = ""
 			tw = max(cw, 8)
 		}
+		indentW := ansi.StringWidth(indent)
 		tile := m.renderTile(specs[0], tw)
-		lines := make([]string, len(tile))
+		id := actionControlID(specs[0].action)
+		rows := make([]screenRow, len(tile))
 		for i := range tile {
-			lines[i] = indent + tile[i]
+			rows[i] = screenRow{
+				kind:     rowContent,
+				text:     indent + tile[i],
+				controls: []controlSpan{{id: id, x: indentW, width: tw}},
+			}
 		}
-		return lines
+		return rows
 	}
 	if len(specs) != 4 {
-		return m.actionCompactLines(cw)
+		return m.actionCompactRows(cw)
 	}
 	indent := "  "
 	gap := "  "
@@ -200,22 +218,32 @@ func (m Model) actionTiles(cw int) []string {
 			height = len(tiles[i])
 		}
 	}
-	lines := make([]string, height)
+	indentW := ansi.StringWidth(indent)
+	rows := make([]screenRow, height)
 	for row := 0; row < height; row++ {
 		line := indent
+		x := indentW
+		controls := []controlSpan{}
 		for i := range tiles {
 			if i > 0 {
 				line += Fill.Render(gap)
+				x += gapW
 			}
 			content := ""
 			if row < len(tiles[i]) {
 				content = tiles[i][row]
+				controls = append(controls, controlSpan{
+					id:    actionControlID(specs[i].action),
+					x:     x,
+					width: widths[i],
+				})
 			}
 			line += fitLine(content, widths[i])
+			x += widths[i]
 		}
-		lines[row] = line
+		rows[row] = screenRow{kind: rowContent, text: line, controls: controls}
 	}
-	return lines
+	return rows
 }
 
 func (m Model) renderTile(spec actionSpec, width int) []string {
@@ -264,6 +292,14 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		keyStyle = TileKeySecondary
 		labelStyle = TileLabelSecondary
 		statusStyle = TileStatusMuted
+	}
+	if spec.visual == controlHovered {
+		borderStyle = TileBorderHover
+		labelStyle = TileLabelHover
+	}
+	if spec.visual == controlPressed {
+		borderStyle = TileBorderPressed
+		labelStyle = TileLabelPressed
 	}
 
 	status, tone := m.actionStatusLine(spec)
@@ -395,7 +431,7 @@ func fillTile(text string, width int, base lipgloss.Style) string {
 	return text + base.Render(strings.Repeat(" ", gap))
 }
 
-func (m Model) actionCompactLines(cw int) []string {
+func (m Model) actionCompactRows(cw int) []screenRow {
 	specs := m.actionSpecs()
 	indent := "  "
 	gap := "  "
@@ -404,34 +440,44 @@ func (m Model) actionCompactLines(cw int) []string {
 	}
 	indentW := ansi.StringWidth(indent)
 	gapW := ansi.StringWidth(gap)
-	lines := []string{}
+	rows := []screenRow{}
+	controls := []controlSpan{}
 	cur := indent
 	curW := indentW
 	has := false
+	flush := func() {
+		rows = append(rows, screenRow{kind: rowContent, text: cur, controls: controls})
+		cur = indent
+		curW = indentW
+		has = false
+		controls = nil
+	}
 	for _, spec := range specs {
 		btn := renderCompactButton(spec)
 		bw := ansi.StringWidth(btn)
 		if has && curW+gapW+bw > cw {
-			lines = append(lines, cur)
-			cur = indent
-			curW = indentW
-			has = false
+			flush()
 		}
 		if has {
 			cur += Fill.Render(gap)
 			curW += gapW
 		}
+		controls = append(controls, controlSpan{
+			id:    actionControlID(spec.action),
+			x:     curW,
+			width: bw,
+		})
 		cur += btn
 		curW += bw
 		has = true
 	}
 	if has {
-		lines = append(lines, cur)
+		flush()
 	}
-	if len(lines) == 0 {
-		lines = append(lines, "")
+	if len(rows) == 0 {
+		rows = append(rows, screenRow{kind: rowContent})
 	}
-	return lines
+	return rows
 }
 
 func renderCompactButton(spec actionSpec) string {
@@ -460,6 +506,14 @@ func renderCompactButton(spec actionSpec) string {
 	case spec.action == actionRefresh:
 		keyStyle = CompactKeySecondary
 		btnStyle = CompactBtnSecondary
+	}
+	if spec.visual == controlHovered {
+		keyStyle = CompactKeyHover
+		btnStyle = CompactBtnHover
+	}
+	if spec.visual == controlPressed {
+		keyStyle = CompactKeyPressed
+		btnStyle = CompactBtnPressed
 	}
 	return keyStyle.Render(tileKeycap(spec.key)) + btnStyle.Render(" "+label+" ")
 }

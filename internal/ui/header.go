@@ -53,15 +53,15 @@ func (m Model) headerRows(cw, h int) []screenRow {
 	if h >= 20 {
 		rows := []screenRow{{kind: rowContent}}
 		rows = append(rows, m.brandLockupRows(cw)...)
-		rows = append(rows, screenRow{kind: rowContent, text: m.headerMetaRow(cw)})
+		rows = append(rows, m.headerMetaRow(cw))
 		return rows
 	}
 	if h >= 13 && cw >= 24 {
 		rows := m.brandLockupRows(cw)
-		rows = append(rows, screenRow{kind: rowContent, text: m.headerMetaRow(cw)})
+		rows = append(rows, m.headerMetaRow(cw))
 		return rows
 	}
-	return []screenRow{{kind: rowContent, text: m.compactBrandLine(cw)}}
+	return []screenRow{m.compactBrandLine(cw)}
 }
 
 func (m Model) brandLockupRows(cw int) []screenRow {
@@ -86,25 +86,75 @@ func (m Model) brandLockupRows(cw int) []screenRow {
 	return rows
 }
 
-func (m Model) headerMetaRow(cw int) string {
-	var parts []string
-	if m.updateLatest != "" {
-		parts = append(parts, UpdateBadge.Render("↑ v"+sanitizeText(m.updateLatest)))
+func (m Model) targetChip(display string) string {
+	text := " " + display + " ▾ "
+	switch m.visualFor(targetChipControlID()) {
+	case controlHovered:
+		return TargetBadgeHover.Render(text)
+	case controlPressed:
+		return TargetBadgePressed.Render(text)
 	}
-	if display, ok := m.selectedTargetDisplay(); ok {
-		parts = append(parts, TargetBadge.Render(" "+display+" ▾ "))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	line := strings.Join(parts, "   ")
-	if ansi.StringWidth(line) > cw {
-		line = ansi.Truncate(line, cw, "…")
-	}
-	return centerContent(line, cw)
+	return TargetBadge.Render(text)
 }
 
-func (m Model) compactBrandLine(cw int) string {
+func (m Model) headerMetaRow(cw int) screenRow {
+	row := screenRow{kind: rowContent}
+	parts := []string{}
+	lineW := 0
+	targetStart := -1
+	targetWidth := 0
+	appendPart := func(part string, target bool) {
+		if part == "" {
+			return
+		}
+		if len(parts) > 0 {
+			lineW += 3
+		}
+		if target {
+			targetStart = lineW
+			targetWidth = ansi.StringWidth(part)
+		}
+		parts = append(parts, part)
+		lineW += ansi.StringWidth(part)
+	}
+	if m.updateLatest != "" {
+		appendPart(UpdateBadge.Render("↑ v"+sanitizeText(m.updateLatest)), false)
+	}
+	if display, ok := m.selectedTargetDisplay(); ok {
+		appendPart(m.targetChip(display), true)
+	}
+	if len(parts) == 0 {
+		return row
+	}
+	line := strings.Join(parts, "   ")
+	if lineW > cw {
+		if targetStart >= 0 {
+			end := min(targetStart+targetWidth, max(cw-1, 0))
+			if end > targetStart {
+				row.controls = []controlSpan{{
+					id:    targetChipControlID(),
+					x:     targetStart,
+					width: end - targetStart,
+				}}
+			}
+		}
+		row.text = fitLine(ansi.Truncate(line, cw, "…"), cw)
+		return row
+	}
+	left := (cw - lineW) / 2
+	right := cw - lineW - left
+	row.text = Fill.Render(strings.Repeat(" ", left)) + line + Fill.Render(strings.Repeat(" ", right))
+	if targetStart >= 0 {
+		row.controls = []controlSpan{{
+			id:    targetChipControlID(),
+			x:     left + targetStart,
+			width: targetWidth,
+		}}
+	}
+	return row
+}
+
+func (m Model) compactBrandLine(cw int) screenRow {
 	brand := Brand.Render("▰ LLP")
 	ver := AccentText.Render(version.Label())
 	path := m.brandPath(max(cw-20, 6))
@@ -114,7 +164,7 @@ func (m Model) compactBrandLine(cw int) string {
 	}
 	target := ""
 	if display, ok := m.selectedTargetDisplay(); ok {
-		target = TargetBadge.Render(" " + display + " ▾ ")
+		target = m.targetChip(display)
 	}
 	candidates := [][]string{
 		{brand, path, ver, update, target},
@@ -133,9 +183,35 @@ func (m Model) compactBrandLine(cw int) string {
 			}
 		}
 		line := strings.Join(parts, "  ")
-		if ansi.StringWidth(line) <= cw {
-			return centerContent(line, cw)
+		lineW := ansi.StringWidth(line)
+		if lineW > cw {
+			continue
 		}
+		targetStart := -1
+		offset := 0
+		for _, part := range parts {
+			if offset > 0 {
+				offset += 2
+			}
+			if target != "" && part == target {
+				targetStart = offset
+			}
+			offset += ansi.StringWidth(part)
+		}
+		left := (cw - lineW) / 2
+		right := cw - lineW - left
+		row := screenRow{
+			kind: rowContent,
+			text: Fill.Render(strings.Repeat(" ", left)) + line + Fill.Render(strings.Repeat(" ", right)),
+		}
+		if targetStart >= 0 {
+			row.controls = []controlSpan{{
+				id:    targetChipControlID(),
+				x:     left + targetStart,
+				width: ansi.StringWidth(target),
+			}}
+		}
+		return row
 	}
-	return centerContent(ansi.Truncate(ver, cw, "…"), cw)
+	return screenRow{kind: rowContent, text: centerContent(ansi.Truncate(ver, cw, "…"), cw)}
 }

@@ -14,7 +14,6 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 - **Android Studio bundled JBR as a JDK fallback** — JDK is resolved from
   `JAVA_HOME`, then `java` from `PATH`; when neither is set, Studio's bundled
   runtime is not considered.
-- **Mouse support** — the TUI is keyboard-only.
 - **Looking for `settings.gradle[.kts]` in parent directories** — the project
   root is detected only in the working directory.
 - **Richer project discovery** — only Android application variants are
@@ -31,6 +30,10 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 These are deliberate trade-offs of v1, not planned work:
 
 - No config file: selections and results are kept in session only.
+- Mouse controls capture terminal drag on the dashboard and in selection
+  drawers; selecting text there needs the terminal's selection bypass (usually
+  `Shift` or `Option`). Full-screen Output and running tasks release mouse
+  tracking for native selection.
 - Gradle file changes are not watched: adding a module or variant requires Sync
   (or Refresh dependencies) to rediscover the project; existing targets pick up
   dependency changes on the next Build, Run or Refresh dependencies.

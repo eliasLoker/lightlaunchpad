@@ -17,6 +17,8 @@ const (
 	textWarning
 	textAccent
 	textSelected
+	textHover
+	textPressed
 )
 
 type styledText struct {
@@ -38,6 +40,10 @@ func styleForKind(k textKind) lipgloss.Style {
 		return AccentText
 	case textSelected:
 		return SelectedItem
+	case textHover:
+		return HoverItem
+	case textPressed:
+		return PressedItem
 	}
 	return PanelText
 }

@@ -101,6 +101,9 @@ type Model struct {
 	updateCtx    context.Context
 	updateCancel context.CancelFunc
 	updateLatest string
+
+	hoveredControl controlID
+	pressedControl controlID
 }
 
 func New(projectDir, homeDir string) Model {
@@ -144,10 +147,21 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	captured := m.mouseCaptured()
+	next, cmd := m.update(msg)
+	if model, ok := next.(Model); ok && captured != model.mouseCaptured() {
+		model.clearMouse()
+		return model, cmd
+	}
+	return next, cmd
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+		m.clearMouse()
 	case splashTickMsg:
 		if m.phase != phaseSplash {
 			return m, nil
@@ -210,12 +224,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, spinnerTickCmd()
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
+	case tea.MouseClickMsg:
+		return m.handleMousePress(msg)
+	case tea.MouseReleaseMsg:
+		return m.handleMouseRelease(msg)
+	case tea.MouseMotionMsg:
+		return m.handleMouseMotion(msg)
+	case tea.MouseWheelMsg:
+		return m.handleMouseWheel(msg)
 	}
 	return m, nil
 }
 
 func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
+	m.clearMouse()
 
 	if m.phase == phaseSplash {
 		if key == "ctrl+c" {
@@ -388,5 +411,8 @@ func (m Model) View() tea.View {
 	v.AltScreen = true
 	v.WindowTitle = AppName
 	v.BackgroundColor = Background
+	if m.mouseCaptured() {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
 	return v
 }

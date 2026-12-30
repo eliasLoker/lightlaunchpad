@@ -1,0 +1,246 @@
+package ui
+
+import tea "charm.land/bubbletea/v2"
+
+type controlKind int
+
+const (
+	controlNone controlKind = iota
+	controlAction
+	controlTargetChip
+	controlTargetRow
+	controlDeviceRow
+)
+
+type controlID struct {
+	kind   controlKind
+	action actionKind
+	target targetKey
+	device string
+}
+
+type controlVisual int
+
+const (
+	controlIdle controlVisual = iota
+	controlHovered
+	controlPressed
+)
+
+type controlSpan struct {
+	id    controlID
+	x     int
+	width int
+}
+
+type controlRegion struct {
+	id     controlID
+	x      int
+	y      int
+	width  int
+	height int
+}
+
+func actionControlID(action actionKind) controlID {
+	return controlID{kind: controlAction, action: action}
+}
+
+func targetChipControlID() controlID {
+	return controlID{kind: controlTargetChip}
+}
+
+func targetRowControlID(entry targetDrawerEntry) controlID {
+	return controlID{kind: controlTargetRow, target: keyForSelection(entry.target)}
+}
+
+func deviceRowControlID(item runItem) controlID {
+	return controlID{kind: controlDeviceRow, device: item.key()}
+}
+
+func (m Model) mouseCaptured() bool {
+	if m.phase != phaseDashboard || m.running {
+		return false
+	}
+	if m.outputMode == outputFullscreen && m.hasOutput() {
+		return false
+	}
+	w, h := m.screenSize()
+	return w >= 4 && h >= 2
+}
+
+func (m Model) visualFor(id controlID) controlVisual {
+	if id.kind == controlNone || !m.mouseCaptured() {
+		return controlIdle
+	}
+	if m.pressedControl == id && m.hoveredControl == id {
+		return controlPressed
+	}
+	if m.hoveredControl == id {
+		return controlHovered
+	}
+	return controlIdle
+}
+
+func (m *Model) clearMouse() {
+	m.hoveredControl = controlID{}
+	m.pressedControl = controlID{}
+}
+
+func (m Model) controlRegions() []controlRegion {
+	if !m.mouseCaptured() {
+		return nil
+	}
+	w, h := m.screenSize()
+	if w < 4 || h < 2 {
+		return nil
+	}
+	p := m.computeScreenPlan(w, h)
+	innerH := h - 2
+	cw := max(w-4, 2)
+	regions := []controlRegion{}
+	idx := 0
+	addRows := func(rows []screenRow) {
+		for _, row := range rows {
+			if idx >= innerH {
+				break
+			}
+			if row.kind == rowContent {
+				for _, span := range row.controls {
+					start := max(span.x, 0)
+					end := min(span.x+span.width, cw)
+					if end <= start {
+						continue
+					}
+					regions = append(regions, controlRegion{
+						id:     span.id,
+						x:      2 + start,
+						y:      1 + idx,
+						width:  end - start,
+						height: 1,
+					})
+				}
+			}
+			idx++
+		}
+	}
+	addRows(p.header)
+	addRows(p.body)
+	return regions
+}
+
+func (m Model) controlAt(x, y int) (controlID, bool) {
+	for _, region := range m.controlRegions() {
+		if x >= region.x && x < region.x+region.width && y >= region.y && y < region.y+region.height {
+			return region.id, true
+		}
+	}
+	return controlID{}, false
+}
+
+func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+	if msg.Button != tea.MouseLeft || !m.mouseCaptured() {
+		return m, nil
+	}
+	id, ok := m.controlAt(msg.X, msg.Y)
+	if !ok {
+		m.clearMouse()
+		return m, nil
+	}
+	m.hoveredControl = id
+	m.pressedControl = id
+	return m, nil
+}
+
+func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
+	if !m.mouseCaptured() {
+		return m, nil
+	}
+	id, ok := m.controlAt(msg.X, msg.Y)
+	if ok {
+		m.hoveredControl = id
+	} else {
+		m.hoveredControl = controlID{}
+	}
+	return m, nil
+}
+
+func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
+	if msg.Button != tea.MouseLeft || !m.mouseCaptured() {
+		return m, nil
+	}
+	armed := m.pressedControl
+	m.pressedControl = controlID{}
+	id, ok := m.controlAt(msg.X, msg.Y)
+	if !ok {
+		m.hoveredControl = controlID{}
+		return m, nil
+	}
+	m.hoveredControl = id
+	if armed.kind == controlNone || id != armed {
+		return m, nil
+	}
+	return m.activateControl(id)
+}
+
+func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+	if !m.mouseCaptured() {
+		return m, nil
+	}
+	key := ""
+	switch msg.Button {
+	case tea.MouseWheelUp:
+		key = "up"
+	case tea.MouseWheelDown:
+		key = "down"
+	default:
+		return m, nil
+	}
+	m.clearMouse()
+	if m.drawer != drawerNone {
+		return m, m.handleDrawerKey(key)
+	}
+	m.scrollOutputKey(key)
+	return m, nil
+}
+
+func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
+	m.clearMouse()
+	if !m.mouseCaptured() {
+		return m, nil
+	}
+	switch id.kind {
+	case controlAction:
+		if m.drawer != drawerNone {
+			return m, nil
+		}
+		if id.action == actionStop {
+			m.stopDesktop()
+			return m, nil
+		}
+		return m, m.pressAction(id.action)
+	case controlTargetChip:
+		m.toggleTargetDrawer()
+	case controlTargetRow:
+		if m.drawer != drawerTarget {
+			return m, nil
+		}
+		for i, entry := range m.targetDrawerEntries() {
+			if entry.selectable && keyForSelection(entry.target) == id.target {
+				m.targetCursor = i
+				m.handleTargetDrawerKey("enter")
+				break
+			}
+		}
+	case controlDeviceRow:
+		if m.drawer != drawerDevice {
+			return m, nil
+		}
+		for i, item := range m.runTargets {
+			if item.key() == id.device {
+				m.deviceCursor = i
+				return m, m.confirmDeviceDrawer()
+			}
+		}
+	}
+	return m, nil
+}
