@@ -36,7 +36,7 @@ English.
 | W3 | Process-tree cancellation on Windows | done |
 | W4 | Detached launch on Windows | done |
 | W5 | Windows-compatible tests | done |
-| W6 | Diagnostics and debug logging | pending |
+| W6 | Diagnostics and debug logging | done |
 | W7 | Windows install artifact script | pending |
 | W8 | Manual verification on Windows (owner approval) | blocked by W7 |
 | W9 | Documentation update | blocked by W8 |
@@ -124,7 +124,7 @@ Six test files build fake `#!/bin/sh` scripts and will not run on Windows:
 
 ## W6 — Diagnostics and debug logging
 
-**Status:** pending
+**Status:** done
 
 Debugging has to work from logs copied back on a USB stick, since a panic
 printed to a closing console window is lost.
