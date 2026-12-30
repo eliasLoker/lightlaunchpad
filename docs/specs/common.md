@@ -185,7 +185,9 @@ Output region and footer:
   overflow markers when width is tight. Compact Output shows the available tail (up to two
   rows normally, fewer when the log is short or height is tight), with `↑`
   expanding it one row above the tail. Success collapses Output only while the
-  user is still following the tail; a scrolled log stays expanded. Long lines
+  user is still following the tail; a scrolled log stays expanded. Repeated `↑`/`↓`
+  presses within a short pause accelerate the scroll step up to a small cap;
+  changing direction or pressing another key resets it. Long lines
   wrap inside the output region, lines starting with `$ ` are accented, and
   Gradle failures highlight `FAILED` and the `What went wrong` section.
 - **Footer** — the only place for keyboard hints: keys accented, labels muted,

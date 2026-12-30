@@ -110,6 +110,9 @@ type Model struct {
 	fullscreenReturn outputMode
 	outputScroll     int
 	outputFollow     bool
+	scrollKey        string
+	scrollAt         time.Time
+	scrollStep       int
 
 	running         bool
 	frozenActions   []actionKind
@@ -405,11 +408,15 @@ func (m *Model) scrollOutputKey(key string) {
 	}
 	page := max(innerH-1, 1)
 
+	if key != "up" && key != "down" {
+		m.scrollKey = ""
+		m.scrollStep = 0
+	}
 	switch key {
 	case "up":
-		m.setOutputScroll(cur-1, maxOffset)
+		m.setOutputScroll(cur-m.outputScrollStep(key, innerH), maxOffset)
 	case "down":
-		m.setOutputScroll(cur+1, maxOffset)
+		m.setOutputScroll(cur+m.outputScrollStep(key, innerH), maxOffset)
 	case "pgup":
 		m.setOutputScroll(cur-page, maxOffset)
 	case "pgdown":
@@ -421,6 +428,25 @@ func (m *Model) scrollOutputKey(key string) {
 		m.outputFollow = true
 		m.outputScroll = maxOffset
 	}
+}
+
+func (m *Model) outputScrollStep(key string, viewport int) int {
+	const (
+		window  = 250 * time.Millisecond
+		maxStep = 6
+	)
+	now := time.Time{}
+	if m.now != nil {
+		now = m.now()
+	}
+	if m.scrollKey == key && !now.IsZero() && !m.scrollAt.IsZero() && now.Sub(m.scrollAt) <= window {
+		m.scrollStep = min(m.scrollStep*2, maxStep)
+	} else {
+		m.scrollStep = 1
+	}
+	m.scrollKey = key
+	m.scrollAt = now
+	return min(max(m.scrollStep, 1), max(viewport/4, 1))
 }
 
 func (m *Model) setOutputScroll(next, maxOffset int) {

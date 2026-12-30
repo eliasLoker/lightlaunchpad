@@ -724,6 +724,51 @@ func TestDesktopRunControlsAndStop(t *testing.T) {
 	}
 }
 
+func TestScrollAcceleratesOnRepeatedKey(t *testing.T) {
+	m := dashboardModel()
+	for i := 0; i < 200; i++ {
+		m.output = append(m.output, fmt.Sprintf("log %03d", i+1))
+	}
+	m.width, m.height = 80, 40
+	m.outputMode = outputFullscreen
+	m.outputFollow = true
+
+	now := time.Unix(1000, 0)
+	m.now = func() time.Time { return now }
+	press := func(key tea.KeyPressMsg) {
+		t.Helper()
+		next, _ := m.Update(key)
+		m = next.(Model)
+	}
+
+	m.outputScroll = 100
+	m.outputFollow = false
+	press(specialKey(tea.KeyUp))
+	if m.outputScroll != 99 {
+		t.Fatalf("first up scroll = %d, want 99", m.outputScroll)
+	}
+	now = now.Add(100 * time.Millisecond)
+	press(specialKey(tea.KeyUp))
+	if m.outputScroll != 97 {
+		t.Fatalf("accelerated up scroll = %d, want 97", m.outputScroll)
+	}
+	now = now.Add(100 * time.Millisecond)
+	press(specialKey(tea.KeyUp))
+	if m.outputScroll != 93 {
+		t.Fatalf("accelerated up scroll = %d, want 93", m.outputScroll)
+	}
+	now = now.Add(100 * time.Millisecond)
+	press(specialKey(tea.KeyUp))
+	if m.outputScroll != 87 {
+		t.Fatalf("capped up scroll = %d, want 87", m.outputScroll)
+	}
+	now = now.Add(time.Second)
+	press(specialKey(tea.KeyDown))
+	if m.outputScroll != 88 {
+		t.Fatalf("direction change should reset scroll step: got %d, want 88", m.outputScroll)
+	}
+}
+
 func TestMainScreenScrollKeys(t *testing.T) {
 	m := dashboardModel()
 	m.output = nil
