@@ -34,7 +34,7 @@ English.
 | W1 | Gradle wrapper on Windows | done |
 | W2 | Environment detection on Windows | done |
 | W3 | Process-tree cancellation on Windows | done |
-| W4 | Detached launch on Windows | pending |
+| W4 | Detached launch on Windows | done |
 | W5 | Windows-compatible tests | pending |
 | W6 | Diagnostics and debug logging | pending |
 | W7 | Windows install artifact script | pending |
@@ -99,7 +99,7 @@ processes; cancelling a build or run would leave them alive.
 
 ## W4 — Detached launch on Windows
 
-**Status:** pending
+**Status:** done
 
 `startDetached` in `internal/androidcli/open_windows.go` starts a child that
 stays attached to the TUI console.
