@@ -6,8 +6,6 @@ import (
 	"lightlaunchpad/internal/project"
 )
 
-const targetDrawerMaxRows = 6
-
 type targetDrawerEntry struct {
 	module     project.Module
 	target     project.Target
@@ -80,16 +78,8 @@ func (m Model) targetDrawerRows(height int) int {
 	if m.drawer != drawerTarget {
 		return 0
 	}
-	total := len(m.targetDrawerEntries())
-	if total == 0 {
-		return 0
-	}
-	rows := min(total, targetDrawerMaxRows)
-	limit := max(height-8, 1)
-	if rows > limit {
-		rows = limit
-	}
-	return rows
+	w, _ := m.screenSize()
+	return m.computeScreenPlan(w, height).drawerViewport
 }
 
 func (m *Model) toggleTargetDrawer() {

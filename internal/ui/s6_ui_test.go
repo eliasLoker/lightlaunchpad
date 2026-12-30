@@ -39,12 +39,23 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 		"UNAUTH (unauthorized) · accept the debugging prompt",
 		"OFFLINE (offline)",
 		"BOOTING (booting)",
-		"Medium_Phone (AVD) · stopped · enter starts it",
+		"▼ 1",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("device drawer missing %q:\n%s", want, text)
 		}
 	}
+	next, _ = m.Update(specialKey(tea.KeyEnd))
+	m = next.(Model)
+	text = plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"Medium_Phone (AVD) · stopped · enter starts it", "▲ 1"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("scrolled device drawer missing %q:\n%s", want, text)
+		}
+	}
+	next, _ = m.Update(specialKey(tea.KeyHome))
+	m = next.(Model)
+	text = plain(renderDashboard(m, 120, 40))
 	if strings.Contains(text, "Pixel_8_API_34 (AVD)") {
 		t.Errorf("running AVD should not be listed as stopped:\n%s", text)
 	}

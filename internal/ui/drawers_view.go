@@ -45,7 +45,7 @@ func (m Model) targetDrawerContent(cw int) ([]styledText, int, string) {
 		}
 		rows = append(rows, styledText{text: prefix + mark + label, kind: kind})
 	}
-	return rows, cursor, targetsTitle
+	return rows, cursor, targetsTitle + targetDrawerKeys
 }
 
 func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
@@ -108,5 +108,5 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 		wrapped := wrapStyledLine("  ! "+sanitizeText(m.deviceNotice), max(cw, 4), "", textWarning)
 		rows = append(rows, wrapped...)
 	}
-	return rows, cursorRow, deviceDrawerTitle
+	return rows, cursorRow, deviceDrawerTitle + deviceDrawerKeys
 }

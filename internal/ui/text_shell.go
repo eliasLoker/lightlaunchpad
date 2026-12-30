@@ -4,6 +4,8 @@ import "time"
 
 const (
 	targetsTitle                    = "Targets"
+	targetDrawerKeys                = " [↑↓ wheel] [Enter] [Esc]"
+	deviceDrawerKeys                = " [↑↓ wheel] [Enter] [R] [Esc]"
 	notLaunchableSuffix             = " · not launchable"
 	targetSelectionUnavailableTitle = "Target selection unavailable"
 	targetSyncRunningSummary        = "Running…"

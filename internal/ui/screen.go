@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -30,6 +31,7 @@ type framePlan struct {
 	body           []screenRow
 	outputViewport int
 	envViewport    int
+	drawerViewport int
 }
 
 func (m Model) hasOutput() bool {
@@ -129,7 +131,7 @@ func (m Model) computeScreenPlan(w, h int) framePlan {
 
 	switch m.drawer {
 	case drawerTarget, drawerDevice:
-		p.body, p.outputViewport = m.planSelectionDrawerBody(cw, bodyH)
+		p.body, p.outputViewport, p.drawerViewport = m.planSelectionDrawerBody(cw, bodyH, h)
 		return p
 	case drawerEnvironment:
 		p.body, p.outputViewport, p.envViewport = m.planEnvBody(cw, bodyH, h)
@@ -154,10 +156,24 @@ func (m Model) planFullscreenBody(cw, bodyH int) ([]screenRow, int) {
 	return rows, viewport
 }
 
-func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
+func (m Model) mainContentHeight(cw, bodyH, h int) int {
+	actionsShown := min(len(m.actionRows(cw, h)), bodyH)
+	if actionsShown >= bodyH {
+		return actionsShown
+	}
+	remaining := bodyH - actionsShown
+	ready := m.readinessRows(cw)
+	readyH := min(len(ready), remaining)
+	if m.hasOutput() && remaining-readyH < 2 && remaining >= 3 {
+		readyH = min(1, remaining)
+	}
+	return actionsShown + readyH
+}
+
+func (m Model) planSelectionDrawerBody(cw, bodyH, h int) ([]screenRow, int, int) {
 	rows := make([]screenRow, 0, bodyH)
 	if bodyH <= 0 {
-		return rows, 0
+		return rows, 0, 0
 	}
 	var content []styledText
 	cursorRow := -1
@@ -169,11 +185,10 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	}
 
 	hasOut := m.hasOutput()
-	contentRows := len(content)
-	if m.drawer == drawerTarget {
-		contentRows = min(contentRows, targetDrawerMaxRows)
+	drawerBlock := m.mainContentHeight(cw, bodyH, h)
+	if drawerBlock < 2 {
+		drawerBlock = min(bodyH, 2)
 	}
-	drawerBlock := 1 + contentRows
 	outBlock := 0
 	if hasOut {
 		reserve := 2
@@ -231,9 +246,9 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	} else {
 		visible = nil
 	}
-	above := start > 0
-	below := start+viewport < len(content)
-	rows = append(rows, screenRow{kind: rowDivider, label: label, marker: overflowMarker(above, below)})
+	aboveCount := start
+	belowCount := max(len(content)-(start+viewport), 0)
+	rows = append(rows, screenRow{kind: rowDivider, label: label, marker: drawerOverflowMarker(aboveCount, belowCount)})
 	for i, line := range visible {
 		row := screenRow{kind: rowContent}
 		row.text = styleText(line)
@@ -245,6 +260,9 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 			}
 		}
 		rows = append(rows, row)
+	}
+	for len(rows) < drawerBlock {
+		rows = append(rows, screenRow{kind: rowContent})
 	}
 
 	outBlock = m.fitOutputBlock(cw, outBlock)
@@ -267,7 +285,7 @@ func (m Model) planSelectionDrawerBody(cw, bodyH int) ([]screenRow, int) {
 	if len(rows) > bodyH {
 		rows = rows[:bodyH]
 	}
-	return rows, outViewport
+	return rows, outViewport, viewport
 }
 
 func (m Model) drawerRowControl(drawer drawerKind, index int) (controlID, bool) {
@@ -453,6 +471,11 @@ func (m Model) planMainBody(cw, bodyH, h int) ([]screenRow, int) {
 	return rows, outViewport
 }
 
+func (m Model) drawerViewportRows() int {
+	w, h := m.screenSize()
+	return m.computeScreenPlan(w, h).drawerViewport
+}
+
 func (m Model) outputViewportHeight() int {
 	w, h := m.screenSize()
 	p := m.computeScreenPlan(w, h)
@@ -480,6 +503,17 @@ func overflowMarker(above, below bool) string {
 		return "▼"
 	}
 	return ""
+}
+
+func drawerOverflowMarker(above, below int) string {
+	parts := make([]string, 0, 2)
+	if above > 0 {
+		parts = append(parts, "▲ "+strconv.Itoa(above))
+	}
+	if below > 0 {
+		parts = append(parts, "▼ "+strconv.Itoa(below))
+	}
+	return strings.Join(parts, " ")
 }
 
 func renderBorderTop(w int) string {

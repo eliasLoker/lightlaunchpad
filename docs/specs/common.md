@@ -67,6 +67,8 @@ Output region and footer:
   path (home replaced with `~`). A centered meta row carries the selected target
   as an orange chip (`<module> · <target> ▾`) and, when a newer release is known,
   an orange `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
+  While the target drawer is open the chip switches to the open state
+  (`<module> · <target> ▴`, reversed blue) so the expanded list is obvious.
   The multi-row header always reserves the meta row: when neither the target
   chip nor the update badge is present, the row stays empty so discovering a
   target does not shift the content below.
@@ -131,8 +133,13 @@ Output region and footer:
 - **Selection drawers** — the target drawer (`t`) and device drawer (`R`, or
   Run when selection is needed) replace the action bar and readiness area,
   keeping Output visible underneath with at least two or three rows when space
-  allows. They scroll their own content and show `▲`/`▼` markers on the divider.
-  Pressing `t`, `e`, `l` or `esc` still works from inside a drawer.
+  allows. The drawer block always occupies the same height as the closed
+  action-and-readiness block, so opening, closing or scrolling a drawer never
+  shifts the Output divider or its contents. The divider carries key hints in
+  brackets (`Targets [↑↓ wheel] [Enter] [Esc]`, `Devices [↑↓ wheel] [Enter]
+  [R] [Esc]`) and shows how many rows are hidden above or below (`▲ N`/`▼ N`)
+  whenever the list does not fit. Pressing `t`, `e`, `l` or `esc` still works
+  from inside a drawer.
 - **Output** — the shared log of the current or last task, full width. It is
   absent before the first task, compact when idle after success (the last rows,
   anchored above the footer), expanded while a task runs and after failure or
@@ -219,7 +226,8 @@ footer cannot fit.
 - Action tiles and compact action buttons activate the same actions as their
   keys, including blocker feedback for unavailable actions and task locking.
   The Stop app tile cancels the running desktop app.
-- The target chip toggles the target drawer like `t`. Selectable target rows and
+- The target chip toggles the target drawer like `t` and shows the open state
+  (`▴`) while the drawer is expanded. Selectable target rows and
   device rows are chosen on click like `enter`; clicking an unauthorized or
   offline device row shows the same notice as the keyboard. Non-selectable rows
   and the action bar shown inside Environment are not clickable.

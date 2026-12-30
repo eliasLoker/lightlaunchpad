@@ -257,9 +257,17 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 	next, _ = m.Update(key("t"))
 	m = next.(Model)
 	drawer := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"FreeDebug", "FreeRelease", "PaidDebug", "PaidRelease", "QaDebug", "QaRelease", "app (Android app)", "wear (Android app)"} {
+	for _, want := range []string{"FreeDebug", "FreeRelease", "PaidDebug", "PaidRelease", "QaDebug", "app (Android app)", "▼ 1"} {
 		if !strings.Contains(drawer, want) {
 			t.Errorf("target drawer missing flavored variant %q:\n%s", want, drawer)
+		}
+	}
+	next, _ = m.Update(specialKey(tea.KeyEnd))
+	m = next.(Model)
+	drawer = plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"QaRelease", "wear (Android app)", "▲ 1"} {
+		if !strings.Contains(drawer, want) {
+			t.Errorf("scrolled target drawer missing %q:\n%s", want, drawer)
 		}
 	}
 }

@@ -500,6 +500,49 @@ func TestSelectionDrawersReplaceActionsAndKeepOutput(t *testing.T) {
 	}
 }
 
+func TestSelectionDrawerKeepsOutputStable(t *testing.T) {
+	for _, count := range []int{1, 5, 20} {
+		modules := make([]project.Module, 0, count)
+		for i := 0; i < count; i++ {
+			name := fmt.Sprintf("mod%02d", i)
+			modules = append(modules, project.NewModule(":"+name, name, project.KindAndroidApp, project.Variant{Name: "debug"}))
+		}
+		m := dashboardModel()
+		m.applyDiscoveredModel(project.NewModel(modules))
+		next, _ := m.Update(envMsg{report: readyReport()})
+		m = next.(Model)
+		m.output = make([]string, 30)
+		for i := range m.output {
+			m.output[i] = fmt.Sprintf("log %02d", i)
+		}
+		m.outputMode = outputExpanded
+
+		closed := plain(renderDashboard(m, 100, 30))
+		chipClosed := strings.Contains(closed, "▾")
+		next, _ = m.Update(key("t"))
+		m = next.(Model)
+		opened := plain(renderDashboard(m, 100, 30))
+		if outputDividerRow(closed) != outputDividerRow(opened) {
+			t.Fatalf("%d targets: Output divider moved from row %d to %d", count, outputDividerRow(closed), outputDividerRow(opened))
+		}
+		if !chipClosed || !strings.Contains(opened, "▴") || strings.Contains(opened, "▾") {
+			t.Fatalf("%d targets: target chip should switch to open state:\n%s", count, opened)
+		}
+		if !strings.Contains(opened, "Targets [↑↓ wheel] [Enter] [Esc]") {
+			t.Fatalf("%d targets: target drawer divider should show key hints:\n%s", count, opened)
+		}
+	}
+}
+
+func outputDividerRow(content string) int {
+	for i, line := range strings.Split(content, "\n") {
+		if strings.Contains(line, "Output") {
+			return i
+		}
+	}
+	return -1
+}
+
 func TestSelectionDrawersScroll(t *testing.T) {
 	var modules []project.Module
 	for i := 0; i < 10; i++ {
@@ -525,8 +568,8 @@ func TestSelectionDrawersScroll(t *testing.T) {
 		t.Fatalf("last target should be hidden before scrolling:\\n%s", start)
 	}
 	tall := plain(renderDashboard(m, 100, 36))
-	if !strings.Contains(tall, "mod05") || strings.Contains(tall, "mod06") || !strings.Contains(tall, "▼") {
-		t.Fatalf("tall target drawer should cap at six rows with overflow marker:\\n%s", tall)
+	if !strings.Contains(tall, "mod04") || strings.Contains(tall, "mod05") || !strings.Contains(tall, "▼ 5") {
+		t.Fatalf("tall target drawer should match the action block with overflow marker:\\n%s", tall)
 	}
 	next, _ = m.Update(specialKey(tea.KeyEnd))
 	m = next.(Model)

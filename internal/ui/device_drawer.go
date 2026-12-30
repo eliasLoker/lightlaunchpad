@@ -6,8 +6,6 @@ import (
 	"lightlaunchpad/internal/project"
 )
 
-const deviceDrawerPage = 4
-
 func (m *Model) openDeviceDrawer() tea.Cmd {
 	if !m.envChecked {
 		m.setBlocker(blocker{
@@ -49,6 +47,7 @@ func (m *Model) openDeviceDrawer() tea.Cmd {
 
 func (m *Model) handleDeviceDrawerKey(key string) tea.Cmd {
 	length := len(m.runTargets)
+	page := max(m.drawerViewportRows()-1, 1)
 	switch key {
 	case "up":
 		m.deviceCursor = clampMove(m.deviceCursor, -1, length)
@@ -59,9 +58,9 @@ func (m *Model) handleDeviceDrawerKey(key string) tea.Cmd {
 	case "end":
 		m.deviceCursor = max(length-1, 0)
 	case "pgup":
-		m.deviceCursor = clampMove(m.deviceCursor, -deviceDrawerPage, length)
+		m.deviceCursor = clampMove(m.deviceCursor, -page, length)
 	case "pgdown":
-		m.deviceCursor = clampMove(m.deviceCursor, deviceDrawerPage, length)
+		m.deviceCursor = clampMove(m.deviceCursor, page, length)
 	case "R":
 		m.deviceNotice = ""
 		return m.refreshRunState()

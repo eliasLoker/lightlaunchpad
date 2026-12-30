@@ -117,6 +117,11 @@ var (
 				Foreground(Foreground).
 				Background(HoverVioletDeep)
 
+	TargetBadgeOpen = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Background).
+			Background(Blue)
+
 	SelectedItem = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(Orange).

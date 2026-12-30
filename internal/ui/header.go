@@ -87,6 +87,9 @@ func (m Model) brandLockupRows(cw int) []screenRow {
 }
 
 func (m Model) targetChip(display string) string {
+	if m.drawer == drawerTarget {
+		return TargetBadgeOpen.Render(" " + display + " ▴ ")
+	}
 	text := " " + display + " ▾ "
 	switch m.visualFor(targetChipControlID()) {
 	case controlHovered:
