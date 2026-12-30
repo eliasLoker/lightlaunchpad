@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package runner
 
@@ -7,14 +7,26 @@ import (
 	"os/exec"
 )
 
-func setProcessGroup(cmd *exec.Cmd) {}
+type processGroup struct {
+	cmd *exec.Cmd
+}
 
-func terminateGroup(pid int) {
-	if p, err := os.FindProcess(pid); err == nil {
+func newProcessGroup(cmd *exec.Cmd) (*processGroup, error) {
+	return &processGroup{cmd: cmd}, nil
+}
+
+func (g *processGroup) afterStart(pid int) error {
+	return nil
+}
+
+func (g *processGroup) terminate() {
+	if p, err := os.FindProcess(g.cmd.Process.Pid); err == nil {
 		_ = p.Kill()
 	}
 }
 
-func killGroup(pid int) {
-	terminateGroup(pid)
+func (g *processGroup) kill() {
+	g.terminate()
 }
+
+func (g *processGroup) close() {}

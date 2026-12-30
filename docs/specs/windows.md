@@ -33,7 +33,7 @@ English.
 |----|------|--------|
 | W1 | Gradle wrapper on Windows | done |
 | W2 | Environment detection on Windows | done |
-| W3 | Process-tree cancellation on Windows | pending |
+| W3 | Process-tree cancellation on Windows | done |
 | W4 | Detached launch on Windows | pending |
 | W5 | Windows-compatible tests | pending |
 | W6 | Diagnostics and debug logging | pending |
@@ -82,7 +82,7 @@ Small gaps in detection that would make a clean Windows machine fail:
 
 ## W3 — Process-tree cancellation on Windows
 
-**Status:** pending
+**Status:** done
 
 `internal/runner/proc_other.go` kills only the root process. On Windows
 `gradlew.bat` starts `cmd.exe` → `java`, and the emulator starts child

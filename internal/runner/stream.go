@@ -11,6 +11,7 @@ import (
 
 type Stream struct {
 	cmd        *exec.Cmd
+	group      *processGroup
 	stdout     io.ReadCloser
 	done       chan struct{}
 	waitOnce   sync.Once
@@ -32,12 +33,24 @@ func StartStream(spec Spec) (*Stream, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start %s: stdout pipe: %w", spec.Name, err)
 	}
-	setProcessGroup(cmd)
+	group, err := newProcessGroup(cmd)
+	if err != nil {
+		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
+	}
 	if err := cmd.Start(); err != nil {
+		group.close()
+		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
+	}
+	if err := group.afterStart(cmd.Process.Pid); err != nil {
+		group.kill()
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		group.close()
 		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
 	}
 	return &Stream{
 		cmd:    cmd,
+		group:  group,
 		stdout: stdout,
 		done:   make(chan struct{}),
 	}, nil
@@ -54,6 +67,10 @@ func (s *Stream) Done() <-chan struct{} {
 func (s *Stream) Wait() error {
 	s.waitOnce.Do(func() {
 		s.waitErr = s.cmd.Wait()
+		if s.canceled.Load() {
+			s.group.kill()
+		}
+		s.group.close()
 		close(s.done)
 	})
 	return s.waitErr
@@ -62,13 +79,12 @@ func (s *Stream) Wait() error {
 func (s *Stream) Cancel() {
 	s.cancelOnce.Do(func() {
 		s.canceled.Store(true)
-		pid := s.cmd.Process.Pid
-		terminateGroup(pid)
+		s.group.terminate()
 		go func() {
 			select {
 			case <-s.done:
 			case <-time.After(cancelGrace):
-				killGroup(pid)
+				s.group.kill()
 			}
 		}()
 	})

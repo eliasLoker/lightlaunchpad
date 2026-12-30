@@ -49,6 +49,7 @@ type Spec struct {
 
 type Session struct {
 	cmd        *exec.Cmd
+	group      *processGroup
 	events     chan Event
 	exited     chan struct{}
 	canceled   atomic.Bool
@@ -77,14 +78,26 @@ func Start(spec Spec) (*Session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start %s: stderr pipe: %w", spec.Name, err)
 	}
-	setProcessGroup(cmd)
+	group, err := newProcessGroup(cmd)
+	if err != nil {
+		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
+	}
 
 	if err := cmd.Start(); err != nil {
+		group.close()
+		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
+	}
+	if err := group.afterStart(cmd.Process.Pid); err != nil {
+		group.kill()
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		group.close()
 		return nil, fmt.Errorf("start %s: %w", spec.Name, err)
 	}
 
 	s := &Session{
 		cmd:     cmd,
+		group:   group,
 		events:  make(chan Event, 64),
 		exited:  make(chan struct{}),
 		started: time.Now(),
@@ -104,13 +117,12 @@ func (s *Session) Done() <-chan struct{} {
 func (s *Session) Cancel() {
 	s.cancelOnce.Do(func() {
 		s.canceled.Store(true)
-		pid := s.cmd.Process.Pid
-		terminateGroup(pid)
+		s.group.terminate()
 		go func() {
 			select {
 			case <-s.exited:
 			case <-time.After(cancelGrace):
-				killGroup(pid)
+				s.group.kill()
 			}
 		}()
 	})
@@ -133,6 +145,10 @@ func (s *Session) run(stdout, stderr io.Reader) {
 	wg.Wait()
 
 	err := s.cmd.Wait()
+	if s.canceled.Load() {
+		s.group.kill()
+	}
+	s.group.close()
 	close(s.exited)
 
 	res := Result{
