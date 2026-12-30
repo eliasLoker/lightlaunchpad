@@ -17,7 +17,11 @@ type hint struct {
 }
 
 func (m Model) footerHints() []hint {
-	return append(m.baseFooterHints(), hint{
+	hints := m.baseFooterHints()
+	if m.outputMode == outputFullscreen && m.hasOutput() {
+		return hints
+	}
+	return append(hints, hint{
 		key:      soundKey,
 		label:    m.soundButtonLabel(),
 		priority: 5,

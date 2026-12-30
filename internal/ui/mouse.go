@@ -85,6 +85,9 @@ func (m Model) soundControlVisible(w, h int) bool {
 	if m.phase != phaseDashboard || m.page != pageDashboard || w < 4 || h < 2 {
 		return false
 	}
+	if m.outputMode == outputFullscreen && m.hasOutput() {
+		return false
+	}
 	for _, span := range m.computeScreenPlan(w, h).footerControls {
 		if span.id.kind == controlSound {
 			return true

@@ -256,15 +256,15 @@ func TestMouseReleasedInFullscreenOutput(t *testing.T) {
 	if fullscreen.mouseCaptured() {
 		t.Fatal("fullscreen output must release mouse capture")
 	}
-	if got := fullscreen.View().MouseMode; got != tea.MouseModeAllMotion {
-		t.Fatalf("fullscreen mouse mode = %v, want all motion for the sound button", got)
+	if got := fullscreen.View().MouseMode; got != tea.MouseModeNone {
+		t.Fatalf("fullscreen mouse mode = %v, want none", got)
 	}
 	if fullscreen.hoveredControl.kind != controlNone {
 		t.Fatal("opening fullscreen should clear hover state")
 	}
 	regions := fullscreen.controlRegions()
-	if len(regions) != 1 || regions[0].id.kind != controlSound {
-		t.Fatalf("fullscreen output should expose only the sound control: %+v", regions)
+	if len(regions) != 0 {
+		t.Fatalf("fullscreen output should expose no mouse controls: %+v", regions)
 	}
 	clicked, _ := mouseClick(fullscreen, chipX, chipY)
 	if clicked.drawer != drawerNone {

@@ -195,8 +195,9 @@ Output region and footer:
   hints next; the sound toggle last. The sound toggle is displayed after quit
   (or after the last hint when quit is absent) as a more accented pill, but has
   the lowest priority and disappears before any other hint when width is tight.
-  While visible it is clickable, including during a task and in full-screen
-  Output; when hidden, `M` still works. When at least one hint is hidden by the
+  While visible it is clickable, including during a task, but it is hidden in
+  full-screen Output so mouse tracking stays off for native selection; when
+  hidden, `M` still works. When at least one hint is hidden by the
   width, the hint group ends with a `◂▸ widen` indicator (`◂▸` only when even
   the full label does not fit); it is not a key and only reminds that a wider
   window reveals the missing hints. During a task it shows `esc cancel` plus

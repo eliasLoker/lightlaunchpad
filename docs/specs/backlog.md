@@ -16,9 +16,10 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
   runtime is not considered.
 - **Looking for `settings.gradle[.kts]` in parent directories** — the project
   root is detected only in the working directory.
-- **Richer project discovery** — only Android application variants are
-  discovered; library module variants and composite or included builds are not
-  modeled.
+- **Richer project discovery** — only launchable application modules are
+  modeled as targets (Android application variants, desktop apps and Compose
+  Multiplatform modules); Android library module variants and composite or
+  included builds are not modeled.
 - **Preview discovery for Compose Multiplatform libraries** — Android CLI
   only scans modules with `com.android.application` or `com.android.library`;
   Kotlin Multiplatform library modules using `com.android.kotlin.multiplatform.library`

@@ -352,6 +352,31 @@ func TestSoundHintNeverCoexistsWithWiden(t *testing.T) {
 	}
 }
 
+func TestSoundHintHiddenInFullscreenOutput(t *testing.T) {
+	w, h := 120, 40
+	m := sizedModel(richModel(), w, h)
+	next, _ := m.Update(key("l"))
+	m = next.(Model)
+	if m.outputMode != outputFullscreen {
+		t.Fatal("l should open fullscreen output")
+	}
+	if m.soundControlVisible(w, h) {
+		t.Fatal("full-screen output should hide the sound hint")
+	}
+	for _, region := range m.controlRegions() {
+		if region.id.kind == controlSound {
+			t.Fatalf("full-screen sound hint still has a click region: %+v", region)
+		}
+	}
+	if got := m.View().MouseMode; got != tea.MouseModeNone {
+		t.Fatalf("full-screen mouse mode = %v, want none", got)
+	}
+	next, _ = m.Update(key("M"))
+	if !next.(Model).soundMuted {
+		t.Fatal("M should toggle sound in full-screen output")
+	}
+}
+
 func TestHiddenSoundHintIsNotClickable(t *testing.T) {
 	w, h := 60, 24
 	m := sizedModel(richModel(), w, h)
