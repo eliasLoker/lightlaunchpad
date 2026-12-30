@@ -264,6 +264,22 @@ func TestActionBarTilesAndCompactButtons(t *testing.T) {
 	}
 }
 
+func TestTileHoverHighlightsEveryRow(t *testing.T) {
+	m := richModel()
+	spec := m.actionSpecFor(actionBuild)
+	idle := m.renderTile(spec, 20)
+	spec.visual = controlHovered
+	hovered := m.renderTile(spec, 20)
+	if len(idle) != len(hovered) {
+		t.Fatalf("hover changed tile height: %d vs %d", len(idle), len(hovered))
+	}
+	for i := range idle {
+		if idle[i] == hovered[i] {
+			t.Errorf("hover should restyle tile row %d: %q", i, plain(idle[i]))
+		}
+	}
+}
+
 func TestActionTileSubtitlesFitAtEveryWideSize(t *testing.T) {
 	m := richModel()
 	for _, cw := range []int{72, 75, 76, 80, 86, 90, 96, 120} {

@@ -101,7 +101,7 @@ func (m Model) targetChip(display string) string {
 }
 
 func (m Model) targetButton(display string) string {
-	return TargetKey.Render("[T]") + " " + m.targetChip(display)
+	return m.targetChip(display) + " " + TargetKey.Render("[T]")
 }
 
 func (m Model) headerMetaRow(cw int) screenRow {

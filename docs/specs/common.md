@@ -46,7 +46,7 @@ Output region and footer:
 │                            ╲▄▄▄╱  LightLaunchpad                             │
 │                            ▐● ●▌  v0.3.2                                     │
 │                            ▀▀▀▀▀  ~/projects/app                             │
-│                         ↑ v0.4.0  [T] :app · Debug ▾                         │
+│                         ↑ v0.4.0  :app · Debug ▾ [T]                         │
 │   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
 │   │ [S] SYNC    │  │ [B] BUILD   │  │ [R] RUN     │  │ [D] REFRESH         │ │
 │   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
@@ -65,7 +65,7 @@ Output region and footer:
 - **Header** — a centered brand block with the Android-head logo with orange
   eyes, the LightLaunchpad title with an orange `A`, running version and project
   path (home replaced with `~`). A centered meta row carries the selected target
-  as a blue `[T]` keycap followed by an orange chip (`<module> · <target> ▾`)
+  as an orange chip (`<module> · <target> ▾`) followed by a blue `[T]` keycap
   and, when a newer release is known,
   an orange `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
   While the target drawer is open the chip switches to the open state
@@ -228,7 +228,9 @@ footer cannot fit.
 - Hovering a clickable control highlights it without changing layout, text,
   selection or the keyboard cursor. Hover uses the dedicated violet accent
   (`#B388FF`), never the semantic blue, orange, green or red; pressing deepens
-  it (`#6D3FE0`). Releasing over the same control activates it, and dragging
+  it (`#6D3FE0`). A hovered action tile restyles the whole card — border, keycap,
+  label, subtitle and status — so the semantic status color gives way while the
+  pointer is over it. Releasing over the same control activates it, and dragging
   away cancels.
 - Action tiles and compact action buttons activate the same actions as their
   keys, including blocker feedback for unavailable actions and task locking.

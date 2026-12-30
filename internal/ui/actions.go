@@ -258,21 +258,26 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		labelStyle = TileLabelSecondary
 		statusStyle = TileStatusMuted
 	}
-	if spec.visual == controlHovered {
-		borderStyle = TileBorderHover
-		labelStyle = TileLabelHover
-	}
-	if spec.visual == controlPressed {
-		borderStyle = TileBorderPressed
-		labelStyle = TileLabelPressed
-	}
-
 	status, tone := m.actionStatusLine(spec)
 	if spec.status != actionRunning && !spec.disabled {
 		statusStyle = tileStatusStyle(tone)
 	}
 	if spec.action == actionRefresh && spec.status == actionIdle && !spec.disabled {
 		statusStyle = TileStatusMuted
+	}
+	switch spec.visual {
+	case controlHovered:
+		borderStyle = TileBorderHover
+		keyStyle = TileKeyHover
+		labelStyle = TileLabelHover
+		subtitleStyle = TileSubtitleHover
+		statusStyle = TileStatusHover
+	case controlPressed:
+		borderStyle = TileBorderPressed
+		keyStyle = TileKeyPressed
+		labelStyle = TileLabelPressed
+		subtitleStyle = TileSubtitlePressed
+		statusStyle = TileStatusPressed
 	}
 
 	keycap := tileKeycap(spec.key)

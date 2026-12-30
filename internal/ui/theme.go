@@ -190,6 +190,14 @@ var (
 			Foreground(Muted).
 			Background(Surface)
 
+	TileSubtitleHover = lipgloss.NewStyle().
+				Foreground(HoverViolet).
+				Background(Surface)
+
+	TileSubtitlePressed = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+
 	TileSubtitleRunning = lipgloss.NewStyle().
 				Foreground(lipgloss.Color("#1a1006")).
 				Background(Orange)
@@ -212,6 +220,16 @@ var (
 			Bold(true).
 			Foreground(Dim).
 			Background(Surface)
+
+	TileKeyHover = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Background).
+			Background(HoverViolet)
+
+	TileKeyPressed = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Foreground).
+			Background(HoverVioletDeep)
 
 	TileKeySuccess = lipgloss.NewStyle().
 			Bold(true).
@@ -251,6 +269,14 @@ var (
 	TileStatusDisabled = lipgloss.NewStyle().
 				Foreground(Dim).
 				Background(Surface)
+
+	TileStatusHover = lipgloss.NewStyle().
+			Foreground(HoverViolet).
+			Background(Surface)
+
+	TileStatusPressed = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
 
 	TileBorderPrimary = lipgloss.NewStyle().
 				Foreground(lipgloss.Color("#4f8ac0")).
