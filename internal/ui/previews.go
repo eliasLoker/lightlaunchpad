@@ -415,7 +415,7 @@ func (m *Model) startPreviewRender() tea.Cmd {
 		m.setPreviewStatus(previewFailureStatus(err.Error()), textError)
 		return nil
 	}
-	module := normalizePreviewModule(entry.key.Module)
+	target := androidcli.TargetRef(entry.key.Module, entry.key.Variant)
 	outputBase := androidcli.OutputBase(entry.dir, entry.key.FQN)
 	env := android.GradleEnv(m.report, os.Environ())
 	m.running = true
@@ -428,11 +428,11 @@ func (m *Model) startPreviewRender() tea.Cmd {
 	m.beginTask()
 	m.setPreviewStatus("", textNormal)
 	m.preview.renderFQN = entry.key.FQN
-	m.output = []string{fmt.Sprintf("$ android preview render --fqn=%s --output=%s %s", entry.key.FQN, outputBase, module)}
+	m.output = []string{fmt.Sprintf("$ android preview render --fqn=%s --output=%s %s", entry.key.FQN, outputBase, target)}
 	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
-	spec := androidcli.RenderSpec(m.cliReport.Path, m.projectDir, entry.key.Module, entry.key.FQN, outputBase, env)
+	spec := androidcli.RenderSpec(m.cliReport.Path, m.projectDir, entry.key.Module, entry.key.Variant, entry.key.FQN, outputBase, env)
 	return tea.Batch(startPreviewRenderCmd(spec), spinnerTickCmd())
 }
 

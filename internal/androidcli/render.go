@@ -24,7 +24,7 @@ type renderOutput struct {
 	} `json:"results"`
 }
 
-func RenderSpec(path, dir, module, fqn, outputDir string, env []string) runner.Spec {
+func RenderSpec(path, dir, module, variant, fqn, outputDir string, env []string) runner.Spec {
 	return runner.Spec{
 		Name: "Render preview",
 		Path: path,
@@ -34,7 +34,7 @@ func RenderSpec(path, dir, module, fqn, outputDir string, env []string) runner.S
 			"-f", "json",
 			"--fqn=" + fqn,
 			"--output=" + outputDir,
-			normalizeModuleRef(module),
+			TargetRef(module, variant),
 		},
 		Dir: dir,
 		Env: env,

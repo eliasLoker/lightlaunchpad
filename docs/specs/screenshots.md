@@ -58,8 +58,11 @@ session; `R` always forces a fresh check.
 
 - Discovery starts when the `Screenshots` section is opened.
 - It runs `android preview list` for every Android module in the project,
-  sequentially, using the module's default variant (normally debug). This
-  includes application and library Android modules.
+  sequentially, using the module's default variant (normally debug) as
+  `:module@variant`, because Android CLI defaults to a plain `debug` variant
+  that does not exist in flavored projects. This includes application and
+  library Android modules. Rendering reuses the same `:module@variant`
+  reference.
 - Discovery is a normal task: streamed output, action keys locked, `esc`
   cancels the whole process group and returns to the CLI tools screen.
 - Progress is determinate by module count (`Scanning 2/5: :feature-login`).
@@ -223,10 +226,12 @@ S1 was run with Android CLI `1.1.17205650` on macOS arm64.
 - List JSON has no source file or module. The file label is derived from the
   FQN class segment (`HomeKt` -> `Home.kt`); duplicate FQN entries are
   collapsed in first-seen order.
-- Reference syntax is the Gradle module target (`:app-android`, default debug
-  variant). Without `--all` a module lists only its own previews; a preview
-  discovered through an app target with `--all` can be rendered through that
-  app target even when its code lives in a dependent module.
+- Reference syntax is the Gradle module target (`:app-android` or
+  `:app@freeDebug`). Without `@variant` Android CLI assumes `debug`, which
+  fails in projects with product flavors; both list and render pass the
+  module's variant. Without `--all` a module lists only its own previews; a
+  preview discovered through an app target with `--all` can be rendered through
+  that app target even when its code lives in a dependent module.
 - Failures use stderr (`error: ...`) with exit code 1 and, for JSON commands,
   `success: false` with `globalError`.
 - `preview render -o <dir>` writes nested package paths; `-o <dir>/<file>`

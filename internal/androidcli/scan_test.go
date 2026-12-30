@@ -94,11 +94,11 @@ done:
 	if len(order) != 3 {
 		t.Fatalf("calls = %v", order)
 	}
-	if !strings.Contains(order[0], ":app") || !strings.Contains(order[0], "--all") {
+	if !strings.Contains(order[0], ":app@debug") || !strings.Contains(order[0], "--all") {
 		t.Errorf("first call = %q", order[0])
 	}
-	if strings.Contains(order[1], "--all") {
-		t.Errorf("library call should not pass --all: %q", order[1])
+	if strings.Contains(order[1], "--all") || !strings.Contains(order[1], ":bad@debug") {
+		t.Errorf("library call should use variant without --all: %q", order[1])
 	}
 }
 

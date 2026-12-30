@@ -212,9 +212,9 @@ func TestParseRenderOutputFailure(t *testing.T) {
 }
 
 func TestRenderSpecArgs(t *testing.T) {
-	spec := RenderSpec("/bin/android", "/project", ":app", "com.example.HomeKt.HomePreview", "/cache/dir", nil)
+	spec := RenderSpec("/bin/android", "/project", ":app", "devDebug", "com.example.HomeKt.HomePreview", "/cache/dir", nil)
 	args := strings.Join(spec.Args, " ")
-	for _, want := range []string{"preview render", "-f json", "--fqn=com.example.HomeKt.HomePreview", "--output=/cache/dir", ":app"} {
+	for _, want := range []string{"preview render", "-f json", "--fqn=com.example.HomeKt.HomePreview", "--output=/cache/dir", ":app@devDebug"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("args %q missing %q", args, want)
 		}
@@ -224,10 +224,27 @@ func TestRenderSpecArgs(t *testing.T) {
 	}
 }
 
+func TestDefaultVariantPreservesFlavorCase(t *testing.T) {
+	cases := []struct {
+		names []string
+		want  string
+	}{
+		{[]string{"devDebug", "prodDebug"}, "devDebug"},
+		{[]string{"release", "debug"}, "debug"},
+		{[]string{"freeDebug", "freeRelease"}, "freeDebug"},
+		{nil, "debug"},
+	}
+	for _, tc := range cases {
+		if got := DefaultVariant(tc.names); got != tc.want {
+			t.Errorf("DefaultVariant(%v) = %q, want %q", tc.names, got, tc.want)
+		}
+	}
+}
+
 func TestListSpecArgs(t *testing.T) {
-	spec := ListSpec("/bin/android", "/project", "app", false, nil)
+	spec := ListSpec("/bin/android", "/project", "app", "devDebug", false, nil)
 	args := strings.Join(spec.Args, " ")
-	for _, want := range []string{"preview list", "-f json", ":app"} {
+	for _, want := range []string{"preview list", "-f json", ":app@devDebug"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("args %q missing %q", args, want)
 		}
@@ -235,9 +252,13 @@ func TestListSpecArgs(t *testing.T) {
 	if strings.Contains(args, "--all") {
 		t.Errorf("library scan should not include dependencies: %q", args)
 	}
-	allSpec := ListSpec("/bin/android", "/project", ":app", true, nil)
+	allSpec := ListSpec("/bin/android", "/project", ":app", "devDebug", true, nil)
 	if !strings.Contains(strings.Join(allSpec.Args, " "), "--all") {
 		t.Errorf("app scan should include dependencies: %v", allSpec.Args)
+	}
+	noVariant := ListSpec("/bin/android", "/project", ":app", "", false, nil)
+	if strings.Contains(strings.Join(noVariant.Args, " "), "@") {
+		t.Errorf("empty variant should keep plain module reference: %v", noVariant.Args)
 	}
 }
 

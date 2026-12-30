@@ -112,7 +112,7 @@ func (s *Scan) Next() (ScanEvent, bool) {
 				s.next++
 				continue
 			}
-			started, err := runner.Start(ListSpec(s.opts.Path, s.opts.Dir, module.Path, module.All, s.opts.Env))
+			started, err := runner.Start(ListSpec(s.opts.Path, s.opts.Dir, module.Path, module.Variant, module.All, s.opts.Env))
 			if err != nil {
 				s.recordFailure(module, err.Error())
 				s.next++
@@ -220,19 +220,23 @@ func (s *Scan) finishModule(module Module, result runner.Result) {
 	})
 }
 
-func normalizeModuleRef(module string) string {
-	if strings.HasPrefix(module, ":") {
-		return module
+func TargetRef(module, variant string) string {
+	ref := strings.TrimSpace(module)
+	if !strings.HasPrefix(ref, ":") {
+		ref = ":" + ref
 	}
-	return ":" + module
+	if trimmed := strings.TrimSpace(variant); trimmed != "" {
+		ref += "@" + trimmed
+	}
+	return ref
 }
 
-func ListSpec(path, dir, module string, all bool, env []string) runner.Spec {
+func ListSpec(path, dir, module, variant string, all bool, env []string) runner.Spec {
 	args := []string{"--no-metrics", "preview", "list"}
 	if all {
 		args = append(args, "--all")
 	}
-	args = append(args, "-f", "json", normalizeModuleRef(module))
+	args = append(args, "-f", "json", TargetRef(module, variant))
 	return runner.Spec{
 		Name: "Scan previews",
 		Path: path,
@@ -348,12 +352,12 @@ func GroupByFile(previews []Preview) []FileGroup {
 
 func DefaultVariant(names []string) string {
 	for _, name := range names {
-		if strings.EqualFold(name, "debug") {
-			return strings.ToLower(name)
+		if strings.EqualFold(strings.TrimSpace(name), "debug") {
+			return "debug"
 		}
 	}
-	if len(names) > 0 && names[0] != "" {
-		return strings.ToLower(names[0])
+	if len(names) > 0 && strings.TrimSpace(names[0]) != "" {
+		return strings.TrimSpace(names[0])
 	}
 	return "debug"
 }

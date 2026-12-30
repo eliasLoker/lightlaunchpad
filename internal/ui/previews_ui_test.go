@@ -150,6 +150,35 @@ func TestPreviewDiscoveryProgressAndResults(t *testing.T) {
 	}
 }
 
+func TestPreviewFlavoredTargetUsesVariantReference(t *testing.T) {
+	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusFound, Version: "1.1.17205650", Path: "/usr/local/bin/android", OS: "darwin", Arch: "arm64"})
+	m.applyDiscoveredModel(project.NewModel([]project.Module{
+		project.NewModule(":app", "app", project.KindAndroidApp,
+			project.Variant{Name: "devDebug"},
+			project.Variant{Name: "prodDebug"},
+		),
+	}))
+	cache := t.TempDir()
+	m.userCacheDir = func() (string, error) { return cache, nil }
+	modules := m.previewScanModules()
+	if len(modules) != 1 || modules[0].Variant != "devDebug" || !modules[0].All {
+		t.Fatalf("scan modules = %+v", modules)
+	}
+	m = startPreviewPage(t, m)
+	m = finishPreviewDiscovery(t, m, []androidcli.ModuleResult{{
+		Module:  ":app",
+		Variant: "devDebug",
+		All:     true,
+		Previews: []androidcli.Preview{
+			{FQN: "com.app.HomeScreenKt.HomeScreenPreview", File: "HomeScreen.kt"},
+		},
+	}})
+	m, _ = startRenderFromList(t, m)
+	if !strings.Contains(m.output[0], ":app@devDebug") {
+		t.Fatalf("render command should include variant reference: %q", m.output[0])
+	}
+}
+
 func TestPreviewListNavigationSkipsHeadersAndKeepsDuplicatesDistinct(t *testing.T) {
 	m := discoveredPreviewModel(t, previewSampleResults())
 	if m.preview.cursor != 0 {
