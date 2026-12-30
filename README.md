@@ -14,12 +14,14 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 
 ## Latest release
 
-[![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=for-the-badge&label=latest%20release&color=7ed09a&labelColor=0a0a0a)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Linux arm64](https://img.shields.io/badge/Linux-arm64-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-0a0a0a?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Windows ARM64](https://img.shields.io/badge/Windows-ARM64-0a0a0a?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=flat-square&label=release&color=7ed09a&labelColor=0a0a0a&logo=github&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/eliasLoker/lightlaunchpad/total?style=flat-square&label=downloads&color=7ed09a&labelColor=0a0a0a&logo=github&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+
+[![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=flat-square&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Linux arm64](https://img.shields.io/badge/Linux-arm64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows ARM64](https://img.shields.io/badge/Windows-ARM64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 [Download the latest release](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
