@@ -31,8 +31,8 @@ English.
 
 | ID | Task | Status |
 |----|------|--------|
-| W1 | Gradle wrapper on Windows | pending |
-| W2 | Environment detection on Windows | pending |
+| W1 | Gradle wrapper on Windows | done |
+| W2 | Environment detection on Windows | done |
 | W3 | Process-tree cancellation on Windows | pending |
 | W4 | Detached launch on Windows | pending |
 | W5 | Windows-compatible tests | pending |
@@ -43,7 +43,7 @@ English.
 
 ## W1 — Gradle wrapper on Windows
 
-**Status:** pending
+**Status:** done
 
 `internal/android/detect.go` resolves only the `gradlew` shell script and checks
 the `0o111` executable bit, which is not meaningful on Windows. Projects can be
@@ -63,7 +63,7 @@ driven by the wrapper batch file instead.
 
 ## W2 — Environment detection on Windows
 
-**Status:** pending
+**Status:** done
 
 Small gaps in detection that would make a clean Windows machine fail:
 

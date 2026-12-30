@@ -9,6 +9,7 @@ import (
 	"strings"
 	stdsync "sync"
 
+	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/runner"
 )
@@ -46,10 +47,11 @@ func Start(options Options) (*Run, error) {
 		return nil, errors.New("start build: variant is empty")
 	}
 
+	commandPath, commandArgs := android.GradleCommand(options.GradlewPath, Args(options.Target))
 	session, err := runner.Start(runner.Spec{
 		Name: "Build",
-		Path: options.GradlewPath,
-		Args: Args(options.Target),
+		Path: commandPath,
+		Args: commandArgs,
 		Dir:  options.Dir,
 		Env:  options.Env,
 	})
@@ -69,19 +71,20 @@ func startDesktop(options Options) (*Run, error) {
 		_ = os.RemoveAll(tempDir)
 		return nil, fmt.Errorf("start build: write init script: %w", err)
 	}
+	commandPath, commandArgs := android.GradleCommand(options.GradlewPath, []string{
+		"--console=plain",
+		"--no-configuration-cache",
+		"--no-parallel",
+		"--init-script", scriptPath,
+		"-PllpModule=" + options.Target.Module,
+		Task(options.Target),
+	})
 	session, err := runner.Start(runner.Spec{
 		Name: "Build",
-		Path: options.GradlewPath,
-		Args: []string{
-			"--console=plain",
-			"--no-configuration-cache",
-			"--no-parallel",
-			"--init-script", scriptPath,
-			"-PllpModule=" + options.Target.Module,
-			Task(options.Target),
-		},
-		Dir: options.Dir,
-		Env: options.Env,
+		Path: commandPath,
+		Args: commandArgs,
+		Dir:  options.Dir,
+		Env:  options.Env,
 	})
 	if err != nil {
 		_ = os.RemoveAll(tempDir)

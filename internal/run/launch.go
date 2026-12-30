@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/runner"
 )
@@ -237,10 +238,11 @@ func (r *Run) execute() {
 
 	r.emitStage(StageInstalling)
 	r.emitOutput("$ " + InstallCommandLine(r.options.Target))
+	commandPath, commandArgs := android.GradleCommand(r.options.GradlewPath, InstallArgs(r.options.Target))
 	res, lines, err := r.runProcess(runner.Spec{
 		Name: "Run",
-		Path: r.options.GradlewPath,
-		Args: InstallArgs(r.options.Target),
+		Path: commandPath,
+		Args: commandArgs,
 		Dir:  r.options.Dir,
 		Env:  r.options.Env,
 	})

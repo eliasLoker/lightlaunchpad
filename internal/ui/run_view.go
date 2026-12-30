@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -582,6 +583,17 @@ func (m *Model) startRun() tea.Cmd {
 	return tea.Batch(startRunCmd(panelRun, options), spinnerTickCmd())
 }
 
+func desktopJavaPath(jdkHome, goos string) string {
+	name := "java"
+	if goos == "windows" {
+		name += ".exe"
+	}
+	if jdkHome == "" {
+		return name
+	}
+	return filepath.Join(jdkHome, "bin", name)
+}
+
 func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 	key := keyForSelection(target)
 	if !m.report.IsProject {
@@ -605,10 +617,7 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 		m.appendOutput(outputDesktopAlreadyRunning)
 		return nil
 	}
-	javaPath := "java"
-	if m.report.JDKHome != "" {
-		javaPath = filepath.Join(m.report.JDKHome, "bin", "java")
-	}
+	javaPath := desktopJavaPath(m.report.JDKHome, runtime.GOOS)
 
 	m.freezeActions()
 	m.running = true

@@ -242,6 +242,71 @@ func TestDetectSDKDefault(t *testing.T) {
 	}
 }
 
+func TestResolveGradlewWindows(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "gradlew.bat"), "", 0o644)
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	path, ok, hint := resolveGradlew(projectDir, env)
+	if !ok || hint != "" {
+		t.Fatalf("resolveGradlew() = %q, %v, %q", path, ok, hint)
+	}
+	if want := filepath.Join(projectDir, "gradlew.bat"); path != want {
+		t.Errorf("gradlew path = %q, want %q", path, want)
+	}
+}
+
+func TestResolveGradlewWindowsRequiresBatchFile(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "gradlew"), "", 0o755)
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	path, ok, hint := resolveGradlew(projectDir, env)
+	if ok || path != "" || hint != "Generate the Gradle wrapper" {
+		t.Fatalf("resolveGradlew() = %q, %v, %q", path, ok, hint)
+	}
+}
+
+func TestGradleCommandWindows(t *testing.T) {
+	args := []string{
+		":app:assembleDebug",
+		"--init-script", `C:\Users\A B\AppData\Local\Temp\init.gradle`,
+	}
+	original := append([]string(nil), args...)
+
+	path, got := gradleCommand("windows", `C:\Users\A B\gradlew.bat`, args)
+	if path != "cmd.exe" {
+		t.Errorf("command path = %q, want cmd.exe", path)
+	}
+	want := []string{
+		"/d", "/c", "call", `C:\Users\A B\gradlew.bat`,
+		":app:assembleDebug",
+		"--init-script", `C:\Users\A B\AppData\Local\Temp\init.gradle`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("command args = %q, want %q", got, want)
+	}
+	if strings.Join(args, "\n") != strings.Join(original, "\n") {
+		t.Errorf("GradleCommand modified args: %q", args)
+	}
+}
+
+func TestGradleCommandOtherPlatforms(t *testing.T) {
+	args := []string{":app:assembleDebug", "--console=plain"}
+	path, got := gradleCommand("darwin", "/project/gradlew", args)
+
+	if path != "/project/gradlew" {
+		t.Errorf("command path = %q", path)
+	}
+	if strings.Join(got, "\n") != strings.Join(args, "\n") {
+		t.Errorf("command args = %q, want %q", got, args)
+	}
+}
+
 func TestDetectJDKFromPath(t *testing.T) {
 	f := newFakeEnv()
 	f.dir(projectDir)
@@ -276,6 +341,125 @@ func TestDetectAdbFallsBackToPath(t *testing.T) {
 	}
 	if r.AdbPath != "/usr/local/bin/adb" {
 		t.Errorf("AdbPath = %q", r.AdbPath)
+	}
+}
+
+func TestDetectSDKDefaultWindows(t *testing.T) {
+	f := newFakeEnv()
+	f.dir(projectDir)
+	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
+	local := "/local"
+	f.env["LOCALAPPDATA"] = local
+	f.dir(filepath.Join(local, "Android", "Sdk"))
+	f.dir(filepath.Join(homeDir, "Android", "Sdk"))
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	r := Detect(projectDir, homeDir, env)
+	sdk := findCheck(t, r, CheckSDK)
+	if !sdk.OK || sdk.Source != "default" {
+		t.Fatalf("sdk check = %+v", sdk)
+	}
+	if want := filepath.Join(local, "Android", "Sdk"); r.SDKDir != want {
+		t.Errorf("SDKDir = %q, want %q", r.SDKDir, want)
+	}
+}
+
+func TestDetectEscapedSDKFromLocalPropertiesWindows(t *testing.T) {
+	f := newFakeEnv()
+	projectPath := "project"
+	f.dir(projectPath)
+	sdk := `C:\Users\Alice\AppData\Local\Android\Sdk`
+	f.dir(sdk)
+	f.file(
+		filepath.Join(projectPath, "local.properties"),
+		`sdk.dir=C\:\\Users\\Alice\\AppData\\Local\\Android\\Sdk`+"\n",
+		0o644,
+	)
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	r := Detect(projectPath, homeDir, env)
+	sdkCheck := findCheck(t, r, CheckSDK)
+	if !sdkCheck.OK || sdkCheck.Source != "local.properties" {
+		t.Fatalf("sdk check = %+v", sdkCheck)
+	}
+	if r.SDKDir != sdk {
+		t.Errorf("SDKDir = %q, want %q", r.SDKDir, sdk)
+	}
+}
+
+func TestResolveToolsWindows(t *testing.T) {
+	f := newFakeEnv()
+	sdk := "sdk"
+	adbExpected := filepath.Join(sdk, "platform-tools", "adb.exe")
+	emulatorExpected := filepath.Join(sdk, "emulator", "emulator.exe")
+	f.file(adbExpected, "", 0o644)
+	f.file(emulatorExpected, "", 0o644)
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	adbPath, adbOK, adbSource := resolveTool("adb", "platform-tools", sdk, env)
+	if !adbOK || adbSource != "SDK" || adbPath != adbExpected {
+		t.Errorf("adb = %q, %v, %q", adbPath, adbOK, adbSource)
+	}
+	emulatorPath, emulatorOK, emulatorSource := resolveTool("emulator", "emulator", sdk, env)
+	if !emulatorOK || emulatorSource != "SDK" || emulatorPath != emulatorExpected {
+		t.Errorf("emulator = %q, %v, %q", emulatorPath, emulatorOK, emulatorSource)
+	}
+}
+
+func TestResolveToolsWindowsFromPath(t *testing.T) {
+	f := newFakeEnv()
+	f.lookup["adb.exe"] = "/tools/adb.exe"
+	env := f.envFunc()
+	env.GOOS = "windows"
+
+	path, ok, source := resolveTool("adb", "platform-tools", "", env)
+	if !ok || source != "PATH" || path != "/tools/adb.exe" {
+		t.Errorf("adb = %q, %v, %q", path, ok, source)
+	}
+}
+
+func TestGradleEnvCaseInsensitiveWindows(t *testing.T) {
+	base := []string{
+		"Path=/usr/bin",
+		"Java_Home=/old-jdk",
+		"JAVA_HOME=/older-jdk",
+		"android_home=/old-sdk",
+		"KEEP=1",
+	}
+	got := gradleEnv(Report{SDKDir: `C:\sdk`, JDKHome: `C:\jdk`}, base, "windows")
+	joined := strings.Join(got, "\n")
+	for _, want := range []string{
+		"JAVA_HOME=C:\\jdk",
+		"ANDROID_HOME=C:\\sdk",
+		"ANDROID_SDK_ROOT=C:\\sdk",
+		"Path=/usr/bin",
+		"KEEP=1",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("env missing %q:\n%s", want, joined)
+		}
+	}
+	for _, old := range []string{"/old-jdk", "/older-jdk", "/old-sdk"} {
+		if strings.Contains(joined, old) {
+			t.Errorf("old value %q kept:\n%s", old, joined)
+		}
+	}
+	if strings.Count(joined, "JAVA_HOME=") != 1 {
+		t.Errorf("JAVA_HOME duplicated:\n%s", joined)
+	}
+}
+
+func TestSetEnvCaseSensitivity(t *testing.T) {
+	got := setEnv([]string{"Path=/old", "PATH=/older"}, "PATH", "/new", true)
+	if len(got) != 1 || got[0] != "PATH=/new" {
+		t.Errorf("case-insensitive env = %q", got)
+	}
+	got = setEnv([]string{"path=/old"}, "PATH", "/new", false)
+	if len(got) != 2 || got[0] != "path=/old" || got[1] != "PATH=/new" {
+		t.Errorf("case-sensitive env = %q", got)
 	}
 }
 

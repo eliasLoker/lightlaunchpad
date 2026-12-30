@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	stdsync "sync"
 
+	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/runner"
 )
@@ -55,10 +56,11 @@ func Start(options Options) (*Run, error) {
 		return nil, fmt.Errorf("start sync: write init script: %w", err)
 	}
 
+	commandPath, commandArgs := android.GradleCommand(options.GradlewPath, invocationArgs(scriptPath, target, options.RefreshDependencies))
 	session, err := runner.Start(runner.Spec{
 		Name: "Sync",
-		Path: options.GradlewPath,
-		Args: invocationArgs(scriptPath, target, options.RefreshDependencies),
+		Path: commandPath,
+		Args: commandArgs,
 		Dir:  options.Dir,
 		Env:  options.Env,
 	})

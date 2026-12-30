@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"lightlaunchpad/internal/project"
@@ -40,6 +41,7 @@ type Report struct {
 }
 
 type Env struct {
+	GOOS         string
 	Getenv       func(string) string
 	LookPath     func(string) (string, error)
 	Stat         func(string) (os.FileInfo, error)
@@ -49,6 +51,7 @@ type Env struct {
 
 func OSEnv() Env {
 	return Env{
+		GOOS:         runtime.GOOS,
 		Getenv:       os.Getenv,
 		LookPath:     exec.LookPath,
 		Stat:         os.Stat,
@@ -192,47 +195,81 @@ func (r Report) RunReady() (bool, string) {
 }
 
 func GradleEnv(r Report, base []string) []string {
+	return gradleEnv(r, base, runtime.GOOS)
+}
+
+func gradleEnv(r Report, base []string, goos string) []string {
 	env := base
+	caseInsensitive := goos == "windows"
 	if r.SDKDir != "" {
-		env = setEnv(env, "ANDROID_HOME", r.SDKDir)
-		env = setEnv(env, "ANDROID_SDK_ROOT", r.SDKDir)
+		env = setEnv(env, "ANDROID_HOME", r.SDKDir, caseInsensitive)
+		env = setEnv(env, "ANDROID_SDK_ROOT", r.SDKDir, caseInsensitive)
 	}
 	if r.JDKHome != "" {
-		env = setEnv(env, "JAVA_HOME", r.JDKHome)
+		env = setEnv(env, "JAVA_HOME", r.JDKHome, caseInsensitive)
 	}
 	return env
 }
 
-func setEnv(env []string, key, value string) []string {
-	prefix := key + "="
+func setEnv(env []string, key, value string, caseInsensitive bool) []string {
 	out := make([]string, 0, len(env)+1)
 	replaced := false
 	for _, kv := range env {
-		if strings.HasPrefix(kv, prefix) {
-			if !replaced {
-				out = append(out, prefix+value)
-				replaced = true
-			}
+		name, _, found := strings.Cut(kv, "=")
+		matches := found && name == key
+		if found && caseInsensitive {
+			matches = strings.EqualFold(name, key)
+		}
+		if !matches {
+			out = append(out, kv)
 			continue
 		}
-		out = append(out, kv)
+		if !replaced {
+			out = append(out, key+"="+value)
+			replaced = true
+		}
 	}
 	if !replaced {
-		out = append(out, prefix+value)
+		out = append(out, key+"="+value)
 	}
 	return out
+}
+
+func GradleCommand(gradlewPath string, args []string) (string, []string) {
+	return gradleCommand(runtime.GOOS, gradlewPath, args)
+}
+
+func gradleCommand(goos, gradlewPath string, args []string) (string, []string) {
+	if goos != "windows" {
+		return gradlewPath, args
+	}
+	commandArgs := make([]string, 0, len(args)+4)
+	commandArgs = append(commandArgs, "/d", "/c", "call", gradlewPath)
+	commandArgs = append(commandArgs, args...)
+	return "cmd.exe", commandArgs
+}
+
+func envGOOS(env Env) string {
+	if env.GOOS != "" {
+		return env.GOOS
+	}
+	return runtime.GOOS
 }
 
 func resolveGradlew(dir string, env Env) (string, bool, string) {
 	if dir == "" {
 		return "", false, "Generate the Gradle wrapper"
 	}
-	path := filepath.Join(dir, "gradlew")
+	name := "gradlew"
+	if envGOOS(env) == "windows" {
+		name = "gradlew.bat"
+	}
+	path := filepath.Join(dir, name)
 	info, err := env.Stat(path)
 	if err != nil || info.IsDir() {
 		return "", false, "Generate the Gradle wrapper"
 	}
-	if info.Mode()&0o111 == 0 {
+	if envGOOS(env) != "windows" && info.Mode()&0o111 == 0 {
 		return path, false, "Run chmod +x gradlew"
 	}
 	return path, true, ""
@@ -286,7 +323,11 @@ func majorVersion(version string) string {
 func resolveSDK(dir, home string, env Env) (string, string, bool) {
 	if dir != "" {
 		if data, err := env.ReadFile(filepath.Join(dir, "local.properties")); err == nil {
-			if value := propertyValue(string(data), "sdk.dir"); value != "" && isDir(value, env) {
+			value := propertyValue(string(data), "sdk.dir")
+			if value != "" && envGOOS(env) == "windows" {
+				value = unescapeProperty(value)
+			}
+			if isDir(value, env) {
 				return value, "local.properties", true
 			}
 		}
@@ -296,16 +337,32 @@ func resolveSDK(dir, home string, env Env) (string, string, bool) {
 			return value, key, true
 		}
 	}
-	if home != "" {
-		defaultDir := filepath.Join(home, "Library", "Android", "sdk")
-		if runtime.GOOS != "darwin" {
-			defaultDir = filepath.Join(home, "Android", "Sdk")
-		}
-		if isDir(defaultDir, env) {
-			return defaultDir, "default", true
-		}
+	defaultDir := defaultSDKDir(home, env)
+	if defaultDir != "" && isDir(defaultDir, env) {
+		return defaultDir, "default", true
 	}
 	return "", "", false
+}
+
+func defaultSDKDir(home string, env Env) string {
+	switch envGOOS(env) {
+	case "windows":
+		if local := strings.TrimSpace(env.Getenv("LOCALAPPDATA")); local != "" {
+			return filepath.Join(local, "Android", "Sdk")
+		}
+		if home != "" {
+			return filepath.Join(home, "AppData", "Local", "Android", "Sdk")
+		}
+	case "darwin":
+		if home != "" {
+			return filepath.Join(home, "Library", "Android", "sdk")
+		}
+	default:
+		if home != "" {
+			return filepath.Join(home, "Android", "Sdk")
+		}
+	}
+	return ""
 }
 
 func propertyValue(content, name string) string {
@@ -323,14 +380,54 @@ func propertyValue(content, name string) string {
 	return ""
 }
 
+func unescapeProperty(value string) string {
+	var out strings.Builder
+	out.Grow(len(value))
+	for i := 0; i < len(value); i++ {
+		if value[i] != '\\' || i+1 >= len(value) {
+			out.WriteByte(value[i])
+			continue
+		}
+		i++
+		switch value[i] {
+		case '\\', ':', '=', ' ':
+			out.WriteByte(value[i])
+		case 't':
+			out.WriteByte('\t')
+		case 'n':
+			out.WriteByte('\n')
+		case 'r':
+			out.WriteByte('\r')
+		case 'f':
+			out.WriteByte('\f')
+		case 'u':
+			if i+4 < len(value) {
+				if code, err := strconv.ParseUint(value[i+1:i+5], 16, 16); err == nil {
+					out.WriteRune(rune(code))
+					i += 4
+					continue
+				}
+			}
+			out.WriteByte('u')
+		default:
+			out.WriteByte(value[i])
+		}
+	}
+	return out.String()
+}
+
 func resolveTool(name, sdkSubdir, sdkDir string, env Env) (string, bool, string) {
+	filename := name
+	if envGOOS(env) == "windows" {
+		filename += ".exe"
+	}
 	if sdkDir != "" {
-		path := filepath.Join(sdkDir, sdkSubdir, name)
+		path := filepath.Join(sdkDir, sdkSubdir, filename)
 		if isExecutable(path, env) {
 			return path, true, "SDK"
 		}
 	}
-	if path, err := env.LookPath(name); err == nil && path != "" {
+	if path, err := env.LookPath(filename); err == nil && path != "" {
 		return path, true, "PATH"
 	}
 	return "", false, ""
@@ -343,5 +440,11 @@ func isDir(path string, env Env) bool {
 
 func isExecutable(path string, env Env) bool {
 	info, err := env.Stat(path)
-	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
+	if err != nil || info.IsDir() {
+		return false
+	}
+	if envGOOS(env) == "windows" {
+		return true
+	}
+	return info.Mode()&0o111 != 0
 }

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -430,5 +431,17 @@ func TestRunRefreshUpdatesItems(t *testing.T) {
 	}
 	if m.runTargets[0].avd != "Pixel_8_API_34" || m.runTargets[1].avd != "Medium_Phone" {
 		t.Fatalf("targets = %+v", m.runTargets)
+	}
+}
+
+func TestDesktopJavaPath(t *testing.T) {
+	if got := desktopJavaPath("", "windows"); got != "java.exe" {
+		t.Errorf("Windows PATH java = %q", got)
+	}
+	if got, want := desktopJavaPath("/jdk", "windows"), filepath.Join("/jdk", "bin", "java.exe"); got != want {
+		t.Errorf("Windows JDK java = %q, want %q", got, want)
+	}
+	if got := desktopJavaPath("/jdk", "darwin"); got != filepath.Join("/jdk", "bin", "java") {
+		t.Errorf("Unix JDK java = %q", got)
 	}
 }

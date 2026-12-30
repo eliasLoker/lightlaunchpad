@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/runner"
 )
@@ -214,19 +215,20 @@ func (d *Desktop) resolveInfo() (desktopInfo, error) {
 	if err := os.WriteFile(scriptPath, desktopInfoScript, 0o600); err != nil {
 		return desktopInfo{}, fmt.Errorf("start desktop: write init script: %w", err)
 	}
+	commandPath, commandArgs := android.GradleCommand(d.options.GradlewPath, []string{
+		"--console=plain",
+		"--no-configuration-cache",
+		"--no-parallel",
+		"--init-script", scriptPath,
+		"-PllpModule=" + d.options.Target.Module,
+		d.options.Target.Module + ":llpDesktopInfo",
+	})
 	session, err := runner.Start(runner.Spec{
 		Name: "Desktop",
-		Path: d.options.GradlewPath,
-		Args: []string{
-			"--console=plain",
-			"--no-configuration-cache",
-			"--no-parallel",
-			"--init-script", scriptPath,
-			"-PllpModule=" + d.options.Target.Module,
-			d.options.Target.Module + ":llpDesktopInfo",
-		},
-		Dir: d.options.Dir,
-		Env: d.options.Env,
+		Path: commandPath,
+		Args: commandArgs,
+		Dir:  d.options.Dir,
+		Env:  d.options.Env,
 	})
 	if err != nil {
 		return desktopInfo{}, err
