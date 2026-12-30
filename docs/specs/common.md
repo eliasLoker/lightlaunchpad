@@ -49,7 +49,8 @@ Output region and footer:
 │                         ↑ v0.4.0    :app · Debug ▾                           │
 │   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
 │   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
-│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ dependencies        │ │
+│   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
+│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
 │   ●SYNC synced   ●BUILD 12s   ●RUN Pixel 8                                   │
 │                                                                              │
@@ -81,20 +82,25 @@ Output region and footer:
   secondary tile. For a running desktop app the Run slot becomes `Stop app`
   with `esc`; Sync and Build stay available.
   - Wide and tall terminals (height at least 16, content width at least 72)
-    render four-row tiles: border, keycap and uppercase label, status line,
-    border. Sync, Build and Run use the blue primary border; Refresh is muted.
-    Running fills the tile orange; success colors border and status green,
-    failure red and cancellation orange. Disabled tiles are dimmed and show
-    `blocked` (`locked` while a task runs).
+    render five-row tiles: border, keycap and uppercase label, a muted
+    one-line description of what the action does, status line, border. The
+    description is static per action and fits the narrowest tile without
+    truncation: Sync shows `discover & resolve` before discovery and
+    `resolve deps` after, Build `assemble app`, Run `launch app`, Stop app
+    `close app`, Refresh `re-resolve deps`. Sync, Build and Run use the blue
+    primary border; Refresh is muted. Running fills the tile orange, including
+    the description; success colors border and status green, failure red and
+    cancellation orange. Disabled tiles are dimmed and show `blocked`
+    (`locked` while a task runs).
   - Narrow or short terminals use filled one-line buttons (`S SYNC`, `B BUILD`,
-    `R RUN`, `D REFRESH DEPS`, `ESC STOP APP`) that wrap across lines. Below 46
-    content columns the action indent is removed.
+    `R RUN`, `D REFRESH DEPS`, `ESC STOP APP`) that wrap across lines and carry
+    no description line. Below 46 content columns the action indent is removed.
   - Tile and button statuses: Sync shows `● discover` before discovery,
     `! needs sync`, `running…`, `✓ synced`, `✗ failed` or `■ cancelled`; Build
     shows `○ not built`, `✓ built`, `✗ failed` or `■ cancelled`; Run shows the
     ready device name, `! choose device`, `! no ready device`, `✗ no device`,
     `● ready` for a desktop target, `running…`, `✓ launched` or `✓ exited`;
-    Stop app shows `● running`; Refresh shows `dependencies`, `running…`,
+    Stop app shows `● running`; Refresh shows `○ not refreshed`, `running…`,
     `✓ refreshed`, `✗ failed` or `■ cancelled`.
   - Once a task starts, the action set is frozen until the task finishes; the
     active action shows running and the other actions are locked.

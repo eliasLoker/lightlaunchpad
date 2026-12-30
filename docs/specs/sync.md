@@ -106,7 +106,8 @@ them in Output. Regular Gradle output still streams into Output.
 │                                 :app · Debug ▾                               │
 │   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
 │   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
-│   │ ✓ synced    │  │ ○ not built │  │ ● Pixel 8   │  │ dependencies        │ │
+│   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
+│   │ ✓ synced    │  │ ○ not built │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
 │   ●SYNC synced 1.5s   !BUILD not built   ●RUN Pixel 8                        │
 ├─ Output ─────────────────────────────────────────────────────────────────────┤

@@ -179,7 +179,13 @@ func TestShortTerminalKeepsBlockerVisible(t *testing.T) {
 func TestActionBarTilesAndCompactButtons(t *testing.T) {
 	m := richModel()
 	tiles := styledLinesContent(m.actionLines(96, 24))
-	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH", "dependencies"} {
+	for _, want := range []string{
+		"SYNC", "resolve deps",
+		"BUILD", "assemble app",
+		"RUN", "launch app",
+		"REFRESH", "re-resolve deps",
+		"○ not refreshed",
+	} {
 		if !strings.Contains(tiles, want) {
 			t.Errorf("wide action tiles missing %q:\\n%s", want, tiles)
 		}
@@ -215,13 +221,30 @@ func TestActionBarTilesAndCompactButtons(t *testing.T) {
 	}
 }
 
+func TestActionTileSubtitlesFitAtEveryWideSize(t *testing.T) {
+	m := richModel()
+	for _, cw := range []int{72, 75, 76, 80, 86, 90, 96, 120} {
+		tiles := styledLinesContent(m.actionLines(cw, 24))
+		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps"} {
+			if !strings.Contains(tiles, want) {
+				t.Errorf("cw=%d action tiles missing full subtitle %q:\n%s", cw, want, tiles)
+			}
+		}
+		if strings.Contains(tiles, "…") {
+			t.Errorf("cw=%d action tiles truncated a subtitle:\n%s", cw, tiles)
+		}
+	}
+}
+
 func TestFirstRunShowsOnlySync(t *testing.T) {
 	m := dashboardModel()
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	lines := styledLinesContent(m.actionLines(100, 24))
-	if !strings.Contains(lines, "SYNC") {
-		t.Fatalf("first run should show Sync:\\n%s", lines)
+	for _, want := range []string{"SYNC", "discover & resolve"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("first run should show Sync with %q:\\n%s", want, lines)
+		}
 	}
 	for _, unwanted := range []string{"BUILD", "RUN", "REFRESH"} {
 		if strings.Contains(lines, unwanted) {
@@ -366,7 +389,7 @@ func TestOutputRegions(t *testing.T) {
 	content = renderDashboard(m, 80, 24)
 	assertScreenSize(t, content, 80, 24)
 	expanded := plain(content)
-	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 03") || !strings.Contains(expanded, "▲") {
+	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 04") || !strings.Contains(expanded, "▲") {
 		t.Errorf("expanded output should scroll to the tail with an overflow marker:\\n%s", expanded)
 	}
 	if expandedPlan.outputViewport < 3 {

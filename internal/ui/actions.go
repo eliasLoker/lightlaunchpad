@@ -13,6 +13,7 @@ type actionSpec struct {
 	action   actionKind
 	key      string
 	label    string
+	subtitle string
 	status   actionStatus
 	disabled bool
 }
@@ -98,11 +99,31 @@ func (m Model) actionState(a actionKind) (actionStatus, string) {
 	return actionIdle, ""
 }
 
+func (m Model) actionSubtitle(a actionKind) string {
+	switch a {
+	case actionSync:
+		if len(m.projectModel.Modules) == 0 {
+			return "discover & resolve"
+		}
+		return "resolve deps"
+	case actionBuild:
+		return "assemble app"
+	case actionRun:
+		return "launch app"
+	case actionStop:
+		return "close app"
+	case actionRefresh:
+		return "re-resolve deps"
+	}
+	return ""
+}
+
 func (m Model) actionSpecFor(a actionKind) actionSpec {
 	spec := actionSpec{
-		action: a,
-		key:    actionKey(a),
-		label:  actionShortLabel(a),
+		action:   a,
+		key:      actionKey(a),
+		label:    actionShortLabel(a),
+		subtitle: m.actionSubtitle(a),
 	}
 	if m.running {
 		if m.activeAction() == a {
@@ -206,6 +227,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 	baseStyle := TileBase
 	keyStyle := TileKeyPrimary
 	labelStyle := TileLabel
+	subtitleStyle := TileSubtitle
 	statusStyle := TileStatusBlue
 
 	switch {
@@ -213,12 +235,14 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		borderStyle = TileBorderDisabled
 		keyStyle = TileKeyDisabled
 		labelStyle = TileLabelDisabled
+		subtitleStyle = TileSubtitleDisabled
 		statusStyle = TileStatusDisabled
 	case spec.status == actionRunning:
 		borderStyle = TileBorderRunning
 		baseStyle = TileRunning
 		keyStyle = TileRunningKey
 		labelStyle = TileRunning
+		subtitleStyle = TileSubtitleRunning
 		statusStyle = TileRunningStatus
 	case spec.status == actionSuccess:
 		borderStyle = TileBorderSuccess
@@ -253,7 +277,8 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 	keycap := tileKeycap(spec.key)
 	label := strings.ToUpper(spec.label)
 	row1 := " " + keyStyle.Render(keycap) + " " + labelStyle.Render(label)
-	row2 := " " + statusStyle.Render(status)
+	row2 := " " + subtitleStyle.Render(spec.subtitle)
+	row3 := " " + statusStyle.Render(status)
 	borderTop := borderStyle.Render("╭" + strings.Repeat("─", innerW) + "╮")
 	borderBottom := borderStyle.Render("╰" + strings.Repeat("─", innerW) + "╯")
 	borderSide := borderStyle.Render("│")
@@ -261,6 +286,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		borderTop,
 		borderSide + fillTile(row1, innerW, baseStyle) + borderSide,
 		borderSide + fillTile(row2, innerW, baseStyle) + borderSide,
+		borderSide + fillTile(row3, innerW, baseStyle) + borderSide,
 		borderBottom,
 	}
 }
@@ -331,7 +357,7 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 	case actionRun:
 		return m.runTileStatus()
 	case actionRefresh:
-		return "dependencies", textMuted
+		return "○ not refreshed", textMuted
 	}
 	return "● ready", textAccent
 }

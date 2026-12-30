@@ -76,7 +76,7 @@ func TestRefreshResultIsSeparateFromSync(t *testing.T) {
 	if strings.Contains(text, "Dependencies refreshed") {
 		t.Errorf("other target screen should not show previous refresh result:\n%s", text)
 	}
-	for _, want := range []string{"!SYNC needed", "dependencies"} {
+	for _, want := range []string{"!SYNC needed", "○ not refreshed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("other target screen missing %q:\n%s", want, text)
 		}

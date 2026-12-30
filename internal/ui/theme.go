@@ -141,6 +141,18 @@ var (
 				Foreground(Dim).
 				Background(Surface)
 
+	TileSubtitle = lipgloss.NewStyle().
+			Foreground(Muted).
+			Background(Surface)
+
+	TileSubtitleRunning = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#1a1006")).
+				Background(Orange)
+
+	TileSubtitleDisabled = lipgloss.NewStyle().
+				Foreground(Dim).
+				Background(Surface)
+
 	TileKeyPrimary = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(lipgloss.Color("#061018")).

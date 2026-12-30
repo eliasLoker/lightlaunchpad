@@ -65,14 +65,15 @@ deferred work lives in [backlog.md](backlog.md).
 ```
 ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮
 │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │
-│ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ dependencies        │
+│ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │
+│ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │
 ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯
 ●SYNC synced 1.5s   ●BUILD 12s   ●RUN Pixel 8
 ```
 
-The Build tile carries the label, keycap and short status; readiness repeats
-the build duration or failure reason for the selected target. Narrow terminals
-use the compact `B BUILD` button.
+The Build tile carries the label, keycap, description (`assemble app`) and short
+status; readiness repeats the build duration or failure reason for the selected
+target. Narrow terminals use the compact `B BUILD` button.
 
 ## Architecture notes
 

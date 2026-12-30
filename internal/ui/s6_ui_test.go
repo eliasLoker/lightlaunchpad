@@ -216,7 +216,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"STOP APP", "ESC", "●RUN running"} {
+	for _, want := range []string{"STOP APP", "ESC", "●RUN running", "close app"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("desktop running screen missing %q:\n%s", want, text)
 		}
