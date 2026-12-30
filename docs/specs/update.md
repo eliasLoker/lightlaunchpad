@@ -66,16 +66,27 @@ succeeds; a tmux success names the tmux buffer and the paste shortcut. If no
 backend works, the app sends an OSC 52 request to the terminal and says so
 without claiming success, with a hint to copy the command from Output via `l`.
 
-The command is always:
+The command is chosen for the current OS.
+
+macOS and Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
 ```
 
-The same installer is used for a fresh install and for an update: it downloads
-the latest release for the current platform, verifies the SHA-256 checksum and
-replaces the binary in `~/.local/bin`. The user runs the command in a terminal
-and restarts LightLaunchpad.
+Windows PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.ps1 | iex"
+```
+
+The same installer is used for a fresh install and for an update. On
+macOS/Linux it downloads the latest release for the current platform, verifies
+the SHA-256 checksum and replaces the binary in `~/.local/bin`. On Windows the
+installer picks the release zip for the current architecture, verifies the
+archive and its contents, replaces `lightlaunchpad.exe` in
+`%LOCALAPPDATA%\Programs\lightlaunchpad` and keeps that directory in the user
+`PATH`. The user runs the command in a terminal and restarts LightLaunchpad.
 
 Pressing `u` when no update is available does nothing and does not modify
 Output. While a task is running, action keys including `u` are locked.
@@ -83,7 +94,8 @@ Output. While a task is running, action keys including `u` are locked.
 ## Tests
 
 - `internal/update` unit-tests semver comparison, release lookup parsing,
-  availability decisions and error cases against a local HTTP server.
+  availability decisions, error cases against a local HTTP server and command
+  selection per OS.
 - `internal/clipboard` unit-tests backend selection for macOS, Wayland, X11,
   WSL and tmux, fallback on failure and stdin delivery.
 - `internal/ui` unit-tests the header badge, footer hint placement and width

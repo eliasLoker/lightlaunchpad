@@ -36,10 +36,9 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
   playback errors are currently ignored silently instead of being written to
   the `LLP_DEBUG` log.
 - **Cross-platform opener verification** — the folder-opening flow was verified
-  manually only on macOS. Linux (`xdg-open`) and Windows (`explorer`) openers
-  are covered by unit tests for command selection and wait for a manual check
-  on those platforms (non-blocking task 5.4 in
-  [screenshots.md](screenshots.md)).
+  manually on macOS and Windows. The Linux opener (`xdg-open`) is covered by
+  unit tests for command selection and waits for a manual check on Linux
+  (non-blocking task 5.4 in [screenshots.md](screenshots.md)).
 - **Automated real-project verification** — Gradle init scripts, desktop
   target detection and desktop build/run flows are covered only by unit tests
   with fakes; there are no fixtures or integration tests against real

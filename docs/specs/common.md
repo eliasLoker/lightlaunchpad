@@ -336,7 +336,8 @@ Readiness is evaluated per action, not globally:
   state and explains what is missing.
 - **Android SDK** is resolved from `local.properties` (`sdk.dir`), then
   `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then the platform default
-  (`~/Library/Android/sdk` on macOS). The chosen source is shown in Environment.
+  (`~/Library/Android/sdk` on macOS, `%LOCALAPPDATA%\Android\Sdk` on Windows,
+  `~/Android/Sdk` on Linux). The chosen source is shown in Environment.
 - **`adb` and `emulator`** are taken from the resolved SDK first, then from `PATH`,
   so their version matches the SDK.
 - **JDK** is resolved from `JAVA_HOME`, then `java` from `PATH`. Using Android

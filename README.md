@@ -17,6 +17,9 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 [![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=for-the-badge&label=latest%20release&color=7ed09a&labelColor=0a0a0a)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 [![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Linux arm64](https://img.shields.io/badge/Linux-arm64-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0a0a0a?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows ARM64](https://img.shields.io/badge/Windows-ARM64-0a0a0a?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 [Download the latest release](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
@@ -28,7 +31,8 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 
 ## Requirements
 
-- macOS arm64 or Linux x86_64 to run the prebuilt binaries
+- macOS arm64, Linux x86_64/arm64, or Windows x64/ARM64 to run the prebuilt binaries
+- Windows: Windows Terminal is required for the TUI
 - Go 1.27 or newer, to build from source
 - JDK 17 or newer
 - Gradle 8.0 or newer through the project's wrapper
@@ -39,14 +43,40 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 
 ## Install
 
+### macOS and Linux
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
 ```
 
-The installer detects the platform (macOS arm64 or Linux x86_64), downloads the
-latest GitHub release, verifies its SHA-256 checksum and installs
+The installer detects the platform (macOS arm64 or Linux x86_64/arm64),
+downloads the latest GitHub release, verifies its SHA-256 checksum and installs
 `lightlaunchpad` to `~/.local/bin`. Set `INSTALL_DIR` to install elsewhere. If
 `~/.local/bin` is not in `PATH`, the installer prints the line to add.
+
+### Windows
+
+Run this in PowerShell inside Windows Terminal:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.ps1 | iex"
+```
+
+The installer detects Windows x64 or ARM64, downloads the matching release zip,
+verifies the SHA-256 checksums, installs `lightlaunchpad.exe` to
+`%LOCALAPPDATA%\Programs\lightlaunchpad` and adds that directory to the user
+`PATH`. It needs no administrator rights. Open a new terminal after installing.
+
+Each Windows release zip contains `lightlaunchpad.exe`, `install.ps1` and
+`checksums.txt`, so it can also be installed without internet. Extract
+`install.ps1` next to the zip and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Archive .\lightlaunchpad_<version>_windows_<arch>.zip
+```
+
+Add `-Checksums .\checksums.txt` with the release's outer checksums file to
+verify the zip itself before extraction.
 
 ## Update
 
@@ -56,20 +86,30 @@ shows `u copy update`.
 
 Press `u` to copy the update command to the clipboard; the command is also
 printed to the Output panel so it can be copied manually. Then run it in a
-terminal:
+terminal. The command depends on the OS.
+
+macOS and Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
 ```
 
-The installer replaces the binary in `~/.local/bin`; restart LightLaunchpad to
-use the new version. Updates are not downloaded or applied automatically, and
-the check is skipped in local development builds. Network failures are ignored
-silently. See [docs/specs/update.md](docs/specs/update.md) for the exact
-behavior.
+Windows PowerShell:
 
-The Linux x86_64 build is produced from macOS and has not been verified in a
-real terminal yet; validate it on a Linux machine before relying on it.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.ps1 | iex"
+```
+
+The Unix installer replaces the binary in `~/.local/bin`; the Windows installer
+replaces the binary in `%LOCALAPPDATA%\Programs\lightlaunchpad` and updates the
+user `PATH`. Restart LightLaunchpad to use the new version. Updates are not
+downloaded or applied automatically, and the check is skipped in local
+development builds. Network failures are ignored silently. See
+[docs/specs/update.md](docs/specs/update.md) for the exact behavior.
+
+The macOS arm64 build and the Windows x64 build in Windows Terminal have been
+verified manually. Linux x86_64/arm64 and Windows ARM64 builds are produced from
+macOS but have not been verified on real hardware yet.
 
 ## Usage
 
@@ -125,7 +165,13 @@ task, closes fullscreen Output or a drawer, or stops a running desktop app;
 `q` quits when no task is running and is ignored during a task; `ctrl+c`
 cancels a running task or quits.
 
-Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events.
+Set `LLP_DEBUG=/tmp/llp.log` to write a debug log of startup and task events. On
+Windows set it in the same terminal before launching:
+
+```powershell
+$env:LLP_DEBUG = "$env:USERPROFILE\llp.log"
+lightlaunchpad
+```
 
 ## Build from source
 
@@ -141,11 +187,14 @@ version and skip the update check. Building at an exact `vX.Y.Z` tag injects the
 release version; `make dist` and `make release` describe the release flow in
 [docs/releasing.md](docs/releasing.md).
 
-Manual Linux cross-compile from macOS:
+Manual cross-compile from macOS:
 
 ```sh
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
   -o bin/lightlaunchpad-linux-amd64 ./cmd/lightlaunchpad
+
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+  -o bin/lightlaunchpad-windows-amd64.exe ./cmd/lightlaunchpad
 ```
 
 ## Releasing

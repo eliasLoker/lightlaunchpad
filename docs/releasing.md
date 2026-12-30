@@ -1,7 +1,7 @@
 # Releasing
 
 Releases are built and published locally from macOS. No GitHub Actions workflow
-is used; GitHub only hosts the repository, `install.sh` and the Releases.
+is used; GitHub only hosts the repository, the install scripts and the Releases.
 
 ## Versioning
 
@@ -23,12 +23,14 @@ one.
 ## One-time setup
 
 - The repository must be public: the app queries the public GitHub API, and
-  `install.sh` is fetched anonymously from `raw.githubusercontent.com`.
+  `install.sh` and `install.ps1` are fetched anonymously from
+  `raw.githubusercontent.com`.
 - Install and authenticate the GitHub CLI (`gh auth login`) so `make release`
   can create the release. Without it, the script prints the files to upload
   manually.
-- Builds target macOS arm64 and Linux x86_64 only. Windows and macOS x86_64 are
-  not built.
+- The build machine needs `zip` for the Windows archives.
+- Builds target macOS arm64, Linux x86_64/arm64 and Windows x64/ARM64. macOS
+  x86_64 is not built.
 
 ## Release flow
 
@@ -49,11 +51,15 @@ one.
 `scripts/release.sh` checks that the working tree is clean, that `HEAD` is
 tagged `vX.Y.Z`, and that the tag exists on `origin`, then:
 
-- calls `scripts/build.sh`, which cross-compiles `darwin/arm64` and
-  `linux/amd64` with `CGO_ENABLED=0`, `-trimpath` and the injected version,
-  packs each binary into a `tar.gz` archive and writes `dist/checksums.txt`;
-- publishes `dist/*.tar.gz` and `dist/checksums.txt` with `gh release create`
-  under the same tag, with release notes listing the install command.
+- calls `scripts/build.sh`, which cross-compiles `darwin/arm64`, `linux/amd64`,
+  `linux/arm64`, `windows/amd64` and `windows/arm64` with `CGO_ENABLED=0`,
+  `-trimpath` and the injected version; macOS/Linux binaries are packed into
+  `tar.gz` archives and Windows binaries into zips containing
+  `lightlaunchpad.exe`, `install.ps1` and an internal `checksums.txt`, and
+  `dist/checksums.txt` is written for all five archives;
+- publishes `dist/*.tar.gz`, `dist/*.zip` and `dist/checksums.txt` with
+  `gh release create` under the same tag, with release notes listing the
+  install commands.
 
 `make dist` runs only `scripts/build.sh` (it requires the tag or an explicit
 `VERSION=X.Y.Z` environment variable) and is useful for inspecting artifacts
@@ -63,10 +69,16 @@ Expected artifacts for `v0.0.2`:
 
 - `dist/lightlaunchpad_0.0.2_darwin_arm64.tar.gz`
 - `dist/lightlaunchpad_0.0.2_linux_amd64.tar.gz`
+- `dist/lightlaunchpad_0.0.2_linux_arm64.tar.gz`
+- `dist/lightlaunchpad_0.0.2_windows_amd64.zip`
+- `dist/lightlaunchpad_0.0.2_windows_arm64.zip`
 - `dist/checksums.txt`
 
-Each archive contains a single executable named `lightlaunchpad` at its root,
-which is the layout `install.sh` expects.
+Each Unix archive contains a single executable named `lightlaunchpad` at its
+root, which is the layout `install.sh` expects. Each Windows zip contains
+`lightlaunchpad.exe`, `install.ps1` and its internal `checksums.txt`, which is
+the layout `install.ps1` expects. `dist/checksums.txt` contains the hashes of
+all five archive files.
 
 ## Publishing without `gh`
 
@@ -77,13 +89,18 @@ The release must not be a draft and must not be marked as a pre-release:
 
 ## Post-release checklist
 
-- Verify the release on GitHub has the tag, both archives and `checksums.txt`,
-  and is neither a draft nor a pre-release.
+- Verify the release on GitHub has the tag, all five archives and
+  `checksums.txt`, and is neither a draft nor a pre-release.
 - Install the new version on macOS with `install.sh` and check that the header
   shows `vX.Y.Z (<commit count>)`.
-- Verify the Linux archive on a Linux x86_64 machine: extract it, run the
-  dashboard in a real terminal, and exercise Sync, Build and Run.
-- Confirm the update flow: install the previous version via `install.sh`, start
-  it, check that the header shows `↑ vX.Y.Z`, press `u`, and run the copied
-  command; the restarted app should show the new version and no update badge.
+- Verify the Linux archives on Linux x86_64/arm64 machines: extract them, run
+  the dashboard in a real terminal, and exercise Sync, Build and Run.
+- Verify the Windows archives on Windows x64/ARM64 in Windows Terminal: install
+  with `install.ps1`, run the dashboard and exercise Sync, Build and Run. The
+  Windows x64 and macOS arm64 builds have been checked manually; Linux and
+  Windows ARM64 builds are not covered by hardware tests yet.
+- Confirm the update flow: install the previous version, start it, check that
+  the header shows `↑ vX.Y.Z`, press `u`, and run the copied command for the
+  current OS; the restarted app should show the new version and no update
+  badge.
 - Bump the next version tag only after the release is verified.
