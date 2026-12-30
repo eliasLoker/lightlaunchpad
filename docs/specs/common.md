@@ -192,16 +192,18 @@ Output region and footer:
   hints change with the open drawer, full-screen view or task state. Hints are
   prioritized and less important ones drop first on narrow terminals: update,
   log and cancel/close/esc first; quit next; target, device and env next; action
-  hints last. The sound toggle is pinned at the far right and does not drop with
-  hints; it remains clickable while a task runs and while Output is full-screen.
-  When at least one hint is hidden by the width, the hint group ends with a
-  `↔ widen` indicator (arrow only when even that does not fit); it is not
-  a key and only reminds that a wider window reveals the missing hints. During a task it shows `esc cancel` plus Output hints; in a
-  selection drawer it shows `esc close`; in Environment it shows scrolling and
-  `R recheck`. The footer uses one hint row plus a divider when inner height is
-  at least 9, one hint row when inner height is at least 4, and is hidden below
-  that. On terminals too narrow for the toggle it is hidden while `M` still
-  works.
+  hints next; the sound toggle last. The sound toggle is displayed after quit
+  (or after the last hint when quit is absent) as a more accented pill, but has
+  the lowest priority and disappears before any other hint when width is tight.
+  While visible it is clickable, including during a task and in full-screen
+  Output; when hidden, `M` still works. When at least one hint is hidden by the
+  width, the hint group ends with a `◂▸ widen` indicator (`◂▸` only when even
+  the full label does not fit); it is not a key and only reminds that a wider
+  window reveals the missing hints. During a task it shows `esc cancel` plus
+  Output hints; in a selection drawer it shows `esc close`; in Environment it
+  shows scrolling and `R recheck`. The footer uses one hint row plus a divider
+  when inner height is at least 9, one hint row when inner height is at least
+  4, and is hidden below that.
 - **Completion sounds** — successful and failed Sync, Refresh dependencies,
   Build and Run tasks play a short, quiet synthesised tone: a soft rising pair
   of notes on success and a lower falling pair on failure. Run succeeds when an
@@ -209,8 +211,8 @@ Output region and footer:
   started; closing the desktop app later is silent. Cancellation, stopping the
   app, blocked actions and everything in CLI tools and previews are silent.
   Sounds are played asynchronously through the system audio player, and a
-  missing or failing player is ignored. The `M sound on` / `M sound off` toggle
-  in the footer switches all completion sounds for the session; click it or
+  missing or failing player is ignored. The `M sound on` / `M sound off` footer
+  hint switches all completion sounds for the session; click it when visible or
   press `M`, including while a task is running. Sound is on by default and the
   preference is not persisted.
 - Below 4 columns or 2 rows the frame falls back to a single status line with

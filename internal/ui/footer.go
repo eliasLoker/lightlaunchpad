@@ -13,9 +13,19 @@ type hint struct {
 	key      string
 	label    string
 	priority int
+	control  controlID
 }
 
 func (m Model) footerHints() []hint {
+	return append(m.baseFooterHints(), hint{
+		key:      soundKey,
+		label:    m.soundButtonLabel(),
+		priority: 5,
+		control:  soundControlID(),
+	})
+}
+
+func (m Model) baseFooterHints() []hint {
 	hints := []hint{}
 	addUpdate := func() {
 		if m.updateLatest != "" {
@@ -124,12 +134,6 @@ func (m Model) footerHints() []hint {
 	return hints
 }
 
-type footerLayout struct {
-	text       string
-	soundX     int
-	soundWidth int
-}
-
 func (m Model) soundButtonLabel() string {
 	if m.soundMuted {
 		return soundOffLabel
@@ -161,29 +165,25 @@ func (m Model) renderSoundButton() string {
 		labelStyle.Render(" "+m.soundButtonLabel()+trailing)
 }
 
-func (m Model) planFooter(cw int) footerLayout {
-	button := m.renderSoundButton()
-	buttonWidth := ansi.StringWidth(button)
-	if cw < buttonWidth {
-		return footerLayout{text: renderHints(m.footerHints(), cw)}
-	}
-	remaining := cw - buttonWidth
-	hints := ""
-	if remaining >= 4 {
-		hints = renderHints(m.footerHints(), remaining-3)
-	}
-	hintWidth := ansi.StringWidth(hints)
-	gap := max(cw-hintWidth-buttonWidth, 0)
-	return footerLayout{
-		text:       hints + Fill.Render(strings.Repeat(" ", gap)) + button,
-		soundX:     cw - buttonWidth,
-		soundWidth: buttonWidth,
-	}
+type hintLayout struct {
+	text     string
+	controls []controlSpan
 }
 
-func renderHints(hints []hint, cw int) string {
+func (m Model) renderHint(h hint) string {
+	if h.control.kind == controlSound {
+		return m.renderSoundButton()
+	}
+	return FooterKey.Render(h.key) + " " + Hint.Render(h.label)
+}
+
+func (m Model) renderHints(hints []hint, cw int) string {
+	return m.layoutHints(hints, cw).text
+}
+
+func (m Model) layoutHints(hints []hint, cw int) hintLayout {
 	if len(hints) == 0 {
-		return ""
+		return hintLayout{}
 	}
 	indent := "  "
 	gap := "   "
@@ -193,16 +193,18 @@ func renderHints(hints []hint, cw int) string {
 	}
 	avail := cw - ansi.StringWidth(indent)
 	gapW := ansi.StringWidth(gap)
+	widths := make([]int, len(hints))
 	order := make([]int, len(hints))
-	for i := range hints {
+	for i, h := range hints {
+		widths[i] = ansi.StringWidth(m.renderHint(h))
 		order[i] = i
 	}
 	sort.SliceStable(order, func(a, b int) bool {
 		return hints[order[a]].priority < hints[order[b]].priority
 	})
-	chosen, count := fitHints(hints, order, avail, gapW)
+	chosen, count := fitHints(hints, widths, order, avail, gapW)
 	if count == len(order) {
-		return renderChosenHints(indent, gap, hints, chosen, "")
+		return m.renderChosenHints(indent, gap, hints, widths, chosen, "")
 	}
 	indicator := hintWidenArrow + " " + hintWiden
 	reserved := ansi.StringWidth(indicator) + gapW
@@ -211,20 +213,22 @@ func renderHints(hints []hint, cw int) string {
 		reserved = ansi.StringWidth(indicator) + gapW
 	}
 	if reserved <= avail {
-		chosen, _ = fitHints(hints, order, avail-reserved, gapW)
-		return renderChosenHints(indent, gap, hints, chosen, indicator)
+		chosen, _ = fitHints(hints, widths, order, avail-reserved, gapW)
+		return m.renderChosenHints(indent, gap, hints, widths, chosen, indicator)
 	}
-	chosen, _ = fitHints(hints, order, avail, gapW)
-	return renderChosenHints(indent, gap, hints, chosen, "")
+	chosen, _ = fitHints(hints, widths, order, avail, gapW)
+	return m.renderChosenHints(indent, gap, hints, widths, chosen, "")
 }
 
-func fitHints(hints []hint, order []int, avail, gapW int) ([]bool, int) {
-	chosen := make([]bool, len(hints))
+func fitHints(hints []hint, widths []int, order []int, avail, gapW int) ([]bool, int) {
+	chosen := make([]bool, len(widths))
 	used := 0
 	count := 0
 	for _, idx := range order {
-		h := hints[idx]
-		w := ansi.StringWidth(h.key) + 1 + ansi.StringWidth(h.label)
+		if hints[idx].control.kind == controlSound && count != len(order)-1 {
+			continue
+		}
+		w := widths[idx]
 		add := w
 		if used > 0 {
 			add += gapW
@@ -238,21 +242,41 @@ func fitHints(hints []hint, order []int, avail, gapW int) ([]bool, int) {
 	return chosen, count
 }
 
-func renderChosenHints(indent, gap string, hints []hint, chosen []bool, indicator string) string {
+func (m Model) renderChosenHints(
+	indent, gap string,
+	hints []hint,
+	widths []int,
+	chosen []bool,
+	indicator string,
+) hintLayout {
 	parts := make([]string, 0, len(hints)+1)
+	controls := []controlSpan{}
+	x := ansi.StringWidth(indent)
+	gapW := ansi.StringWidth(gap)
 	for i, h := range hints {
 		if !chosen[i] {
 			continue
 		}
-		parts = append(parts, FooterKey.Render(h.key)+" "+Hint.Render(h.label))
+		if len(parts) > 0 {
+			x += gapW
+		}
+		part := m.renderHint(h)
+		if h.control.kind != controlNone {
+			controls = append(controls, controlSpan{id: h.control, x: x, width: widths[i]})
+		}
+		parts = append(parts, part)
+		x += widths[i]
 	}
 	if indicator != "" {
+		if len(parts) > 0 {
+			x += gapW
+		}
 		parts = append(parts, renderOverflowIndicator(indicator))
 	}
 	if len(parts) == 0 {
-		return ""
+		return hintLayout{}
 	}
-	return indent + strings.Join(parts, Fill.Render(gap))
+	return hintLayout{text: indent + strings.Join(parts, Fill.Render(gap)), controls: controls}
 }
 
 func renderOverflowIndicator(indicator string) string {

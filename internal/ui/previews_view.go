@@ -40,7 +40,7 @@ func (m Model) renderPreviews(w, h int) string {
 	body := m.previewBodyRows(cw, bodyH)
 	footerText := ""
 	if footerH > 0 {
-		footerText = renderHints(m.previewFooterHints(), cw)
+		footerText = m.renderHints(m.previewFooterHints(), cw)
 	}
 	lines := make([]string, 0, h)
 	lines = append(lines, renderBorderTop(w))

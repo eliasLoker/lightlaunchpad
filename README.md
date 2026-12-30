@@ -102,9 +102,9 @@ Stop app. Output streams into the Output pane, wraps long lines, highlights
 Gradle's `What went wrong` section and expands while a task runs or fails;
 `esc` cancels the current task. Sync, Refresh dependencies, Build and Run play
 a short, quiet tone when they succeed or fail; cancellation, CLI tools and
-previews are silent. Toggle sound for the session with `M` or the
-`M sound on` button at the right of the footer; it stays clickable while a task
-runs.
+previews are silent. Toggle sound for the session with `M` or by clicking the
+accented `M sound on` hint after `quit` in the footer. Like other hints it hides
+first on narrow terminals; `M` keeps working.
 
 Keys: any key skips the splash; `s` syncs, `b` builds, `r` runs and `d`
 refreshes dependencies for the selected target; `t` opens the target drawer;

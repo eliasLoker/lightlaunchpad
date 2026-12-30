@@ -85,10 +85,12 @@ func (m Model) soundControlVisible(w, h int) bool {
 	if m.phase != phaseDashboard || m.page != pageDashboard || w < 4 || h < 2 {
 		return false
 	}
-	if m.computeScreenPlan(w, h).footerH == 0 {
-		return false
+	for _, span := range m.computeScreenPlan(w, h).footerControls {
+		if span.id.kind == controlSound {
+			return true
+		}
 	}
-	return m.planFooter(max(w-4, 2)).soundWidth > 0
+	return false
 }
 
 func (m Model) visualFor(id controlID) controlVisual {
@@ -162,17 +164,19 @@ func (m Model) controlRegions() []controlRegion {
 		addRows(p.header)
 		addRows(p.body)
 	}
-	if p.footerH > 0 {
-		footer := m.planFooter(cw)
-		if footer.soundWidth > 0 && footer.soundX >= 0 && footer.soundX+footer.soundWidth <= cw {
-			regions = append(regions, controlRegion{
-				id:     soundControlID(),
-				x:      2 + footer.soundX,
-				y:      h - 2,
-				width:  footer.soundWidth,
-				height: 1,
-			})
+	for _, span := range p.footerControls {
+		start := max(span.x, 0)
+		end := min(span.x+span.width, cw)
+		if end <= start {
+			continue
 		}
+		regions = append(regions, controlRegion{
+			id:     span.id,
+			x:      2 + start,
+			y:      h - 2,
+			width:  end - start,
+			height: 1,
+		})
 	}
 	return regions
 }

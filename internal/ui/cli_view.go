@@ -203,7 +203,7 @@ func (m Model) renderCLITools(w, h int) string {
 	header, body, innerH, cw, footerH := m.cliLayout(w, h)
 	footerText := ""
 	if footerH > 0 {
-		footerText = renderHints(m.cliFooterHints(), cw)
+		footerText = m.renderHints(m.cliFooterHints(), cw)
 	}
 	lines := make([]string, 0, h)
 	lines = append(lines, renderBorderTop(w))

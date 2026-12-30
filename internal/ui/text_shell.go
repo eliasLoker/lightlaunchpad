@@ -40,7 +40,7 @@ const (
 	hintCLITools     = "CLI tools"
 	hintBack         = "back"
 	hintWiden        = "widen"
-	hintWidenArrow   = "↔"
+	hintWidenArrow   = "◂▸"
 
 	soundKey      = "M"
 	soundOnLabel  = "sound on"

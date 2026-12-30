@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"lightlaunchpad/internal/androidcli"
 	"lightlaunchpad/internal/build"
@@ -329,6 +330,50 @@ func TestFooterSoundButtonIsClickableWhileRunning(t *testing.T) {
 	}
 }
 
+func TestSoundHintNeverCoexistsWithWiden(t *testing.T) {
+	full := richModel()
+	full.outputMode = outputFullscreen
+	running, _ := richModel().Update(key("s"))
+	models := []Model{richModel(), full, running.(Model)}
+	for _, m := range models {
+		for cw := 1; cw <= 180; cw++ {
+			layout := m.layoutHints(m.footerHints(), cw)
+			hasSound := false
+			for _, span := range layout.controls {
+				if span.id.kind == controlSound {
+					hasSound = true
+				}
+			}
+			text := plain(layout.text)
+			if hasSound && strings.Contains(text, hintWiden) {
+				t.Fatalf("cw=%d shows sound together with widen: %q", cw, text)
+			}
+		}
+	}
+}
+
+func TestHiddenSoundHintIsNotClickable(t *testing.T) {
+	w, h := 60, 24
+	m := sizedModel(richModel(), w, h)
+	next, _ := m.Update(key("s"))
+	m = next.(Model)
+	if m.soundControlVisible(w, h) {
+		t.Fatal("narrow running footer should hide the sound hint")
+	}
+	for _, region := range m.controlRegions() {
+		if region.id.kind == controlSound {
+			t.Fatalf("hidden sound hint still has a click region: %+v", region)
+		}
+	}
+	if got := m.View().MouseMode; got != tea.MouseModeNone {
+		t.Fatalf("narrow running mouse mode = %v, want none", got)
+	}
+	next, _ = m.Update(key("M"))
+	if !next.(Model).soundMuted {
+		t.Fatal("M should still toggle sound when the hint is hidden")
+	}
+}
+
 func TestCLIPreviewTasksStaySilent(t *testing.T) {
 	m, played := recordingSoundModel()
 	m.running = true
@@ -347,34 +392,56 @@ func TestCLIPreviewTasksStaySilent(t *testing.T) {
 	}
 }
 
-func TestFooterReservesSpaceForSoundButton(t *testing.T) {
+func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 	m := richModel()
-	m.width, m.height = 80, 24
-	full := plain(renderDashboard(m, 80, 24))
-	if !strings.Contains(full, "M sound on") {
-		t.Fatalf("footer missing sound button:\n%s", full)
+
+	narrow := m.layoutHints(m.footerHints(), 76)
+	narrowText := plain(narrow.text)
+	if len(narrow.controls) != 0 || strings.Contains(narrowText, "M sound") {
+		t.Fatalf("sound hint should hide when the footer is narrow: %q controls=%+v", narrowText, narrow.controls)
 	}
-	lines := strings.Split(full, "\n")
-	footer := lines[len(lines)-2]
-	if !strings.Contains(footer, "M sound on") {
-		t.Fatalf("footer row missing sound button: %q", footer)
+	for _, want := range []string{"q quit", "◂▸ widen"} {
+		if !strings.Contains(narrowText, want) {
+			t.Errorf("narrow footer missing %q: %q", want, narrowText)
+		}
 	}
-	narrow := plain(renderDashboard(m, 24, 12))
-	if !strings.Contains(narrow, "M sound on") {
-		t.Fatalf("narrow footer should keep the sound button:\n%s", narrow)
+
+	regular := m.layoutHints(m.footerHints(), 116)
+	regularText := plain(regular.text)
+	if len(regular.controls) != 0 || strings.Contains(regularText, "M sound") {
+		t.Fatalf("sound hint must drop before regular hints: %q controls=%+v", regularText, regular.controls)
 	}
-	minimum := sizedModel(richModel(), 17, 12)
-	minimumText := plain(renderDashboard(minimum, 17, 12))
-	if !strings.Contains(minimumText, "M sound on") {
-		t.Fatalf("minimum-width footer should keep the sound button:\n%s", minimumText)
+	for _, want := range []string{"s sync", "b build", "r run", "t target", "q quit", "◂▸ widen"} {
+		if !strings.Contains(regularText, want) {
+			t.Errorf("footer before dropping regular hints missing %q: %q", want, regularText)
+		}
 	}
-	next, _ := minimum.Update(key("M"))
+
+	wide := m.layoutHints(m.footerHints(), 120)
+	wideText := plain(wide.text)
+	if len(wide.controls) != 1 || wide.controls[0].id.kind != controlSound {
+		t.Fatalf("wide footer sound controls = %+v", wide.controls)
+	}
+	if !strings.HasSuffix(strings.TrimRight(wideText, " "), "M sound on") {
+		t.Fatalf("wide footer should end with the sound hint: %q", wideText)
+	}
+	if strings.Index(wideText, "M sound on") < strings.Index(wideText, "q quit") {
+		t.Fatalf("sound hint should follow quit: %q", wideText)
+	}
+	if strings.Contains(wideText, "widen") {
+		t.Fatalf("wide footer should not show widen: %q", wideText)
+	}
+	if got := ansi.StringWidth(wide.text); got >= 150 {
+		t.Fatalf("sound hint must flow with the hints, not pin to the right edge: width=%d", got)
+	}
+
+	next, _ := m.Update(key("M"))
 	muted := next.(Model)
-	if mutedText := plain(renderDashboard(muted, 17, 12)); !strings.Contains(mutedText, "M sound off") {
-		t.Fatalf("minimum-width muted footer should keep the sound button:\n%s", mutedText)
+	mutedWide := muted.layoutHints(muted.footerHints(), 120)
+	if !strings.HasSuffix(strings.TrimRight(plain(mutedWide.text), " "), "M sound off") {
+		t.Fatalf("muted footer should end with sound off: %q", plain(mutedWide.text))
 	}
-	tiny := plain(renderDashboard(m, 14, 12))
-	if strings.Contains(tiny, "M sound on") {
-		t.Fatalf("tiny footer cannot fit the sound button:\n%s", tiny)
+	if len(mutedWide.controls) != 1 {
+		t.Fatalf("muted sound hint controls = %+v", mutedWide.controls)
 	}
 }

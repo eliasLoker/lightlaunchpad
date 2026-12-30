@@ -29,6 +29,7 @@ type framePlan struct {
 	header         []screenRow
 	footerH        int
 	footerText     string
+	footerControls []controlSpan
 	body           []screenRow
 	outputViewport int
 	envViewport    int
@@ -122,7 +123,9 @@ func (m Model) computeScreenPlan(w, h int) framePlan {
 	bodyH := max(innerH-len(p.header)-p.footerH, 0)
 
 	if p.footerH > 0 {
-		p.footerText = m.planFooter(cw).text
+		layout := m.layoutHints(m.footerHints(), cw)
+		p.footerText = layout.text
+		p.footerControls = layout.controls
 	}
 
 	if m.outputMode == outputFullscreen && m.hasOutput() {

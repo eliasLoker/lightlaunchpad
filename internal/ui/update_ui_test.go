@@ -26,7 +26,7 @@ func TestFooterShowsCopyUpdateHint(t *testing.T) {
 	m.updateLatest = "0.0.2"
 	for _, width := range []int{80, 100, 120} {
 		cw := width - 4
-		line := renderHints(m.footerHints(), cw)
+		line := m.renderHints(m.footerHints(), cw)
 		if got := lipgloss.Width(line); got > cw {
 			t.Errorf("width %d: hint line width = %d", width, got)
 		}
