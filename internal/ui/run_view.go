@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -417,29 +416,6 @@ func (m *Model) rebuildRunItems() {
 	m.runSelKey = items[selected].key()
 }
 
-func (m Model) runItemLabel(item runItem) string {
-	if item.kind == runItemAVD {
-		return item.avd + " (AVD)"
-	}
-	name := item.serial
-	if item.avd != "" {
-		name = item.avd
-	}
-	switch item.state {
-	case "device":
-		if item.avd != "" || strings.HasPrefix(item.serial, "emulator-") {
-			return name + " (emulator)"
-		}
-		return name + " (ready)"
-	case "unauthorized":
-		return name + " (unauthorized) · accept the debugging prompt"
-	case "offline":
-		return name + " (offline)"
-	default:
-		return name + " (" + item.state + ")"
-	}
-}
-
 func (m *Model) syncRunSelKey() {
 	if m.runSel >= 0 && m.runSel < len(m.runTargets) {
 		m.runSelKey = m.runTargets[m.runSel].key()
@@ -520,7 +496,7 @@ func (m *Model) startRun() tea.Cmd {
 	}
 	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setRunFailure(key, "Not an Android project")
+		m.setRunFailure(key, reasonNotAndroidProject)
 		return nil
 	}
 	if ok, reason := m.report.RunReady(); !ok {
@@ -528,26 +504,26 @@ func (m *Model) startRun() tea.Cmd {
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
-		m.setRunFailure(key, "Sync first to discover the project")
+		m.setRunFailure(key, reasonSyncFirst)
 		return nil
 	}
 	module, ok := m.selectedModule()
 	if !ok {
-		m.setRunFailure(key, "No Android application module")
+		m.setRunFailure(key, reasonNoAndroidAppModule)
 		return nil
 	}
 	if !module.TargetCapabilities(target).Run {
 		return nil
 	}
 	if target.Variant == "" {
-		m.setRunFailure(key, "No build variant discovered")
+		m.setRunFailure(key, reasonNoBuildVariant)
 		return nil
 	}
 	if m.runSel < 0 || m.runSel >= len(m.runTargets) {
 		if len(m.runItems) == 0 {
-			m.setRunFailure(key, "No device or AVD available")
+			m.setRunFailure(key, reasonNoDeviceOrAVDAvailable)
 		} else {
-			m.setRunFailure(key, "No device or AVD selected")
+			m.setRunFailure(key, reasonNoDeviceOrAVDSelected)
 		}
 		return nil
 	}
@@ -556,17 +532,17 @@ func (m *Model) startRun() tea.Cmd {
 		switch item.state {
 		case "device":
 		case "unauthorized":
-			m.setRunFailure(key, "Device unauthorized · accept the debugging prompt")
+			m.setRunFailure(key, reasonDeviceUnauthorized)
 			return nil
 		case "offline":
-			m.setRunFailure(key, "Device offline")
+			m.setRunFailure(key, reasonDeviceOffline)
 			return nil
 		default:
-			m.setRunFailure(key, "Device "+item.state)
+			m.setRunFailure(key, deviceStateReason(item.state))
 			return nil
 		}
 	} else if m.report.EmulatorPath == "" {
-		m.setRunFailure(key, "emulator: Install emulator")
+		m.setRunFailure(key, reasonEmulatorMissing)
 		return nil
 	}
 
@@ -587,7 +563,7 @@ func (m *Model) startRun() tea.Cmd {
 	m.outputScroll = 0
 	m.outputFollow = true
 	m.ensureRunMaps()
-	m.runStates[key] = &runState{status: actionRunning, stage: "Preparing"}
+	m.runStates[key] = &runState{status: actionRunning, stage: runStagePreparing}
 
 	options := run.Options{
 		Dir:          m.projectDir,
@@ -609,7 +585,7 @@ func (m *Model) startRun() tea.Cmd {
 func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "Not an Android project"})
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: reasonNotAndroidProject})
 		return nil
 	}
 	if ok, reason := m.report.DesktopReady(); !ok {
@@ -617,16 +593,16 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
-		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "Sync first to discover the project"})
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: reasonSyncFirst})
 		return nil
 	}
 	module, ok := m.selectedModule()
 	if !ok || !module.TargetCapabilities(target).Run || !module.HasDesktop() {
-		m.setDesktopState(key, &desktopState{status: actionFailure, summary: "No desktop target"})
+		m.setDesktopState(key, &desktopState{status: actionFailure, summary: reasonNoDesktopTarget})
 		return nil
 	}
 	if m.desktopRun != nil {
-		m.appendOutput("Desktop app is already running · esc to stop")
+		m.appendOutput(outputDesktopAlreadyRunning)
 		return nil
 	}
 	javaPath := "java"
@@ -652,7 +628,7 @@ func (m *Model) startDesktopRun(target project.Target) tea.Cmd {
 	m.outputMode = outputExpanded
 	m.outputScroll = 0
 	m.outputFollow = true
-	m.setDesktopState(key, &desktopState{status: actionRunning, stage: "Preparing"})
+	m.setDesktopState(key, &desktopState{status: actionRunning, stage: runStagePreparing})
 	options := run.DesktopOptions{
 		Dir:         m.projectDir,
 		GradlewPath: m.report.GradlewPath,
@@ -719,7 +695,7 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishDesktop(msg.key, run.Result{Err: errors.New("desktop app closed unexpectedly")})
+		m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopClosedUnexpectedly)})
 		return m, nil
 	}
 	switch msg.event.Kind {
@@ -740,13 +716,13 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 			m.cancelRequested = false
 			m.endTask()
 		}
-		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: "Running"})
+		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: runStageRunning})
 		return m, waitDesktopCmd(msg.key, msg.run)
 	case run.EventFinished:
 		if msg.event.Result != nil {
 			m.finishDesktop(msg.key, *msg.event.Result)
 		} else {
-			m.finishDesktop(msg.key, run.Result{Err: errors.New("desktop app finished without result")})
+			m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopFinishedWithoutResult)})
 		}
 		return m, nil
 	default:
@@ -774,8 +750,8 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	switch {
 	case res.Canceled:
 		state.status = actionCanceled
-		state.summary = "Stopped"
-		m.appendOutput("Stopped")
+		state.summary = runStoppedSummary
+		m.appendOutput(runStoppedSummary)
 	case res.Err != nil:
 		reason := res.Reason
 		if reason == "" {
@@ -790,7 +766,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	case res.ExitCode != 0 || res.Reason != "":
 		reason := res.Reason
 		if reason == "" {
-			reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+			reason = exitCodeReason(res.ExitCode)
 		}
 		state.status = actionFailure
 		state.summary = reason
@@ -798,7 +774,7 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	default:
 		state.status = actionSuccess
 		state.duration = res.Duration
-		state.summary = "Exited · " + shortDuration(res.Duration)
+		state.summary = desktopExitedSummary(res.Duration)
 	}
 	m.setDesktopState(key, state)
 	m.finishOutput(state.status == actionSuccess)
@@ -809,7 +785,7 @@ func (m *Model) stopDesktop() {
 		return
 	}
 	if state := m.desktopStates[m.desktopKey]; state != nil && state.status == actionRunning && !m.running {
-		state.stage = "Stopping"
+		state.stage = runStageStopping
 	}
 	m.desktopRun.Cancel()
 }
@@ -851,7 +827,7 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishRun(run.Result{Err: errors.New("run closed unexpectedly")})
+		m.finishRun(run.Result{Err: errors.New(errRunClosedUnexpectedly)})
 		cmd := m.refreshAfterRun()
 		return m, cmd
 	}
@@ -870,7 +846,7 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 		if msg.event.Result != nil {
 			m.finishRun(*msg.event.Result)
 		} else {
-			m.finishRun(run.Result{Err: errors.New("run finished without result")})
+			m.finishRun(run.Result{Err: errors.New(errRunFinishedWithoutResult)})
 		}
 		cmd := m.refreshAfterRun()
 		return m, cmd
@@ -899,8 +875,8 @@ func (m *Model) finishRun(res run.Result) {
 	switch {
 	case res.Canceled:
 		state.status = actionCanceled
-		state.summary = "Canceled"
-		m.appendOutput("Canceled")
+		state.summary = runCanceledSummary
+		m.appendOutput(runCanceledSummary)
 	case res.Err != nil:
 		reason := res.Reason
 		if reason == "" {
@@ -918,7 +894,7 @@ func (m *Model) finishRun(res run.Result) {
 			reason = res.Reason
 		}
 		if reason == "" {
-			reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+			reason = exitCodeReason(res.ExitCode)
 		}
 		state.status = actionFailure
 		state.summary = reason
@@ -926,7 +902,7 @@ func (m *Model) finishRun(res run.Result) {
 	default:
 		state.status = actionSuccess
 		state.duration = res.Duration
-		state.summary = "Launched · " + shortDuration(res.Duration)
+		state.summary = runSuccessSummary(res.Duration)
 	}
 	m.runStates[key] = state
 	m.finishOutput(state.status == actionSuccess)

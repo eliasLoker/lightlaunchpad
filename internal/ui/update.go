@@ -46,7 +46,7 @@ func (m *Model) cancelUpdate() {
 func (m *Model) copyUpdateCommand() tea.Cmd {
 	command := update.InstallCommand
 	m.revealOutput()
-	m.appendOutput("Update to v" + m.updateLatest + ":")
+	m.appendOutput(updateHeading(m.updateLatest))
 	m.appendOutput("  " + command)
 	return func() tea.Msg {
 		result, err := clipboard.Copy(command)
@@ -58,13 +58,13 @@ func (m Model) handleUpdateCopied(msg updateCopiedMsg) (tea.Model, tea.Cmd) {
 	m.revealOutput()
 	if msg.err == nil {
 		if msg.backend == clipboard.BackendTmux {
-			m.appendOutput("Copied update command to the tmux buffer (paste with prefix + ])")
+			m.appendOutput(updateCopiedTmux)
 		} else {
-			m.appendOutput("Copied update command to clipboard")
+			m.appendOutput(updateCopiedClipboard)
 		}
 		return m, nil
 	}
-	m.appendOutput("Clipboard tools unavailable; sent copy request to the terminal")
-	m.appendOutput("If pasting fails, copy the command from Output with l")
+	m.appendOutput(updateClipboardUnavailable)
+	m.appendOutput(updatePasteHint)
 	return m, tea.SetClipboard(update.InstallCommand)
 }

@@ -36,7 +36,7 @@ func (m *Model) startBuild() tea.Cmd {
 	target := m.selection
 	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setBuildFailure(key, "Not an Android project")
+		m.setBuildFailure(key, reasonNotAndroidProject)
 		return nil
 	}
 	if ok, reason := m.gradleReady(target.Platform); !ok {
@@ -44,19 +44,19 @@ func (m *Model) startBuild() tea.Cmd {
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
-		m.setBuildFailure(key, "Sync first to discover the project")
+		m.setBuildFailure(key, reasonSyncFirst)
 		return nil
 	}
 	module, ok := m.selectedModule()
 	if !ok {
-		m.setBuildFailure(key, "No Android application module")
+		m.setBuildFailure(key, reasonNoAndroidAppModule)
 		return nil
 	}
 	if !module.TargetCapabilities(target).Build {
 		return nil
 	}
 	if target.Platform == project.PlatformAndroid && target.Variant == "" {
-		m.setBuildFailure(key, "No build variant discovered")
+		m.setBuildFailure(key, reasonNoBuildVariant)
 		return nil
 	}
 
@@ -123,7 +123,7 @@ func (m Model) handleBuildEvent(msg buildEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishBuild(runner.Result{Err: fmt.Errorf("build closed unexpectedly")})
+		m.finishBuild(runner.Result{Err: fmt.Errorf(errBuildClosedUnexpectedly)})
 		return m, nil
 	}
 	switch msg.event.Kind {
@@ -158,8 +158,8 @@ func (m *Model) finishBuild(res runner.Result) {
 	switch {
 	case res.Canceled:
 		state.status = actionCanceled
-		state.summary = "Canceled"
-		m.appendOutput("Canceled")
+		state.summary = buildCanceledSummary
+		m.appendOutput(buildCanceledSummary)
 	case res.Err != nil:
 		state.status = actionFailure
 		state.summary = res.Err.Error()
@@ -168,7 +168,7 @@ func (m *Model) finishBuild(res runner.Result) {
 	case res.ExitCode != 0:
 		reason := failureReason(m.output)
 		if reason == "" {
-			reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+			reason = exitCodeReason(res.ExitCode)
 		}
 		state.status = actionFailure
 		state.summary = reason
@@ -176,7 +176,7 @@ func (m *Model) finishBuild(res runner.Result) {
 	default:
 		state.status = actionSuccess
 		state.duration = res.Duration
-		state.summary = "Built · " + shortDuration(res.Duration)
+		state.summary = buildSuccessSummary(res.Duration)
 	}
 	if m.buildStates == nil {
 		m.buildStates = map[targetKey]*buildState{}

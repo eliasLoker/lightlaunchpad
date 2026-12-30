@@ -35,22 +35,6 @@ func actionKey(a actionKind) string {
 	return ""
 }
 
-func actionShortLabel(a actionKind) string {
-	switch a {
-	case actionSync:
-		return "Sync"
-	case actionBuild:
-		return "Build"
-	case actionRun:
-		return "Run"
-	case actionStop:
-		return "Stop app"
-	case actionRefresh:
-		return "Refresh"
-	}
-	return "Action"
-}
-
 func (m Model) actionKinds() []actionKind {
 	if m.running && len(m.frozenActions) > 0 {
 		return append([]actionKind(nil), m.frozenActions...)
@@ -95,28 +79,9 @@ func (m Model) actionState(a actionKind) (actionStatus, string) {
 			return st.status, st.summary
 		}
 	case actionStop:
-		return actionRunning, "running"
+		return actionRunning, actionStopRunningSummary
 	}
 	return actionIdle, ""
-}
-
-func (m Model) actionSubtitle(a actionKind) string {
-	switch a {
-	case actionSync:
-		if len(m.projectModel.Modules) == 0 {
-			return "discover & resolve"
-		}
-		return "resolve deps"
-	case actionBuild:
-		return "assemble app"
-	case actionRun:
-		return "launch app"
-	case actionStop:
-		return "close app"
-	case actionRefresh:
-		return "re-resolve deps"
-	}
-	return ""
 }
 
 func (m Model) actionSpecFor(a actionKind) actionSpec {
@@ -352,69 +317,69 @@ func tileStatusStyle(kind textKind) lipgloss.Style {
 func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 	if spec.disabled {
 		if m.running {
-			return "locked", textMuted
+			return tileStatusLocked, textMuted
 		}
-		return "blocked", textMuted
+		return tileStatusBlocked, textMuted
 	}
 	if spec.action == actionStop {
-		return "● running", textWarning
+		return tileStatusStopRunning, textWarning
 	}
 	switch spec.status {
 	case actionRunning:
-		return "running…", textWarning
+		return tileStatusRunning, textWarning
 	case actionSuccess:
 		switch spec.action {
 		case actionSync:
-			return "✓ synced", textOK
+			return tileStatusSynced, textOK
 		case actionBuild:
-			return "✓ built", textOK
+			return tileStatusBuilt, textOK
 		case actionRun:
 			if m.selection.Platform == project.PlatformDesktop {
-				return "✓ exited", textOK
+				return tileStatusExited, textOK
 			}
-			return "✓ launched", textOK
+			return tileStatusLaunched, textOK
 		case actionRefresh:
-			return "✓ refreshed", textOK
+			return tileStatusRefreshed, textOK
 		}
-		return "✓ done", textOK
+		return tileStatusDone, textOK
 	case actionFailure:
-		return "✗ failed", textError
+		return tileStatusFailed, textError
 	case actionCanceled:
-		return "■ cancelled", textWarning
+		return tileStatusCancelled, textWarning
 	}
 	switch spec.action {
 	case actionSync:
 		if len(m.projectModel.Modules) == 0 {
-			return "● discover", textAccent
+			return tileStatusDiscover, textAccent
 		}
-		return "! needs sync", textWarning
+		return tileStatusNeedsSync, textWarning
 	case actionBuild:
-		return "○ not built", textMuted
+		return tileStatusNotBuilt, textMuted
 	case actionRun:
 		return m.runTileStatus()
 	case actionRefresh:
-		return "○ not refreshed", textMuted
+		return tileStatusNotRefreshed, textMuted
 	}
-	return "● ready", textAccent
+	return tileStatusReady, textAccent
 }
 
 func (m Model) runTileStatus() (string, textKind) {
 	if m.selection.Platform == project.PlatformDesktop {
 		if m.desktopRun != nil {
-			return "● running", textWarning
+			return tileStatusStopRunning, textWarning
 		}
-		return "● ready", textAccent
+		return tileStatusReady, textAccent
 	}
 	if item, ok := m.readyRunItem(); ok {
 		return "● " + runItemDisplayName(item), textAccent
 	}
 	if len(m.readyDeviceIndexes()) > 1 {
-		return "! choose device", textWarning
+		return tileStatusChooseDevice, textWarning
 	}
 	if len(m.runTargets) > 0 {
-		return "! no ready device", textWarning
+		return tileStatusNoReadyDevice, textWarning
 	}
-	return "✗ no device", textError
+	return tileStatusNoDevice, textError
 }
 
 func fillTile(text string, width int, base lipgloss.Style) string {
@@ -522,11 +487,11 @@ func compactButtonLabel(spec actionSpec) string {
 	base := strings.ToUpper(spec.label)
 	switch spec.action {
 	case actionRefresh:
-		base = "REFRESH DEPS"
+		base = compactRefreshLabel
 	case actionRun:
-		base = "RUN"
+		base = compactRunLabel
 	case actionStop:
-		return "STOP APP"
+		return compactStopLabel
 	}
 	if spec.disabled {
 		return base

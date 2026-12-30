@@ -13,8 +13,8 @@ func runItemDisplayName(item runItem) string {
 func (m Model) targetDrawerContent(cw int) ([]styledText, int, string) {
 	entries := m.targetDrawerEntries()
 	if len(entries) == 0 {
-		rows := []styledText{{text: "  No targets discovered yet", kind: textWarning}}
-		return rows, -1, "Targets"
+		rows := []styledText{{text: "  " + reasonNoTargets, kind: textWarning}}
+		return rows, -1, targetsTitle
 	}
 	cursor := clamp(m.targetCursor, 0, len(entries)-1)
 	rows := make([]styledText, 0, len(entries))
@@ -24,7 +24,7 @@ func (m Model) targetDrawerContent(cw int) ([]styledText, int, string) {
 		if entry.selectable {
 			label += " · " + m.targetSyncStatus(entry.target)
 		} else {
-			label += " · not launchable"
+			label += notLaunchableSuffix
 		}
 		prefix := "    "
 		if i == cursor {
@@ -45,7 +45,7 @@ func (m Model) targetDrawerContent(cw int) ([]styledText, int, string) {
 		}
 		rows = append(rows, styledText{text: prefix + mark + label, kind: kind})
 	}
-	return rows, cursor, "Targets"
+	return rows, cursor, targetsTitle
 }
 
 func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
@@ -53,8 +53,8 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 	cursorRow := -1
 	if len(m.runTargets) == 0 {
 		rows = append(rows,
-			styledText{text: "  No devices or AVDs", kind: textWarning},
-			styledText{text: "  Connect a device or start an emulator, then press R to refresh", kind: textMuted},
+			styledText{text: "  " + noDevicesOrAVDs, kind: textWarning},
+			styledText{text: "  " + connectDeviceHint, kind: textMuted},
 		)
 	}
 	cursor := 0
@@ -73,7 +73,7 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 		kind := textNormal
 		if item.kind == runItemAVD {
 			icon = "◌"
-			line = prefix + icon + " " + runItemDisplayName(item) + " (AVD) · stopped · enter starts it"
+			line = prefix + icon + " " + runAVDStoppedHint(runItemDisplayName(item))
 			kind = textMuted
 		} else {
 			switch item.state {
@@ -82,7 +82,7 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 				line = prefix + icon + " " + m.runItemLabel(item)
 				kind = textOK
 				if selected {
-					line += " · selected"
+					line += deviceSelectedSuffix
 				}
 			case "unauthorized":
 				icon = "!"
@@ -108,5 +108,5 @@ func (m Model) deviceDrawerContent(cw int) ([]styledText, int, string) {
 		wrapped := wrapStyledLine("  ! "+sanitizeText(m.deviceNotice), max(cw, 4), "", textWarning)
 		rows = append(rows, wrapped...)
 	}
-	return rows, cursorRow, "Devices"
+	return rows, cursorRow, deviceDrawerTitle
 }

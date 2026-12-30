@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -147,11 +146,11 @@ func cancelBuildCmd(run *build.Run) tea.Cmd {
 func actionName(p panel) string {
 	switch p {
 	case panelSync:
-		return "Sync"
+		return actionSyncName
 	case panelBuild:
-		return "Build"
+		return actionBuildName
 	case panelRun:
-		return "Run"
+		return actionRunName
 	}
 	return ""
 }
@@ -240,7 +239,7 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 	target := m.selection
 	key := keyForSelection(target)
 	if !m.report.IsProject {
-		m.setTargetFailure(key, "Not an Android project", refreshDependencies)
+		m.setTargetFailure(key, reasonNotAndroidProject, refreshDependencies)
 		return nil
 	}
 	if ok, reason := m.gradleReadyForTarget(target); !ok {
@@ -454,8 +453,8 @@ func (m *Model) finishSync(res sync.Result) {
 	switch {
 	case res.Canceled:
 		state.status = actionCanceled
-		state.summary = "Canceled"
-		m.appendOutput("Canceled")
+		state.summary = syncCanceledSummary
+		m.appendOutput(syncCanceledSummary)
 	case res.Err != nil:
 		reason := res.Reason
 		if reason == "" {
@@ -468,9 +467,9 @@ func (m *Model) finishSync(res sync.Result) {
 		reason := res.Reason
 		if reason == "" {
 			if res.ExitCode != 0 {
-				reason = fmt.Sprintf("Exit code %d", res.ExitCode)
+				reason = exitCodeReason(res.ExitCode)
 			} else {
-				reason = "Sync failed"
+				reason = syncFailedReason
 			}
 		}
 		state.status = actionFailure
@@ -478,9 +477,9 @@ func (m *Model) finishSync(res sync.Result) {
 	default:
 		state.status = actionSuccess
 		state.duration = res.Duration
-		state.summary = "Synced · " + shortDuration(res.Duration)
+		state.summary = syncSuccessSummary(res.Duration)
 		if refreshed {
-			state.summary = "Dependencies refreshed · " + shortDuration(res.Duration)
+			state.summary = syncRefreshedSummary(res.Duration)
 		}
 	}
 	if m.targetStates == nil {
@@ -548,7 +547,7 @@ func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishSync(sync.Result{Err: errors.New("sync closed unexpectedly")})
+		m.finishSync(sync.Result{Err: errors.New(errSyncClosedUnexpectedly)})
 		return m, nil
 	}
 	switch msg.event.Kind {
@@ -568,7 +567,7 @@ func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
 		if msg.event.Result != nil {
 			m.finishSync(*msg.event.Result)
 		} else {
-			m.finishSync(sync.Result{Err: errors.New("sync finished without result")})
+			m.finishSync(sync.Result{Err: errors.New(errSyncFinishedNoResult)})
 		}
 		return m, nil
 	default:

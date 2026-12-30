@@ -19,35 +19,35 @@ func (m Model) footerHints() []hint {
 	hints := []hint{}
 	addUpdate := func() {
 		if m.updateLatest != "" {
-			hints = append(hints, hint{key: "u", label: "copy update", priority: 1})
+			hints = append(hints, hint{key: "u", label: hintCopyUpdate, priority: 1})
 		}
 	}
 	addLog := func() {
 		if m.hasOutput() {
-			hints = append(hints, hint{key: "l", label: "log", priority: 1})
+			hints = append(hints, hint{key: "l", label: hintLog, priority: 1})
 		}
 	}
 	addQuit := func() {
-		hints = append(hints, hint{key: "q", label: "quit", priority: 2})
+		hints = append(hints, hint{key: "q", label: hintQuit, priority: 2})
 	}
 
 	if m.running {
 		addLog()
 		hints = append(hints,
-			hint{key: "esc", label: "cancel", priority: 1},
-			hint{key: "↑↓", label: "scroll", priority: 3},
-			hint{key: "pgup pgdn", label: "page", priority: 4},
+			hint{key: "esc", label: hintCancel, priority: 1},
+			hint{key: "↑↓", label: hintScroll, priority: 3},
+			hint{key: "pgup pgdn", label: hintPage, priority: 4},
 		)
 		return hints
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {
 		addUpdate()
 		hints = append(hints,
-			hint{key: "esc", label: "close", priority: 1},
-			hint{key: "l", label: "toggle", priority: 2},
-			hint{key: "↑↓", label: "scroll", priority: 2},
-			hint{key: "pgup pgdn", label: "page", priority: 3},
-			hint{key: "home end", label: "top / tail", priority: 4},
+			hint{key: "esc", label: hintClose, priority: 1},
+			hint{key: "l", label: hintToggle, priority: 2},
+			hint{key: "↑↓", label: hintScroll, priority: 2},
+			hint{key: "pgup pgdn", label: hintPage, priority: 3},
+			hint{key: "home end", label: hintTopTail, priority: 4},
 		)
 		addQuit()
 		return hints
@@ -55,29 +55,29 @@ func (m Model) footerHints() []hint {
 	if m.drawer != drawerNone {
 		addUpdate()
 		addLog()
-		hints = append(hints, hint{key: "esc", label: "close", priority: 1})
+		hints = append(hints, hint{key: "esc", label: hintClose, priority: 1})
 		switch m.drawer {
 		case drawerTarget:
 			if len(m.targetDrawerEntries()) > 0 {
 				hints = append(hints,
-					hint{key: "↑↓", label: "select", priority: 1},
-					hint{key: "enter", label: "choose target", priority: 2},
+					hint{key: "↑↓", label: hintSelect, priority: 1},
+					hint{key: "enter", label: hintChooseTarget, priority: 2},
 				)
 			}
 		case drawerDevice:
 			if len(m.runTargets) > 0 {
 				hints = append(hints,
-					hint{key: "↑↓", label: "select", priority: 1},
-					hint{key: "enter", label: "open", priority: 2},
+					hint{key: "↑↓", label: hintSelect, priority: 1},
+					hint{key: "enter", label: hintOpen, priority: 2},
 				)
 			}
-			hints = append(hints, hint{key: "R", label: "refresh", priority: 2})
+			hints = append(hints, hint{key: "R", label: hintRefresh, priority: 2})
 		case drawerEnvironment:
 			hints = append(hints,
-				hint{key: "↑↓", label: "scroll", priority: 1},
-				hint{key: "R", label: "recheck", priority: 2},
-				hint{key: "pgup pgdn", label: "page", priority: 3},
-				hint{key: "home end", label: "top / tail", priority: 4},
+				hint{key: "↑↓", label: hintScroll, priority: 1},
+				hint{key: "R", label: hintRecheck, priority: 2},
+				hint{key: "pgup pgdn", label: hintPage, priority: 3},
+				hint{key: "home end", label: hintTopTail, priority: 4},
 			)
 		}
 		addQuit()
@@ -85,11 +85,11 @@ func (m Model) footerHints() []hint {
 	}
 
 	if !m.projectModel.TargetValid(m.selection) {
-		hints = append(hints, hint{key: "s", label: "sync", priority: 2})
+		hints = append(hints, hint{key: "s", label: hintSync, priority: 2})
 		if len(m.projectModel.Modules) > 0 {
-			hints = append(hints, hint{key: "t", label: "targets", priority: 3})
+			hints = append(hints, hint{key: "t", label: hintTargets, priority: 3})
 		}
-		hints = append(hints, hint{key: "e", label: "env", priority: 3})
+		hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
 		addUpdate()
 		addLog()
 		addQuit()
@@ -99,19 +99,19 @@ func (m Model) footerHints() []hint {
 	target := m.selection
 	desktopRunning := target.Platform == project.PlatformDesktop && m.desktopRun != nil && !m.running
 	hints = append(hints,
-		hint{key: "s", label: "sync", priority: 4},
-		hint{key: "b", label: "build", priority: 4},
+		hint{key: "s", label: hintSync, priority: 4},
+		hint{key: "b", label: hintBuild, priority: 4},
 	)
 	if desktopRunning {
-		hints = append(hints, hint{key: "esc", label: "stop app", priority: 1})
+		hints = append(hints, hint{key: "esc", label: hintStopApp, priority: 1})
 	} else {
-		hints = append(hints, hint{key: "r", label: "run", priority: 4})
+		hints = append(hints, hint{key: "r", label: hintRun, priority: 4})
 	}
-	hints = append(hints, hint{key: "t", label: "target", priority: 3})
+	hints = append(hints, hint{key: "t", label: hintTarget, priority: 3})
 	if target.Platform == project.PlatformAndroid {
-		hints = append(hints, hint{key: "R", label: "device", priority: 3})
+		hints = append(hints, hint{key: "R", label: hintDevice, priority: 3})
 	}
-	hints = append(hints, hint{key: "e", label: "env", priority: 3})
+	hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
 	addUpdate()
 	addLog()
 	addQuit()

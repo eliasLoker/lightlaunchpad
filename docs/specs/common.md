@@ -110,8 +110,8 @@ Output region and footer:
 - **Readiness** — a compact telemetry strip under the action bar, for example
   `● SYNC synced 1.5s   ● BUILD 12s   ● RUN Pixel 8`. Markers are `●` for ready
   or successful, `!` for needed or warning, `✗` for blocked or failed and `■`
-  for cancelled. Before discovery it states `● SYNC ready · discovers modules
-  and targets`, `Checking environment…`, the missing requirement and its fix, or
+  for cancelled. Before discovery it states `● Initial sync needed · press s or
+  click SYNC to analyze the project & find targets`, `Checking environment…`, the missing requirement and its fix, or
   that no launchable targets were discovered. While a task runs it shows the
   spinner, action tag, current stage and elapsed time (Sync and Refresh show
   their current phase, Run its stage, Build only the tag and elapsed time).

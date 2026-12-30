@@ -35,23 +35,6 @@ const (
 	actionStop
 )
 
-func (a actionKind) title() string {
-	switch a {
-	case actionSync:
-		return "Sync"
-	case actionRefresh:
-		return "Refresh dependencies"
-	case actionBuild:
-		return "Build"
-	case actionRun:
-		return "Run"
-	case actionStop:
-		return "Stop app"
-	default:
-		return "Action"
-	}
-}
-
 type blocker struct {
 	action actionKind
 	title  string
@@ -185,40 +168,40 @@ func (m Model) actionAvailability(a actionKind) (bool, blocker) {
 		return false, blocker{action: a, title: title, reason: reason, fix: fix}
 	}
 	if !m.envChecked {
-		return block(a.title()+" unavailable", "Environment check is still running", "Wait a moment or open Environment (e) to check")
+		return block(actionUnavailableTitle(a), reasonEnvCheckRunning, fixEnvCheckRunning)
 	}
 	if !m.report.IsProject {
-		return block(a.title()+" blocked", "Not an Android project", "Run from the project root containing settings.gradle or settings.gradle.kts")
+		return block(actionBlockedTitle(a), reasonNotAndroidProject, fixAndroidProject)
 	}
 	if a == actionSync {
 		if ok, reason := m.gradleReadyForTarget(m.selection); !ok {
-			return block("Sync blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
+			return block(actionBlockedTitle(actionSync), reason, fixOpenEnvironment)
 		}
 		return true, blocker{}
 	}
 	if len(m.projectModel.Modules) == 0 {
-		return block(a.title()+" unavailable", "Sync must discover the project first", "Run Sync (s) to discover modules and targets")
+		return block(actionUnavailableTitle(a), reasonSyncMustDiscover, fixDiscoverTargets)
 	}
 	if !m.projectModel.TargetValid(m.selection) {
-		return block(a.title()+" unavailable", "No launchable target is selected", "Choose a target with t, or add a launchable module and Sync again")
+		return block(actionUnavailableTitle(a), reasonNoLaunchableTarget, fixChooseTarget)
 	}
 	switch a {
 	case actionRefresh, actionBuild:
 		if ok, reason := m.gradleReady(m.selection.Platform); !ok {
-			return block(a.title()+" blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
+			return block(actionBlockedTitle(a), reason, fixOpenEnvironment)
 		}
 	case actionRun:
 		if m.selection.Platform == project.PlatformDesktop {
 			if ok, reason := m.report.DesktopReady(); !ok {
-				return block("Run blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
+				return block(actionBlockedTitle(actionRun), reason, fixOpenEnvironment)
 			}
 		} else if ok, reason := m.report.RunReady(); !ok {
-			return block("Run blocked", reason, "Open Environment (e), resolve the requirement, then recheck with R")
+			return block(actionBlockedTitle(actionRun), reason, fixOpenEnvironment)
 		}
 	}
 	if a == actionRun {
 		if m.selection.Platform == project.PlatformDesktop && m.desktopRun != nil {
-			return block("Run unavailable", "Desktop app is already running", "Press esc to stop the running app before starting another session")
+			return block(actionUnavailableTitle(actionRun), reasonDesktopAlreadyRunning, fixStopDesktopRun)
 		}
 	}
 	return true, blocker{}
@@ -268,7 +251,7 @@ func (m *Model) pressRun() tea.Cmd {
 	m.blocker = nil
 	cmd := m.openDeviceDrawer()
 	if m.drawer == drawerDevice && len(ready) == 0 {
-		m.deviceNotice = "No ready device — start an AVD or connect a device"
+		m.deviceNotice = deviceNoticeNoReady
 	}
 	return cmd
 }

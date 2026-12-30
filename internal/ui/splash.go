@@ -168,15 +168,15 @@ func splashMeta(w, frame int) string {
 	}
 
 	label := version.Label()
-	plain := label + "  ·  Sync · Build · Run"
+	plain := label + "  ·  " + actionSyncName + " · " + actionBuildName + " · " + actionRunName
 	if lipgloss.Width(plain) > w {
 		return textStyle.Render(label)
 	}
 	return textStyle.Render(label) +
 		DimText.Render("  ·  ") +
-		textStyle.Render("Sync") +
+		textStyle.Render(actionSyncName) +
 		DimText.Render(" · ") +
-		textStyle.Render("Build") +
+		textStyle.Render(actionBuildName) +
 		DimText.Render(" · ") +
-		textStyle.Render("Run")
+		textStyle.Render(actionRunName)
 }

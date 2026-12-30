@@ -11,25 +11,25 @@ const deviceDrawerPage = 4
 func (m *Model) openDeviceDrawer() tea.Cmd {
 	if !m.envChecked {
 		m.setBlocker(blocker{
-			title:  "Device selection unavailable",
-			reason: "Environment check is still running",
-			fix:    "Wait a moment or open Environment (e) to check",
+			title:  deviceSelectionUnavailableTitle,
+			reason: reasonEnvCheckRunning,
+			fix:    fixEnvCheckRunning,
 		})
 		return nil
 	}
 	if len(m.projectModel.Modules) == 0 {
 		m.setBlocker(blocker{
-			title:  "Device selection unavailable",
-			reason: "No targets discovered yet",
-			fix:    "Run Sync (s) to discover the project first",
+			title:  deviceSelectionUnavailableTitle,
+			reason: reasonNoTargets,
+			fix:    fixDiscoverProject,
 		})
 		return nil
 	}
 	if !m.projectModel.TargetValid(m.selection) {
 		m.setBlocker(blocker{
-			title:  "Device selection unavailable",
-			reason: "No launchable target is selected",
-			fix:    "Choose a target with t, or add a launchable module and Sync again",
+			title:  deviceSelectionUnavailableTitle,
+			reason: reasonNoLaunchableTarget,
+			fix:    fixChooseTarget,
 		})
 		return nil
 	}
@@ -92,11 +92,11 @@ func (m *Model) confirmDeviceDrawer() tea.Cmd {
 		m.closeDrawer()
 		m.blocker = nil
 	case "unauthorized":
-		m.deviceNotice = "Unauthorized — accept the USB debugging prompt on the device"
+		m.deviceNotice = deviceNoticeUnauthorized
 	case "offline":
-		m.deviceNotice = "Offline — restart the emulator, then press R to refresh"
+		m.deviceNotice = deviceNoticeOffline
 	default:
-		m.deviceNotice = "Device " + item.state + " — cannot launch"
+		m.deviceNotice = deviceCannotLaunchNotice(item.state)
 	}
 	return nil
 }

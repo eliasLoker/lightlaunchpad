@@ -47,7 +47,8 @@ deferred work lives in [backlog.md](backlog.md).
   and its launchable targets; selection rules live below.
 - Before the first successful discovery the target is provisional: module
   `app`, `Android` platform, variant `Debug`. The action bar shows only Sync and
-  readiness explains that Sync will discover modules and targets.
+  readiness explains that an initial sync is needed to analyze the project and
+  find modules and targets.
 - After discovery the previous selection is kept when the target still exists.
   Otherwise prefer `app` when it is launchable, then the only launchable module,
   then the first launchable module by path. For a module's target prefer the

@@ -77,11 +77,3 @@ func (m Model) outputBlock(cw, blockH int) (screenRow, []screenRow, int) {
 	}
 	return div, content, viewport
 }
-
-func (m Model) outputLabel() string {
-	label := "Output"
-	if m.outputMode == outputFullscreen {
-		label += " · full-screen"
-	}
-	return label
-}

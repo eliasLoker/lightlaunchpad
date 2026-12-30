@@ -3,21 +3,7 @@ package ui
 import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"lightlaunchpad/internal/project"
 )
-
-func (m Model) envLabel() string {
-	label := "Environment"
-	if m.projectModel.TargetValid(m.selection) {
-		if m.selection.Platform == project.PlatformDesktop {
-			label += " · Desktop"
-		} else {
-			label += " · Android"
-		}
-	}
-	return label
-}
 
 func (m Model) environmentRows(cw int) []styledText {
 	indent := "  "
@@ -30,12 +16,12 @@ func (m Model) environmentRows(cw int) []styledText {
 		out = append(out, wrapStyledLine(sanitizeText(text), width, indent, kind)...)
 	}
 	if !m.envChecked {
-		add("Not checked yet", textMuted)
+		add(environmentNotChecked, textMuted)
 		return out
 	}
 	r := m.report
 	if !r.IsProject {
-		add("✗ Not an Android project", textError)
+		add(environmentNotAndroidProj, textError)
 	}
 	checks := r.GradleChecks()
 	if platform, ok := m.selectedPlatform(); ok {
@@ -57,7 +43,7 @@ func (m Model) environmentRows(cw int) []styledText {
 		}
 		add(mark+" "+text, kind)
 		if !check.OK && check.Hint != "" {
-			add("Fix: "+check.Hint, textMuted)
+			add(fixLabelPrefix+check.Hint, textMuted)
 		}
 	}
 	return out

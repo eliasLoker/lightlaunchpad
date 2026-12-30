@@ -46,19 +46,19 @@ func (m Model) targetSyncStatus(target project.Target) string {
 	if state := m.targetStates[key]; state != nil {
 		switch state.status {
 		case actionRunning:
-			return "Running…"
+			return targetSyncRunningSummary
 		case actionSuccess:
-			return "Synced"
+			return targetSyncSyncedSummary
 		case actionFailure:
-			return "Failed"
+			return targetSyncFailedSummary
 		case actionCanceled:
-			return "Canceled"
+			return targetSyncCanceledSummary
 		}
 	}
 	if refresh := m.refreshStates[key]; refresh != nil && refresh.status == actionSuccess {
-		return "Refreshed"
+		return targetSyncRefreshedSummary
 	}
-	return "Sync needed"
+	return targetSyncNeededSummary
 }
 
 func (m Model) targetDrawerEntries() []targetDrawerEntry {
@@ -104,9 +104,9 @@ func (m *Model) openTargetDrawer() {
 	entries := m.targetDrawerEntries()
 	if len(entries) == 0 {
 		m.setBlocker(blocker{
-			title:  "Target selection unavailable",
-			reason: "No targets discovered yet",
-			fix:    "Run Sync (s) to discover modules and targets",
+			title:  targetSelectionUnavailableTitle,
+			reason: reasonNoTargets,
+			fix:    fixDiscoverTargets,
 		})
 		return
 	}
