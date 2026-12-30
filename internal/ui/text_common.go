@@ -13,6 +13,7 @@ const (
 	actionBuildName    = "Build"
 	actionRunName      = "Run"
 	actionStopName     = "Stop app"
+	actionCLIToolsName = "CLI tools"
 	actionDefaultName  = "Action"
 
 	reasonNotAndroidProject  = "Not an Android project"
@@ -53,6 +54,8 @@ func (a actionKind) title() string {
 		return actionRunName
 	case actionStop:
 		return actionStopName
+	case actionCLITools:
+		return actionCLIToolsName
 	default:
 		return actionDefaultName
 	}
@@ -70,6 +73,8 @@ func actionShortLabel(a actionKind) string {
 		return actionStopName
 	case actionRefresh:
 		return actionRefreshName
+	case actionCLITools:
+		return actionCLIToolsName
 	}
 	return actionDefaultName
 }

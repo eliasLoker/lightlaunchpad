@@ -17,7 +17,8 @@ Rules:
 - Previews are discovered and rendered only by the `android` CLI; the app does
   not parse Kotlin files itself.
 - No bulk rendering: only the selected preview is rendered.
-- Project files are never modified. Generated PNGs live outside the project.
+- Project files are never modified. Generated PNGs live outside the project
+  and remain available for reopening after they are rendered.
 - The CLI check is optional and never blocks Sync, Build or Run.
 
 ## Product flow
@@ -78,10 +79,10 @@ The list is a three-level hierarchy `module -> file -> preview`:
 ```
 :app
   HomeScreen.kt
-    HomeScreenPreview
+    HomeScreenPreview              ✓ generated
     HomeScreenDarkPreview
   ProfileScreen.kt
-    ProfilePreview
+    ProfilePreview                 ✓ generated
 
 :feature-profile
   ProfileScreen.kt
@@ -96,8 +97,17 @@ The list is a three-level hierarchy `module -> file -> preview`:
   error under the module header.
 - A preview is identified by module, variant, file and fully qualified preview
   name; duplicate file or preview names in different modules do not collide.
-- Footer: `up/down` select, `enter` render and open, `R` rescan, `esc` back to
-  CLI tools, `l` log.
+- A preview with a PNG already present in the cache shows a `✓ generated`
+  marker. Generated state is checked when the list is built and after `R`.
+- Cached images are not shown as separate entries: they appear on their preview
+  rows, and stale files that no longer match a discovered preview are ignored
+  in v1.
+- Footer: `up/down` select, `enter` render and open, `o` open generated,
+  `R` rescan, `esc` back to CLI tools, `l` log. On a generated row the render
+  hint reads `enter regenerate`.
+- `o` opens the cached PNG for the selected preview without running the CLI.
+  If the preview has no generated PNG, the status line explains that and
+  points to `enter`; an opener failure shows the reason on the list.
 - `R` restarts discovery, discards the current results and resets the cursor
   to the first preview when the new list is ready.
 - `esc` returns to the CLI tools screen.
@@ -110,9 +120,15 @@ The list is a three-level hierarchy `module -> file -> preview`:
 - Rendering is a normal task with a spinner and streamed output; `esc`
   cancels it and stays on the preview list. Only one task runs at a time under
   the common execution rules.
-- Every `enter` renders the preview fresh; there is no cross-run cache in v1.
-  The PNG is written to an app cache or temp directory outside the project and
-  overwritten on the next render of the same preview.
+- Every `enter` renders the preview fresh; cached images are never used to skip
+  rendering. The PNG is written to the preview cache outside the project and
+  overwritten at the same path on the next render of the same preview. A
+  separate regenerate action is not needed: on a generated row `enter` is
+  regenerate and open. The old file is not deleted before rendering, so a
+  failed render leaves the previous image intact.
+- `o` on a generated preview opens its cached PNG without rendering. After a
+  successful render the row switches to `✓ generated` and its footer hint
+  changes to `enter regenerate`.
 - On success the PNG is opened in the system viewer (`open` on macOS,
   `xdg-open` on Linux, the default opener on Windows). Opening is detached
   from the TUI process and does not block it.
@@ -139,8 +155,17 @@ The list is a three-level hierarchy `module -> file -> preview`:
   process-group cancellation, one task at a time, Output lifecycle).
 - The list screen keeps per-module scan results and per-preview render state;
   navigation and selection are preserved across the render task.
-- Output directories are created under the user cache/temp directory, never
-  inside the project root.
+- Preview cache root is `os.UserCacheDir()/lightlaunchpad/previews/`, with a
+  fallback to `os.TempDir()` when the user cache directory is unavailable.
+- Each preview gets its own directory keyed by a hash of project directory,
+  module, variant, relative file path and FQN, so identical preview or file
+  names in different modules or projects do not collide and paths stay safe
+  with spaces or special characters.
+- The cache path is never inside the project root. If a resolved cache path
+  would fall under the project directory, rendering uses the temporary fallback
+  directory instead.
+- Generated state is per preview and is derived from the cache file on list
+  build or rescan; the cache is not used as a render-skip cache.
 
 ## Spikes
 
@@ -171,7 +196,7 @@ output and waits for the spikes after the Android CLI is installed.
 
 | ID | Status | Task |
 |----|--------|------|
-| 1.1 | Ready | Add `internal/androidcli` detection for the missing-CLI state: look up `android` on `PATH` and return a not-found result when absent, without executing it |
+| 1.1 | Done | Add `internal/androidcli` detection for the missing-CLI state: look up `android` on `PATH` and return a not-found result when absent, without executing it |
 | 1.2 | Blocked | Read `android --version` and classify supported and unsupported versions. Waits for S1 |
 | 1.3 | Blocked | Implement `preview list` invocation per module and parse results into module, variant, file and FQN preview records. Waits for S1 and S2 |
 | 1.4 | Blocked | Support app and library Android modules from the project model with the default variant; cover empty and partial-failure results. Waits for S1 and S2 |
@@ -181,10 +206,10 @@ output and waits for the spikes after the Android CLI is installed.
 
 | ID | Status | Task |
 |----|--------|------|
-| 2.1 | Ready | Add the optional CLI check and per-OS install hints for the missing-CLI state, excluding it from required readiness checks |
-| 2.2 | Ready | Add the `CLI tools` dashboard tile after Sync for projects with Android modules, with key `c` and footer hint |
-| 2.3 | Ready | Implement the CLI tools screen for the not-found state: missing status, disabled `Screenshots` entry with reason, per-OS install hint and docs link, `R` recheck and `esc` back |
-| 2.4 | Ready | Add screen navigation state, key handling, footer hints, strings and styles; cover the missing-CLI slice with unit/UI tests using a fake environment |
+| 2.1 | Done | Add the optional CLI check and per-OS install hints for the missing-CLI state, excluding it from required readiness checks |
+| 2.2 | Done | Add the `CLI tools` dashboard tile after Sync for projects with Android modules, with key `c` and footer hint |
+| 2.3 | Done | Implement the CLI tools screen for the not-found state: missing status, disabled `Screenshots` entry with reason, per-OS install hint and docs link, `R` recheck and `esc` back |
+| 2.4 | Done | Add screen navigation state, key handling, footer hints, strings and styles; cover the missing-CLI slice with unit/UI tests using a fake environment |
 | 2.5 | Blocked | Add the found and unsupported states: path, version, enabled `Screenshots` entry, unsupported reason and per-OS upgrade hint. Waits for S1 |
 
 ### Preview list
@@ -204,6 +229,8 @@ output and waits for the spikes after the Android CLI is installed.
 | 4.2 | Blocked | Write PNGs outside the project and open them with the OS viewer on success; report opener failures. Waits for S1 and S3 |
 | 4.3 | Blocked | Preserve list selection and scroll after render, show status/errors and keep `esc` cancel on the list. Waits for S1 and S2 |
 | 4.4 | Blocked | Cover render success, failure, cancellation and opener errors with unit/UI tests. Waits for S1 and S3 |
+| 4.5 | Blocked | Implement preview cache paths under the user cache with temp fallback and project-root guard; detect generated files on list build and rescan. Waits for S1 and S3 |
+| 4.6 | Blocked | Show `✓ generated`, add `o open` for cached PNGs without render, update the `enter regenerate` hint and cover missing/opener failures with unit/UI tests. Waits for 4.2 and 4.5 |
 
 ### Verification and docs
 
@@ -211,7 +238,7 @@ output and waits for the spikes after the Android CLI is installed.
 |----|--------|------|
 | 5.1 | Blocked | Verify the full flow manually in a real terminal on Android-only, multi-module and mixed Compose Multiplatform projects. Waits for S1 and S2 |
 | 5.2 | Ready | Update [common.md](common.md), [roadmap.md](roadmap.md), [backlog.md](backlog.md) and the README as needed |
-| 5.3 | Ready | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
+| 5.3 | Done | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
 
 ## Acceptance
 
@@ -227,6 +254,8 @@ output and waits for the spikes after the Android CLI is installed.
   selectable and duplicate names across modules stay distinct.
 - `enter` renders only the selected preview, opens the PNG in the system
   viewer, and returns to the same list position with the selection preserved.
+- A generated preview shows `✓ generated`; `o` reopens its cached PNG without
+  rendering, and `enter` re-renders and overwrites the same file.
 - Rendering can be cancelled without leaving the list; failures show a reason
   and full log via `l`.
 - No preview PNGs, CLI files or other artifacts are written inside the user's

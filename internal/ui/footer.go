@@ -90,6 +90,9 @@ func (m Model) footerHints() []hint {
 			hints = append(hints, hint{key: "t", label: hintTargets, priority: 3})
 		}
 		hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
+		if m.showCLIToolsTile() {
+			hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})
+		}
 		addUpdate()
 		addLog()
 		addQuit()
@@ -112,6 +115,9 @@ func (m Model) footerHints() []hint {
 		hints = append(hints, hint{key: "R", label: hintDevice, priority: 3})
 	}
 	hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
+	if m.showCLIToolsTile() {
+		hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})
+	}
 	addUpdate()
 	addLog()
 	addQuit()

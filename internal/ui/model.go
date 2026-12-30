@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"lightlaunchpad/internal/android"
+	"lightlaunchpad/internal/androidcli"
 	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
@@ -22,6 +23,13 @@ type phase int
 const (
 	phaseSplash phase = iota
 	phaseDashboard
+)
+
+type pageKind int
+
+const (
+	pageDashboard pageKind = iota
+	pageCLITools
 )
 
 type panel int
@@ -42,9 +50,14 @@ type Model struct {
 	homeDir    string
 
 	phase       phase
+	page        pageKind
 	splashFrame int
 	drawer      drawerKind
 	blocker     *blocker
+
+	cliChecked bool
+	cliReport  androidcli.Report
+	detectCLI  func() androidcli.Report
 
 	runItems     []string
 	runTargets   []runItem
@@ -177,6 +190,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.phase = phaseDashboard
 	case envMsg:
 		return m.handleEnv(msg)
+	case cliMsg:
+		m.cliReport = msg.report
+		m.cliChecked = true
 	case updateAvailableMsg:
 		if msg.latest != "" {
 			m.updateLatest = msg.latest
@@ -279,6 +295,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.copyUpdateCommand()
 	}
 
+	if m.page == pageCLITools {
+		return m, m.handleCLIKey(key)
+	}
+
 	if key == "esc" {
 		m.handleEscape()
 		return m, nil
@@ -307,6 +327,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.pressAction(actionRun)
 	case "d":
 		return m, m.pressAction(actionRefresh)
+	case "c":
+		if m.showCLIToolsTile() {
+			return m, m.pressAction(actionCLITools)
+		}
 	case "t":
 		m.toggleTargetDrawer()
 	case "R":
@@ -401,9 +425,12 @@ func (m Model) View() tea.View {
 	w, h := m.screenSize()
 
 	var content string
-	if m.phase == phaseSplash {
+	switch {
+	case m.phase == phaseSplash:
 		content = renderSplash(w, h, m.splashFrame)
-	} else {
+	case m.page == pageCLITools:
+		content = m.renderCLITools(w, h)
+	default:
 		content = m.renderDashboard(w, h)
 	}
 

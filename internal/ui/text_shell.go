@@ -37,6 +37,8 @@ const (
 	hintRun          = "run"
 	hintTarget       = "target"
 	hintDevice       = "device"
+	hintCLITools     = "CLI tools"
+	hintBack         = "back"
 	hintWiden        = "widen"
 	hintWidenArrow   = "↔"
 
@@ -46,6 +48,7 @@ const (
 	actionSubtitleRun          = "launch app"
 	actionSubtitleStop         = "close app"
 	actionSubtitleRefresh      = "re-resolve deps"
+	actionSubtitleCLITools     = "previews"
 
 	actionStopRunningSummary = "running"
 
@@ -69,6 +72,9 @@ const (
 	tileStatusChooseDevice  = "! choose device"
 	tileStatusNoReadyDevice = "! no ready device"
 	tileStatusNoDevice      = "✗ no device"
+	tileStatusCLINotChecked = "○ not checked"
+	tileStatusCLIFound      = "✓ found"
+	tileStatusCLIMissing    = "✗ not found"
 
 	compactRefreshLabel = "REFRESH DEPS"
 	compactRunLabel     = "RUN"
@@ -150,6 +156,8 @@ func (m Model) actionSubtitle(a actionKind) string {
 		return actionSubtitleStop
 	case actionRefresh:
 		return actionSubtitleRefresh
+	case actionCLITools:
+		return actionSubtitleCLITools
 	}
 	return ""
 }

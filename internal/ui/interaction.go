@@ -33,6 +33,7 @@ const (
 	actionBuild
 	actionRun
 	actionStop
+	actionCLITools
 )
 
 type blocker struct {
@@ -161,7 +162,7 @@ func (m *Model) handleDrawerKey(key string) tea.Cmd {
 }
 
 func (m Model) actionAvailability(a actionKind) (bool, blocker) {
-	if a == actionNone || a == actionStop {
+	if a == actionNone || a == actionStop || a == actionCLITools {
 		return true, blocker{}
 	}
 	block := func(title, reason, fix string) (bool, blocker) {
@@ -214,6 +215,9 @@ func (m *Model) pressAction(a actionKind) tea.Cmd {
 	if ok, b := m.actionAvailability(a); !ok {
 		m.setBlocker(b)
 		return nil
+	}
+	if a == actionCLITools {
+		return m.openCLITools()
 	}
 	if a == actionRun {
 		return m.pressRun()

@@ -58,7 +58,7 @@ func deviceRowControlID(item runItem) controlID {
 }
 
 func (m Model) mouseCaptured() bool {
-	if m.phase != phaseDashboard || m.running {
+	if m.phase != phaseDashboard || m.page != pageDashboard || m.running {
 		return false
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {

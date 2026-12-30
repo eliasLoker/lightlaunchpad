@@ -136,7 +136,7 @@ func TestHeaderReservesMetaRowBeforeTarget(t *testing.T) {
 		if row := strings.TrimSpace(strings.Trim(strings.TrimSpace(before[tt.meta]), "│")); row != "" {
 			t.Fatalf("height %d: empty meta row = %q", tt.height, before[tt.meta])
 		}
-		if !strings.Contains(before[tt.meta+1], "╭") {
+		if !strings.Contains(before[tt.meta+1], "╭") && !strings.Contains(before[tt.meta+1], "SYNC") {
 			t.Fatalf("height %d: actions should follow the reserved row: %q", tt.height, before[tt.meta+1])
 		}
 
@@ -283,14 +283,14 @@ func TestTileHoverHighlightsEveryRow(t *testing.T) {
 func TestActionTileSubtitlesFitAtEveryWideSize(t *testing.T) {
 	m := richModel()
 	for _, cw := range []int{72, 75, 76, 80, 86, 90, 96, 120} {
-		tiles := styledLinesContent(m.actionLines(cw, 24))
-		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps"} {
-			if !strings.Contains(tiles, want) {
-				t.Errorf("cw=%d action tiles missing full subtitle %q:\n%s", cw, want, tiles)
+		lines := styledLinesContent(m.actionLines(cw, 24))
+		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps", "[C] CLI TOOLS"} {
+			if !strings.Contains(lines, want) {
+				t.Errorf("cw=%d action tiles missing %q:\n%s", cw, want, lines)
 			}
 		}
-		if strings.Contains(tiles, "…") {
-			t.Errorf("cw=%d action tiles truncated a subtitle:\n%s", cw, tiles)
+		if strings.Contains(lines, "…") {
+			t.Errorf("cw=%d action tiles truncated a subtitle:\n%s", cw, lines)
 		}
 	}
 }
@@ -355,8 +355,8 @@ func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
 	m = next.(Model)
 	m.buildRun = nil
 	specs := m.actionSpecs()
-	if len(specs) != 4 {
-		t.Fatalf("action specs = %d, want 4", len(specs))
+	if len(specs) != 5 {
+		t.Fatalf("action specs = %d, want 5", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.action == actionBuild {
@@ -370,7 +370,7 @@ func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
 		}
 	}
 	text := plain(renderDashboard(m, 100, 24))
-	if !strings.Contains(text, "running…") || strings.Count(text, "locked") < 3 {
+	if !strings.Contains(text, "running…") || strings.Count(text, "locked") < 4 {
 		t.Errorf("running screen should show active task and locked actions:\\n%s", text)
 	}
 }

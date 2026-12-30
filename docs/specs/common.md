@@ -85,8 +85,11 @@ Output region and footer:
 - **Actions** — only actions are permanently visible. Before a launchable
   target is discovered only Sync is shown. After discovery the deck holds Sync,
   Build and Run as primary tiles plus Refresh dependencies as a visible
-  secondary tile. For a running desktop app the Run slot becomes `Stop app`
-  with `esc`; Sync and Build stay available.
+  secondary tile. After the first Sync, projects with at least one Android
+  module also show a secondary `CLI tools` tile (`c`) regardless of the
+  selected target; desktop-only projects and projects before Sync hide it. For
+  a running desktop app the Run slot becomes `Stop app` with `esc`; Sync and
+  Build stay available.
   - Wide and tall terminals (height at least 16, content width at least 72)
     render five-row tiles: border, bracketed single-letter keycap (`[S]`) and
     uppercase label, a muted
@@ -127,6 +130,14 @@ Output region and footer:
     the summary.
   - When no launchable target is selected after discovery, readiness reports
     `! No launchable target selected · press t to choose or Sync again`.
+- **CLI tools** — a framed page opened by `c` from the dashboard after the
+  first Sync for projects with Android modules. It reports Android CLI status
+  (not found, or found with path and version), lists the `Screenshots` tool and
+  keeps it visible but disabled with the reason when the CLI is missing or
+  unsupported, shows the install hint for the current OS with a docs link, and
+  has `enter open`, `R recheck` and `esc back` footers. Entering checks the CLI
+  when it has not been checked in this session; `R` always rechecks. The CLI
+  check is optional and never changes Sync, Build or Run readiness.
 - **Environment** — opened by `e` in place over the readiness area: the action
   bar stays and Output stays visible underneath. It is titled
   `Environment · Android` or `Environment · Desktop`, lists checks relevant to
@@ -189,6 +200,7 @@ footer cannot fit.
 | `t` | Open or close the target drawer |
 | `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment |
 | `e` | Open or close Environment details |
+| `c` | Open the CLI tools screen when the project has Android modules after Sync |
 | `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
 | `esc` | Cancel a running task, close full-screen Output, close a drawer or Environment, or stop a running desktop app |
@@ -206,8 +218,8 @@ footer cannot fit.
 - While a task runs, action keys, drawers and Environment are locked. Output
   scrolling, full-screen Output and cancellation stay available.
 - `esc` resolves in this order: close full-screen Output, close the open
-  drawer or Environment, stop a running desktop app. During a running task it
-  cancels the task instead.
+  drawer or Environment, leave the CLI tools screen back to the dashboard, stop
+  a running desktop app. During a running task it cancels the task instead.
 - Unavailable actions set the readiness blocker instead of starting; `d` before
   discovery explains that Sync must discover the project first.
 - With one ready Android device, Run launches immediately and readiness names

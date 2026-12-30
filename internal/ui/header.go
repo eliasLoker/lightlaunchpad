@@ -127,8 +127,10 @@ func (m Model) headerMetaRow(cw int) screenRow {
 	if m.updateLatest != "" {
 		appendPart(UpdateBadge.Render("↑ v"+sanitizeText(m.updateLatest)), false)
 	}
-	if display, ok := m.selectedTargetDisplay(); ok {
-		appendPart(m.targetButton(display), true)
+	if m.page == pageDashboard {
+		if display, ok := m.selectedTargetDisplay(); ok {
+			appendPart(m.targetButton(display), true)
+		}
 	}
 	if len(parts) == 0 {
 		return row
@@ -170,8 +172,10 @@ func (m Model) compactBrandLine(cw int) screenRow {
 		update = UpdateBadge.Render("↑ v" + sanitizeText(m.updateLatest))
 	}
 	target := ""
-	if display, ok := m.selectedTargetDisplay(); ok {
-		target = m.targetButton(display)
+	if m.page == pageDashboard {
+		if display, ok := m.selectedTargetDisplay(); ok {
+			target = m.targetButton(display)
+		}
 	}
 	candidates := [][]string{
 		{brand, path, ver, update, target},

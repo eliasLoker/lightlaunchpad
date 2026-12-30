@@ -288,6 +288,8 @@ func TestEscapePrecedence(t *testing.T) {
 
 func TestTargetDrawerKeys(t *testing.T) {
 	m := discoveredAndroidModel()
+	m.width = 140
+	m.height = 40
 	m.blocker = &blocker{title: "x", reason: "y", fix: "z"}
 	m.deviceNotice = "notice"
 	next, _ := m.Update(key("t"))
@@ -512,10 +514,13 @@ func TestEnvironmentDrawerKeys(t *testing.T) {
 
 func TestRunSelectionAndDeviceDrawer(t *testing.T) {
 	multiple := func() Model {
-		return androidWithDevices([]run.Device{
+		m := androidWithDevices([]run.Device{
 			{Serial: "AAA", State: "device"},
 			{Serial: "BBB", State: "device"},
 		}, []run.AVD{{Name: "Medium_Phone"}})
+		m.width = 140
+		m.height = 40
+		return m
 	}
 	m := multiple()
 	next, cmd := m.Update(key("r"))

@@ -6,6 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"lightlaunchpad/internal/androidcli"
 	"lightlaunchpad/internal/project"
 )
 
@@ -31,6 +32,8 @@ func actionKey(a actionKind) string {
 		return "esc"
 	case actionRefresh:
 		return "d"
+	case actionCLITools:
+		return "c"
 	}
 	return ""
 }
@@ -40,13 +43,21 @@ func (m Model) actionKinds() []actionKind {
 		return append([]actionKind(nil), m.frozenActions...)
 	}
 	if !m.projectModel.TargetValid(m.selection) {
-		return []actionKind{actionSync}
+		kinds := []actionKind{actionSync}
+		if m.showCLIToolsTile() {
+			kinds = append(kinds, actionCLITools)
+		}
+		return kinds
 	}
 	runAction := actionRun
 	if m.selection.Platform == project.PlatformDesktop && m.desktopRunning() {
 		runAction = actionStop
 	}
-	return []actionKind{actionSync, actionBuild, runAction, actionRefresh}
+	kinds := []actionKind{actionSync, actionBuild, runAction, actionRefresh}
+	if m.showCLIToolsTile() {
+		kinds = append(kinds, actionCLITools)
+	}
+	return kinds
 }
 
 func (m *Model) freezeActions() {
@@ -156,25 +167,58 @@ func (m Model) actionTileRows(cw int) []screenRow {
 		}
 		return rows
 	}
-	if len(specs) != 4 {
+	if len(specs) != 4 && len(specs) != 5 {
 		return m.actionCompactRows(cw)
 	}
+	secondary := len(specs) - 3
+	secW := 23
+	if cw < 76 || secondary > 1 {
+		secW = 19
+	}
+	primaryW := (cw - 2 - (len(specs)-1)*2 - secondary*secW) / 3
+	if len(specs) == 5 && primaryW < 16 {
+		secW4 := 23
+		if cw < 76 {
+			secW4 = 19
+		}
+		primaryW4 := (cw - 2 - 3*2 - secW4) / 3
+		leftover := cw - 2 - 3*2 - secW4 - 3*primaryW4
+		if leftover > 0 {
+			secW4 += leftover
+		}
+		rows := m.tileGrid(specs[:4], primaryW4, primaryW4, primaryW4, secW4)
+		spec := specs[4]
+		button := renderCompactButton(spec)
+		indent := "  "
+		rows = append(rows, screenRow{
+			kind: rowContent,
+			text: indent + button,
+			controls: []controlSpan{{
+				id:    actionControlID(spec.action),
+				x:     ansi.StringWidth(indent),
+				width: ansi.StringWidth(button),
+			}},
+		})
+		return rows
+	}
+	if primaryW < 12 {
+		return m.actionCompactRows(cw)
+	}
+	leftover := cw - 2 - (len(specs)-1)*2 - secondary*secW - 3*primaryW
+	if leftover > 0 {
+		secW += leftover / secondary
+	}
+	widths := []int{primaryW, primaryW, primaryW}
+	for i := 0; i < secondary; i++ {
+		widths = append(widths, secW)
+	}
+	return m.tileGrid(specs, widths...)
+}
+
+func (m Model) tileGrid(specs []actionSpec, widths ...int) []screenRow {
 	indent := "  "
 	gap := "  "
 	gapW := 2
-	secW := 23
-	if cw < 76 {
-		secW = 19
-	}
-	primaryW := (cw - 2 - 3*gapW - secW) / 3
-	if primaryW < 12 {
-		primaryW = 12
-	}
-	leftover := cw - 2 - 3*gapW - secW - 3*primaryW
-	if leftover > 0 {
-		secW += leftover
-	}
-	widths := []int{primaryW, primaryW, primaryW, secW}
 	tiles := make([][]string, len(specs))
 	height := 0
 	for i, spec := range specs {
@@ -252,7 +296,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		keyStyle = TileKeyCancel
 		labelStyle = TileLabel
 		statusStyle = TileStatusOrange
-	case spec.action == actionRefresh:
+	case spec.action == actionRefresh || spec.action == actionCLITools:
 		borderStyle = TileBorderSecondary
 		keyStyle = TileKeySecondary
 		labelStyle = TileLabelSecondary
@@ -262,7 +306,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 	if spec.status != actionRunning && !spec.disabled {
 		statusStyle = tileStatusStyle(tone)
 	}
-	if spec.action == actionRefresh && spec.status == actionIdle && !spec.disabled {
+	if (spec.action == actionRefresh || spec.action == actionCLITools) && spec.status == actionIdle && !spec.disabled {
 		statusStyle = TileStatusMuted
 	}
 	switch spec.visual {
@@ -364,8 +408,20 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		return m.runTileStatus()
 	case actionRefresh:
 		return tileStatusNotRefreshed, textMuted
+	case actionCLITools:
+		return m.cliTileStatus()
 	}
 	return tileStatusReady, textAccent
+}
+
+func (m Model) cliTileStatus() (string, textKind) {
+	if !m.cliChecked {
+		return tileStatusCLINotChecked, textMuted
+	}
+	if m.cliReport.Status == androidcli.StatusFound {
+		return tileStatusCLIFound, textOK
+	}
+	return tileStatusCLIMissing, textError
 }
 
 func (m Model) runTileStatus() (string, textKind) {
@@ -473,7 +529,7 @@ func renderCompactButton(spec actionSpec) string {
 	case spec.status == actionCanceled:
 		keyStyle = CompactKeyCancel
 		btnStyle = CompactBtnCancel
-	case spec.action == actionRefresh:
+	case spec.action == actionRefresh || spec.action == actionCLITools:
 		keyStyle = CompactKeySecondary
 		btnStyle = CompactBtnSecondary
 	}

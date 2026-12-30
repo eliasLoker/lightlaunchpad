@@ -505,7 +505,7 @@ func TestNarrowHeaderStaysInBounds(t *testing.T) {
 func TestNarrowTargetDrawerUsesCompactRows(t *testing.T) {
 	m := dashboardModel()
 	m.applyDiscoveredModel(narrowProjectModel())
-	m.selection = project.Target{Module: ":feature:very-long-module-name", Variant: "freeDebug"}
+	m.selection = project.Target{Module: ":feature:very-long-module-name", Platform: project.PlatformAndroid, Variant: "freeDebug"}
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	next, _ = m.Update(key("t"))
