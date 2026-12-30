@@ -47,6 +47,7 @@ func (f *fakeEnv) file(path, content string, mode os.FileMode) {
 
 func (f *fakeEnv) envFunc() Env {
 	return Env{
+		GOOS:   "darwin",
 		Getenv: func(k string) string { return f.env[k] },
 		LookPath: func(name string) (string, error) {
 			if p, ok := f.lookup[name]; ok {
@@ -84,9 +85,10 @@ func TestDetectFullProject(t *testing.T) {
 	f.file(filepath.Join(sdkDir, "platform-tools", "adb"), "", 0o755)
 	f.dir(filepath.Join(sdkDir, "emulator"))
 	f.file(filepath.Join(sdkDir, "emulator", "emulator"), "", 0o755)
-	f.env["JAVA_HOME"] = "/jdk"
-	f.dir("/jdk")
-	f.file("/jdk/release", "JAVA_VERSION=\"17.0.9\"\n", 0o644)
+	jdkHome := "/jdk"
+	f.env["JAVA_HOME"] = jdkHome
+	f.dir(jdkHome)
+	f.file(filepath.Join(jdkHome, "release"), "JAVA_VERSION=\"17.0.9\"\n", 0o644)
 	f.env["ANDROID_HOME"] = sdkDir
 
 	r := Detect(projectDir, homeDir, f.envFunc())
@@ -311,17 +313,19 @@ func TestDetectJDKFromPath(t *testing.T) {
 	f := newFakeEnv()
 	f.dir(projectDir)
 	f.file(filepath.Join(projectDir, "settings.gradle"), "", 0o644)
-	f.dir("/opt/jdk")
-	f.file("/opt/jdk/release", "JAVA_VERSION=\"21.0.2\"\n", 0o644)
-	f.file("/opt/jdk/bin/java", "", 0o755)
-	f.lookup["java"] = "/opt/jdk/bin/java"
+	jdk := filepath.Join("opt", "jdk")
+	f.dir(jdk)
+	f.file(filepath.Join(jdk, "release"), "JAVA_VERSION=\"21.0.2\"\n", 0o644)
+	javaPath := filepath.Join(jdk, "bin", "java")
+	f.file(javaPath, "", 0o755)
+	f.lookup["java"] = javaPath
 
 	r := Detect(projectDir, homeDir, f.envFunc())
-	jdk := findCheck(t, r, CheckJDK)
-	if !jdk.OK || jdk.Source != "PATH" || jdk.Detail != "21" {
-		t.Errorf("jdk check = %+v", jdk)
+	jdkCheck := findCheck(t, r, CheckJDK)
+	if !jdkCheck.OK || jdkCheck.Source != "PATH" || jdkCheck.Detail != "21" {
+		t.Errorf("jdk check = %+v", jdkCheck)
 	}
-	if r.JDKHome != "/opt/jdk" {
+	if r.JDKHome != jdk {
 		t.Errorf("JDKHome = %q", r.JDKHome)
 	}
 }

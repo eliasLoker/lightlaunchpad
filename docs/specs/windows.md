@@ -35,7 +35,7 @@ English.
 | W2 | Environment detection on Windows | done |
 | W3 | Process-tree cancellation on Windows | done |
 | W4 | Detached launch on Windows | done |
-| W5 | Windows-compatible tests | pending |
+| W5 | Windows-compatible tests | done |
 | W6 | Diagnostics and debug logging | pending |
 | W7 | Windows install artifact script | pending |
 | W8 | Manual verification on Windows (owner approval) | blocked by W7 |
@@ -111,7 +111,7 @@ stays attached to the TUI console.
 
 ## W5 — Windows-compatible tests
 
-**Status:** pending
+**Status:** done
 
 Six test files build fake `#!/bin/sh` scripts and will not run on Windows:
 `internal/build`, `internal/run/{commands,tracker,launch}`, `internal/sync`,

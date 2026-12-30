@@ -3,6 +3,7 @@ package build
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,9 @@ func TestStartValidatesOptions(t *testing.T) {
 }
 
 func TestStartRunsAssembleTask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake Gradle wrapper requires a POSIX shell")
+	}
 	script := filepath.Join(t.TempDir(), "gradlew")
 	body := "#!/bin/sh\nprintf '%s\\n' \"$@\"\nexit 0\n"
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {

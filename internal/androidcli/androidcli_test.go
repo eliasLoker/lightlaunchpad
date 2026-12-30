@@ -305,7 +305,7 @@ func TestSafePreviewDirFallsBackWhenInsideProject(t *testing.T) {
 	if pathWithin(project, dir) {
 		t.Fatalf("cache dir %q must stay outside the project %q", dir, project)
 	}
-	if !strings.HasPrefix(dir, "/tmp/llp-temp") {
+	if !strings.HasPrefix(dir, CacheRoot("", "/tmp/llp-temp")) {
 		t.Fatalf("dir = %q, want temp fallback", dir)
 	}
 }
@@ -361,17 +361,17 @@ func TestPreviewImagesFiltersByPreviewName(t *testing.T) {
 
 func TestOutputBaseUsesSafePreviewName(t *testing.T) {
 	base := OutputBase("/cache/dir", "com.example.Outer$Inner.Home Preview")
-	if base != "/cache/dir/Home_Preview.png" {
-		t.Fatalf("OutputBase = %q", base)
+	if want := filepath.Join("/cache/dir", "Home_Preview.png"); base != want {
+		t.Fatalf("OutputBase = %q, want %q", base, want)
 	}
 	if got := PreviewName("com.example.HomeKt.HomePreview"); got != "HomePreview" {
 		t.Fatalf("PreviewName = %q", got)
 	}
-	if got := OutputBase("/c", "com.example.:::"); got != "/c/preview.png" {
-		t.Fatalf("expected safe fallback name, got %q", got)
+	if got, want := OutputBase("/c", "com.example.:::"), filepath.Join("/c", "preview.png"); got != want {
+		t.Fatalf("expected safe fallback name %q, got %q", want, got)
 	}
-	if got := OutputBase("/c", "com.example.Kt.Kt"); got != "/c/Kt.png" {
-		t.Fatalf("unexpected base %q", got)
+	if got, want := OutputBase("/c", "com.example.Kt.Kt"), filepath.Join("/c", "Kt.png"); got != want {
+		t.Fatalf("unexpected base %q, want %q", got, want)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -78,8 +79,16 @@ func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
+func requirePOSIXShell(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("fake Gradle wrapper requires a POSIX shell")
+	}
+}
+
 func writeGradlew(t *testing.T, lines []string, exitCode int) string {
 	t.Helper()
+	requirePOSIXShell(t)
 	var body strings.Builder
 	body.WriteString("#!/bin/sh\n")
 	for _, line := range lines {
@@ -341,6 +350,7 @@ func TestRunDiscoversMultipleAppsAndFlavors(t *testing.T) {
 }
 
 func TestRunCancelDuringEachPhase(t *testing.T) {
+	requirePOSIXShell(t)
 	tests := []struct {
 		name    string
 		phase   Phase
@@ -563,6 +573,7 @@ func TestRunReportsNoSyncableTarget(t *testing.T) {
 }
 
 func TestRunCancelDuringResolve(t *testing.T) {
+	requirePOSIXShell(t)
 	lines := markerBundle(t, false)
 	lines = append(lines,
 		payload(t, map[string]any{"type": "phase", "phase": "resolve_dependencies", "status": "started"}),

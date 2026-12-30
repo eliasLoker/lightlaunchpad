@@ -2,10 +2,19 @@ package runner
 
 import (
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
+
+func requirePOSIXShell(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("runner test uses /bin/sh and POSIX process groups")
+	}
+}
 
 func collect(t *testing.T, s *Session) ([]string, Result) {
 	t.Helper()
@@ -30,6 +39,7 @@ func collect(t *testing.T, s *Session) ([]string, Result) {
 }
 
 func TestStartStreamsLinesAndExitsZero(t *testing.T) {
+	requirePOSIXShell(t)
 	s, err := Start(Spec{
 		Name: "test",
 		Path: "/bin/sh",
@@ -52,6 +62,7 @@ func TestStartStreamsLinesAndExitsZero(t *testing.T) {
 }
 
 func TestStartReportsExitCode(t *testing.T) {
+	requirePOSIXShell(t)
 	s, err := Start(Spec{Name: "test", Path: "/bin/sh", Args: []string{"-c", "echo oops >&2; exit 3"}})
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +77,7 @@ func TestStartReportsExitCode(t *testing.T) {
 }
 
 func TestCancelKillsProcessGroup(t *testing.T) {
+	requirePOSIXShell(t)
 	s, err := Start(Spec{Name: "test", Path: "/bin/sh", Args: []string{"-c", "sleep 30 & echo $!; wait"}})
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +131,8 @@ func processAlive(pid string) bool {
 }
 
 func TestStartMissingBinary(t *testing.T) {
-	if _, err := Start(Spec{Name: "test", Path: "/definitely/missing/binary"}); err == nil {
+	missing := filepath.Join(t.TempDir(), "missing-binary")
+	if _, err := Start(Spec{Name: "test", Path: missing}); err == nil {
 		t.Fatal("expected error for missing binary")
 	}
 }
