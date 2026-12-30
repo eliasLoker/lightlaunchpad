@@ -132,7 +132,8 @@ Output region and footer:
     `! No launchable target selected · press t to choose or Sync again`.
 - **CLI tools** — a framed page opened by `c` from the dashboard after the
   first Sync for projects with Android modules. It reports Android CLI status
-  (not found, or found with path and version), lists the `Screenshots` tool and
+  (not found, or found with path and version) in a bordered info card whose
+  tone follows the status, lists the `Screenshots` tool and
   keeps it visible but disabled with the reason when the CLI is missing or
   unsupported. `Screenshots` is rendered as the same tile/compact button as the
   dashboard actions (with hover, pressed and click states via mouse), shows the
@@ -144,7 +145,8 @@ Output region and footer:
 - **Screenshots (preview list)** — opened by `enter` on `Screenshots` in CLI
   tools; opening it starts project-wide discovery with
   `android preview list` for every Android module and shows a framed
-  `module -> file -> preview` list with non-selectable headers, module errors
+  `module -> file -> preview` list with a bordered status card above it,
+  non-selectable headers, module errors
   under their headers, `✓ generated` markers (with image count when several
   configurations exist) from the preview cache and an
   empty state when no previews exist. The footer offers `↑↓ select`,

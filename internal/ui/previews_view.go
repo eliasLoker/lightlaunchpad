@@ -10,6 +10,7 @@ import (
 
 type previewDisplayRow struct {
 	line       styledText
+	raw        string
 	selectable int
 }
 
@@ -123,7 +124,11 @@ func (m Model) previewBodyRows(cw, bodyH int) []screenRow {
 		overflowRows = display[start:min(start+available, len(display))]
 	}
 	for _, row := range overflowRows {
-		rows = append(rows, screenRow{kind: rowContent, text: styleText(row.line)})
+		text := row.raw
+		if text == "" {
+			text = styleText(row.line)
+		}
+		rows = append(rows, screenRow{kind: rowContent, text: text})
 	}
 	for len(rows) < bodyH {
 		rows = append(rows, screenRow{kind: rowContent})
@@ -160,8 +165,12 @@ func (m Model) previewDisplayRows(cw int) []previewDisplayRow {
 		}
 	}
 	if m.preview.status != "" {
-		for _, line := range wrapStyledLine(sanitizeText(m.preview.status), max(cw-2, 4), "  ", m.preview.statusKind) {
-			rows = append(rows, previewDisplayRow{line: line, selectable: -1})
+		box := renderInfoBox(cw, m.preview.statusKind, []infoLine{{
+			text: m.preview.status,
+			kind: m.preview.statusKind,
+		}})
+		for _, line := range box {
+			rows = append(rows, previewDisplayRow{raw: line, selectable: -1})
 		}
 		rows = append(rows, previewDisplayRow{line: styledText{text: "", kind: textNormal}, selectable: -1})
 	}

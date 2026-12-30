@@ -153,6 +153,49 @@ var (
 	PanelText = lipgloss.NewStyle().
 			Foreground(Foreground).
 			Background(Background)
+
+	InfoBase = lipgloss.NewStyle().
+			Background(Surface)
+
+	InfoBorder = lipgloss.NewStyle().
+			Foreground(Border).
+			Background(Surface)
+
+	InfoBorderOK = lipgloss.NewStyle().
+			Foreground(Green).
+			Background(Surface)
+
+	InfoBorderWarning = lipgloss.NewStyle().
+				Foreground(Orange).
+				Background(Surface)
+
+	InfoBorderError = lipgloss.NewStyle().
+			Foreground(Red).
+			Background(Surface)
+
+	InfoText = lipgloss.NewStyle().
+			Foreground(Foreground).
+			Background(Surface)
+
+	InfoMuted = lipgloss.NewStyle().
+			Foreground(Muted).
+			Background(Surface)
+
+	InfoOK = lipgloss.NewStyle().
+		Foreground(Green).
+		Background(Surface)
+
+	InfoWarning = lipgloss.NewStyle().
+			Foreground(Orange).
+			Background(Surface)
+
+	InfoError = lipgloss.NewStyle().
+			Foreground(Red).
+			Background(Surface)
+
+	InfoAccent = lipgloss.NewStyle().
+			Foreground(Blue).
+			Background(Surface)
 )
 
 var (

@@ -125,20 +125,31 @@ func (m Model) cliToolsRows(cw int) []screenRow {
 			out = append(out, screenRow{kind: rowContent, text: styleText(line)})
 		}
 	}
-	add(cliStatusTitle, textAccent)
+	statusTone := textMuted
+	status := []infoLine{{text: cliStatusTitle, kind: textAccent}}
 	switch {
 	case !m.cliChecked:
-		add(cliStatusChecking, textMuted)
+		status = append(status, infoLine{text: cliStatusChecking, kind: textMuted})
 	case m.cliReport.Status == androidcli.StatusMissing:
-		add(cliStatusMissing, textError)
-		add(cliInstallLabel+androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), textMuted)
-		add(cliDocsLabel+androidcli.DocsURL, textAccent)
+		statusTone = textError
+		status = append(status,
+			infoLine{text: cliStatusMissing, kind: textError},
+			infoLine{text: cliInstallLabel + androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), kind: textMuted},
+			infoLine{text: cliDocsLabel + androidcli.DocsURL, kind: textAccent},
+		)
 	case m.cliReport.Status == androidcli.StatusUnsupported:
-		add(previewUnsupportedLine(m.cliReport.Version, m.cliReport.Path), textError)
-		add(cliUpgradeLabel+androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), textMuted)
-		add(cliDocsLabel+androidcli.DocsURL, textAccent)
+		statusTone = textError
+		status = append(status,
+			infoLine{text: previewUnsupportedLine(m.cliReport.Version, m.cliReport.Path), kind: textError},
+			infoLine{text: cliUpgradeLabel + androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), kind: textMuted},
+			infoLine{text: cliDocsLabel + androidcli.DocsURL, kind: textAccent},
+		)
 	default:
-		add(previewFoundLine(m.cliReport.Version, m.cliReport.Path), textOK)
+		statusTone = textOK
+		status = append(status, infoLine{text: previewFoundLine(m.cliReport.Version, m.cliReport.Path), kind: textOK})
+	}
+	for _, line := range renderInfoBox(cw, statusTone, status) {
+		out = append(out, screenRow{kind: rowContent, text: line})
 	}
 	add("", textNormal)
 	add(cliToolsTitle, textAccent)

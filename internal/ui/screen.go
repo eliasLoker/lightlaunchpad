@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -528,6 +529,69 @@ func renderBorderBottom(w int) string {
 		return BorderStyle.Render(strings.Repeat("─", max(w, 0)))
 	}
 	return BorderStyle.Render("╰" + strings.Repeat("─", w-2) + "╯")
+}
+
+type infoLine struct {
+	text string
+	kind textKind
+}
+
+func infoBorderStyle(tone textKind) lipgloss.Style {
+	switch tone {
+	case textOK:
+		return InfoBorderOK
+	case textWarning:
+		return InfoBorderWarning
+	case textError:
+		return InfoBorderError
+	}
+	return InfoBorder
+}
+
+func infoKindStyle(kind textKind) lipgloss.Style {
+	switch kind {
+	case textMuted:
+		return InfoMuted
+	case textOK:
+		return InfoOK
+	case textError:
+		return InfoError
+	case textWarning:
+		return InfoWarning
+	case textAccent:
+		return InfoAccent
+	}
+	return InfoText
+}
+
+func renderInfoBox(width int, tone textKind, lines []infoLine) []string {
+	if len(lines) == 0 {
+		return nil
+	}
+	if width < 8 {
+		out := make([]string, 0, len(lines))
+		for _, line := range lines {
+			out = append(out, styleText(styledText{text: line.text, kind: line.kind}))
+		}
+		return out
+	}
+	innerW := width - 4
+	border := infoBorderStyle(tone)
+	rows := []string{border.Render("╭" + strings.Repeat("─", width-2) + "╮")}
+	for _, line := range lines {
+		wrapped := strings.Split(ansi.Wrap(sanitizeText(line.text), innerW, ""), "\n")
+		for _, part := range wrapped {
+			gap := max(innerW-ansi.StringWidth(part), 0)
+			row := border.Render("│") +
+				InfoBase.Render(" ") +
+				infoKindStyle(line.kind).Render(part) +
+				InfoBase.Render(strings.Repeat(" ", gap+1)) +
+				border.Render("│")
+			rows = append(rows, row)
+		}
+	}
+	rows = append(rows, border.Render("╰"+strings.Repeat("─", width-2)+"╯"))
+	return rows
 }
 
 func renderContentRow(w int, text string) string {
