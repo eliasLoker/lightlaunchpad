@@ -1,3 +1,6 @@
+
+
+
 # LightLaunchpad
 
 A terminal launchpad for Android and desktop projects: sync, build, install and launch apps without opening Android Studio.
@@ -7,9 +10,7 @@ A terminal launchpad for Android and desktop projects: sync, build, install and 
   <img src="docs/screenshots/main_screen.png" alt="Main screen" width="49%" />
 </p>
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/a47b0e10-10bc-49da-ae6e-6132a4d62fd3" controls></video>
-</p>
+https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 
 ## Latest release
 
