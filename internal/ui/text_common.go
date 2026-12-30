@@ -28,11 +28,11 @@ const (
 	reasonNoBuildVariant     = "No build variant discovered"
 
 	fixAndroidProject  = "Run from the project root containing settings.gradle or settings.gradle.kts"
-	fixEnvCheckRunning = "Wait a moment or open Environment (e) to check"
-	fixDiscoverProject = "Run Sync (s) to discover the project first"
-	fixDiscoverTargets = "Run Sync (s) to discover modules and targets"
-	fixChooseTarget    = "Choose a target with t, or add a launchable module and Sync again"
-	fixOpenEnvironment = "Open Environment (e), resolve the requirement, then recheck with R"
+	fixEnvCheckRunning = "Wait a moment or open Environment [E] to check"
+	fixDiscoverProject = "Run Sync [S] to discover the project first"
+	fixDiscoverTargets = "Run Sync [S] to discover modules and targets"
+	fixChooseTarget    = "Choose a target with [T], or add a launchable module and Sync again"
+	fixOpenEnvironment = "Open Environment [E], resolve the requirement, then recheck with [R]"
 	fixLabelPrefix     = "Fix: "
 
 	targetPlatformDesktopLabel = "Desktop"

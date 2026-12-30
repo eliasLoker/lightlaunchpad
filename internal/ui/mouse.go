@@ -10,6 +10,7 @@ const (
 	controlTargetChip
 	controlTargetRow
 	controlDeviceRow
+	controlCLIScreenshots
 )
 
 type controlID struct {
@@ -57,8 +58,15 @@ func deviceRowControlID(item runItem) controlID {
 	return controlID{kind: controlDeviceRow, device: item.key()}
 }
 
+func cliScreenshotsControlID() controlID {
+	return controlID{kind: controlCLIScreenshots}
+}
+
 func (m Model) mouseCaptured() bool {
-	if m.phase != phaseDashboard || m.page != pageDashboard || m.running {
+	if m.phase != phaseDashboard || m.running {
+		return false
+	}
+	if m.page != pageDashboard && m.page != pageCLITools {
 		return false
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {
@@ -94,6 +102,9 @@ func (m Model) controlRegions() []controlRegion {
 	if w < 4 || h < 2 {
 		return nil
 	}
+	if m.page == pageCLITools {
+		return m.cliControlRegions(w, h)
+	}
 	p := m.computeScreenPlan(w, h)
 	innerH := h - 2
 	cw := max(w-4, 2)
@@ -125,6 +136,41 @@ func (m Model) controlRegions() []controlRegion {
 	}
 	addRows(p.header)
 	addRows(p.body)
+	return regions
+}
+
+func (m Model) cliControlRegions(w, h int) []controlRegion {
+	header, body, _, _, _ := m.cliLayout(w, h)
+	innerH := h - 2
+	cw := max(w-4, 2)
+	regions := []controlRegion{}
+	idx := 0
+	addRows := func(rows []screenRow) {
+		for _, row := range rows {
+			if idx >= innerH {
+				break
+			}
+			if row.kind == rowContent {
+				for _, span := range row.controls {
+					start := max(span.x, 0)
+					end := min(span.x+span.width, cw)
+					if end <= start {
+						continue
+					}
+					regions = append(regions, controlRegion{
+						id:     span.id,
+						x:      2 + start,
+						y:      1 + idx,
+						width:  end - start,
+						height: 1,
+					})
+				}
+			}
+			idx++
+		}
+	}
+	addRows(header)
+	addRows(body)
 	return regions
 }
 
@@ -241,6 +287,11 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 				return m, m.confirmDeviceDrawer()
 			}
 		}
+	case controlCLIScreenshots:
+		if m.page != pageCLITools {
+			return m, nil
+		}
+		return m, m.handleCLIKey("enter")
 	}
 	return m, nil
 }

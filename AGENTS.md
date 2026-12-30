@@ -56,4 +56,5 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - Colors and styles live in `theme.go`; no raw colors in views
 - Add dependencies deliberately
 - Errors carry context and a clear message for the user
+- Outside the bottom footer, key designations in UI text are always wrapped in square brackets: `[S]`, `[Enter]`, `[R]`
 - Check the TUI in a real terminal; cover pure logic with unit tests

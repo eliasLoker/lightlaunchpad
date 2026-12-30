@@ -158,7 +158,7 @@ func TestRefreshBeforeDiscoveryExplainsItself(t *testing.T) {
 		t.Fatal("refresh before discovery must not start a task")
 	}
 	text := plain(renderDashboard(m, 100, 24))
-	for _, want := range []string{"Refresh dependencies unavailable", "Sync must discover the project first", "Run Sync (s)"} {
+	for _, want := range []string{"Refresh dependencies unavailable", "Sync must discover the project first", "Run Sync [S]"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("pre-discovery refresh screen missing %q:\n%s", want, text)
 		}

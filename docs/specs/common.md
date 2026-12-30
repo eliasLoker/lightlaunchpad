@@ -134,7 +134,9 @@ Output region and footer:
   first Sync for projects with Android modules. It reports Android CLI status
   (not found, or found with path and version), lists the `Screenshots` tool and
   keeps it visible but disabled with the reason when the CLI is missing or
-  unsupported, shows the install hint for the current OS with a docs link, and
+  unsupported. `Screenshots` is rendered as the same tile/compact button as the
+  dashboard actions (with hover, pressed and click states via mouse), shows the
+  install hint for the current OS with a docs link, and
   has `enter open`, `R recheck` and `esc back` footers. Entering checks the CLI
   when it has not been checked in this session; `R` always rechecks,
   `enter` opens `Screenshots` when the CLI is found and supported. The CLI

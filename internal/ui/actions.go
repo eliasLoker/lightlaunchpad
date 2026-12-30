@@ -11,13 +11,15 @@ import (
 )
 
 type actionSpec struct {
-	action   actionKind
-	key      string
-	label    string
-	subtitle string
-	status   actionStatus
-	disabled bool
-	visual   controlVisual
+	action         actionKind
+	key            string
+	label          string
+	subtitle       string
+	status         actionStatus
+	disabled       bool
+	visual         controlVisual
+	statusText     string
+	statusTextKind textKind
 }
 
 func actionKey(a actionKind) string {
@@ -148,24 +150,7 @@ func (m Model) actionRows(cw, h int) []screenRow {
 func (m Model) actionTileRows(cw int) []screenRow {
 	specs := m.actionSpecs()
 	if len(specs) == 1 {
-		indent := "  "
-		tw := min(26, cw-2)
-		if tw < 10 {
-			indent = ""
-			tw = max(cw, 8)
-		}
-		indentW := ansi.StringWidth(indent)
-		tile := m.renderTile(specs[0], tw)
-		id := actionControlID(specs[0].action)
-		rows := make([]screenRow, len(tile))
-		for i := range tile {
-			rows[i] = screenRow{
-				kind:     rowContent,
-				text:     indent + tile[i],
-				controls: []controlSpan{{id: id, x: indentW, width: tw}},
-			}
-		}
-		return rows
+		return m.singleTileRows(specs[0], actionControlID(specs[0].action), cw)
 	}
 	if len(specs) != 4 && len(specs) != 5 {
 		return m.actionCompactRows(cw)
@@ -201,7 +186,7 @@ func (m Model) actionTileRows(cw int) []screenRow {
 		})
 		return rows
 	}
-	if primaryW < 12 {
+	if primaryW < 16 {
 		return m.actionCompactRows(cw)
 	}
 	leftover := cw - 2 - (len(specs)-1)*2 - secondary*secW - 3*primaryW
@@ -213,6 +198,26 @@ func (m Model) actionTileRows(cw int) []screenRow {
 		widths = append(widths, secW)
 	}
 	return m.tileGrid(specs, widths...)
+}
+
+func (m Model) singleTileRows(spec actionSpec, id controlID, cw int) []screenRow {
+	indent := "  "
+	tw := min(26, cw-2)
+	if tw < 10 {
+		indent = ""
+		tw = max(cw, 8)
+	}
+	indentW := ansi.StringWidth(indent)
+	tile := m.renderTile(spec, tw)
+	rows := make([]screenRow, len(tile))
+	for i := range tile {
+		rows[i] = screenRow{
+			kind:     rowContent,
+			text:     indent + tile[i],
+			controls: []controlSpan{{id: id, x: indentW, width: tw}},
+		}
+	}
+	return rows
 }
 
 func (m Model) tileGrid(specs []actionSpec, widths ...int) []screenRow {
@@ -342,11 +347,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 }
 
 func tileKeycap(key string) string {
-	upper := strings.ToUpper(key)
-	if len([]rune(upper)) == 1 {
-		return "[" + upper + "]"
-	}
-	return upper
+	return "[" + strings.ToUpper(key) + "]"
 }
 
 func tileStatusStyle(kind textKind) lipgloss.Style {
@@ -364,6 +365,9 @@ func tileStatusStyle(kind textKind) lipgloss.Style {
 }
 
 func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
+	if spec.statusText != "" {
+		return spec.statusText, spec.statusTextKind
+	}
 	if spec.disabled {
 		if m.running {
 			return tileStatusLocked, textMuted

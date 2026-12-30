@@ -48,7 +48,7 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 	next, _ = m.Update(specialKey(tea.KeyEnd))
 	m = next.(Model)
 	text = plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"Medium_Phone (AVD) · stopped · enter starts it", "▲ 1"} {
+	for _, want := range []string{"Medium_Phone (AVD) · stopped · [Enter] starts it", "▲ 1"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("scrolled device drawer missing %q:\n%s", want, text)
 		}
@@ -227,7 +227,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"STOP APP", "ESC", "● RUN running", "close app"} {
+	for _, want := range []string{"STOP APP", "[ESC]", "● RUN running", "close app"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("desktop running screen missing %q:\n%s", want, text)
 		}
@@ -240,7 +240,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 
 	compact := plain(renderDashboard(m, 60, 16))
 	assertScreenSize(t, renderDashboard(m, 60, 16), 60, 16)
-	for _, want := range []string{"STOP APP", "ESC"} {
+	for _, want := range []string{"STOP APP", "[ESC]"} {
 		if !strings.Contains(compact, want) {
 			t.Errorf("compact desktop running screen missing %q:\n%s", want, compact)
 		}
@@ -248,7 +248,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 
 	narrowTiles := plain(renderDashboard(m, 76, 24))
 	assertScreenSize(t, renderDashboard(m, 76, 24), 76, 24)
-	for _, want := range []string{"STOP APP", "ESC"} {
+	for _, want := range []string{"STOP APP", "[ESC]"} {
 		if !strings.Contains(narrowTiles, want) {
 			t.Errorf("narrow tile desktop running screen missing %q:\n%s", want, narrowTiles)
 		}

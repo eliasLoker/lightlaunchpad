@@ -47,7 +47,7 @@ func TestFirstRunScreenShowsOnlySyncWithoutOutput(t *testing.T) {
 	content := renderDashboard(m, 100, 24)
 	assertScreenSize(t, content, 100, 24)
 	text := plain(content)
-	for _, want := range []string{"SYNC", "Initial sync needed", "press s or click SYNC", "analyze the project & find targets"} {
+	for _, want := range []string{"SYNC", "Initial sync needed", "press [S] or click SYNC", "analyze the project & find targets"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("first-run screen missing %q:\n%s", want, text)
 		}
@@ -98,7 +98,7 @@ func TestFirstRunSyncAndEnvironmentIgnoreAndroidTools(t *testing.T) {
 	m := firstRunModel(report)
 
 	text := plain(renderDashboard(m, 100, 24))
-	for _, want := range []string{"Initial sync needed", "press s or click SYNC", "analyze the project & find targets"} {
+	for _, want := range []string{"Initial sync needed", "press [S] or click SYNC", "analyze the project & find targets"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("first-run readiness missing %q:\n%s", want, text)
 		}

@@ -185,7 +185,7 @@ func TestPreviewListEmptyState(t *testing.T) {
 	}
 	m := discoveredPreviewModel(t, results)
 	text := plain(m.renderPreviews(120, 40))
-	for _, want := range []string{"No Compose @Preview functions found", "rescan with R"} {
+	for _, want := range []string{"No Compose @Preview functions found", "rescan with [R]"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("empty state missing %q:\n%s", want, text)
 		}
@@ -406,7 +406,7 @@ func TestPreviewRenderFailureShowsReasonAndLog(t *testing.T) {
 	if m.running || m.page != pagePreviews {
 		t.Fatalf("failure should stay on list: running=%v page=%v", m.running, m.page)
 	}
-	if !strings.Contains(m.preview.status, "Validation error") || !strings.Contains(m.preview.status, "press l") {
+	if !strings.Contains(m.preview.status, "Validation error") || !strings.Contains(m.preview.status, "press [L]") {
 		t.Fatalf("failure status = %q", m.preview.status)
 	}
 	if m.preview.entries[0].generated() {

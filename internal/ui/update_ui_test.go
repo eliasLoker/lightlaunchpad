@@ -139,7 +139,7 @@ func TestUpdateCopiedFailureFallsBackToTerminal(t *testing.T) {
 	if !strings.Contains(joined, "Clipboard tools unavailable") {
 		t.Errorf("output should explain the fallback, got %q", joined)
 	}
-	if !strings.Contains(joined, "copy the command from Output with l") {
+	if !strings.Contains(joined, "copy the command from Output with [L]") {
 		t.Errorf("output should explain manual copying, got %q", joined)
 	}
 }

@@ -82,10 +82,10 @@ const (
 	compactStopLabel    = "STOP APP"
 
 	readinessCheckingEnvironment  = "Checking environment…"
-	readinessInitialSync          = "● Initial sync needed · press s or click SYNC to analyze the project & find targets"
+	readinessInitialSync          = "● Initial sync needed · press [S] or click SYNC to analyze the project & find targets"
 	readinessNoLaunchableTargets  = "✗ No launchable targets discovered"
-	readinessAddLaunchableFix     = "Add an Android app, desktop app, or Compose Multiplatform module, then Sync again (s)"
-	readinessNoLaunchableSelected = "! No launchable target selected · press t to choose or Sync again"
+	readinessAddLaunchableFix     = "Add an Android app, desktop app, or Compose Multiplatform module, then Sync again [S]"
+	readinessNoLaunchableSelected = "! No launchable target selected · press [T] to choose or Sync again"
 
 	readinessTagSync    = "SYNC"
 	readinessTagRefresh = "REFRESH"
@@ -125,7 +125,7 @@ const (
 	updateCopiedTmux           = "Copied update command to the tmux buffer (paste with prefix + ])"
 	updateCopiedClipboard      = "Copied update command to clipboard"
 	updateClipboardUnavailable = "Clipboard tools unavailable; sent copy request to the terminal"
-	updatePasteHint            = "If pasting fails, copy the command from Output with l"
+	updatePasteHint            = "If pasting fails, copy the command from Output with [L]"
 )
 
 func actionTag(a actionKind) string {

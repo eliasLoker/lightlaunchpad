@@ -21,9 +21,9 @@ const (
 	reasonEmulatorMissing        = "emulator: Install emulator"
 	reasonDesktopAlreadyRunning  = "Desktop app is already running"
 
-	fixStopDesktopRun = "Press esc to stop the running app before starting another session"
+	fixStopDesktopRun = "Press [Esc] to stop the running app before starting another session"
 
-	outputDesktopAlreadyRunning = "Desktop app is already running · esc to stop"
+	outputDesktopAlreadyRunning = "Desktop app is already running · [Esc] to stop"
 
 	errDesktopClosedUnexpectedly    = "desktop app closed unexpectedly"
 	errDesktopFinishedWithoutResult = "desktop app finished without result"
@@ -33,10 +33,10 @@ const (
 	deviceSelectionUnavailableTitle = "Device selection unavailable"
 	deviceDrawerTitle               = "Devices"
 	noDevicesOrAVDs                 = "No devices or AVDs"
-	connectDeviceHint               = "Connect a device or start an emulator, then press R to refresh"
+	connectDeviceHint               = "Connect a device or start an emulator, then press [R] to refresh"
 	deviceSelectedSuffix            = " · selected"
 	deviceNoticeUnauthorized        = "Unauthorized — accept the USB debugging prompt on the device"
-	deviceNoticeOffline             = "Offline — restart the emulator, then press R to refresh"
+	deviceNoticeOffline             = "Offline — restart the emulator, then press [R] to refresh"
 	deviceNoticeNoReady             = "No ready device — start an AVD or connect a device"
 )
 
@@ -45,7 +45,7 @@ func runItemDisplayLabel(name string) string {
 }
 
 func runAVDStoppedHint(name string) string {
-	return runItemDisplayLabel(name) + " · stopped · enter starts it"
+	return runItemDisplayLabel(name) + " · stopped · [Enter] starts it"
 }
 
 func deviceCannotLaunchNotice(state string) string {

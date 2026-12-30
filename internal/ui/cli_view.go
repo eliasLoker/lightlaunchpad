@@ -95,15 +95,35 @@ func (m Model) cliFooterHints() []hint {
 	}
 }
 
-func (m Model) cliToolsRows(cw int) []styledText {
+func (m Model) cliScreenshotsSpec() actionSpec {
+	spec := actionSpec{
+		key:      "enter",
+		label:    cliScreenshotsName,
+		subtitle: cliScreenshotsSubtitle,
+		visual:   m.visualFor(cliScreenshotsControlID()),
+	}
+	if m.cliScreenshotsEnabled() {
+		spec.statusText = tileStatusReady
+		spec.statusTextKind = textAccent
+		return spec
+	}
+	spec.disabled = true
+	spec.statusText = cliScreenshotsDisabled
+	spec.statusTextKind = textMuted
+	return spec
+}
+
+func (m Model) cliToolsRows(cw int) []screenRow {
 	indent := "  "
 	if cw < 36 {
 		indent = ""
 	}
 	width := max(cw-ansi.StringWidth(indent), 4)
-	var out []styledText
+	var out []screenRow
 	add := func(text string, kind textKind) {
-		out = append(out, wrapStyledLine(sanitizeText(text), width, indent, kind)...)
+		for _, line := range wrapStyledLine(sanitizeText(text), width, indent, kind) {
+			out = append(out, screenRow{kind: rowContent, text: styleText(line)})
+		}
 	}
 	add(cliStatusTitle, textAccent)
 	switch {
@@ -122,10 +142,8 @@ func (m Model) cliToolsRows(cw int) []styledText {
 	}
 	add("", textNormal)
 	add(cliToolsTitle, textAccent)
-	if m.cliScreenshotsEnabled() {
-		add(cliScreenshotsName, textOK)
-	} else {
-		add(cliScreenshotsName+" · "+cliScreenshotsDisabled, textMuted)
+	out = append(out, m.singleTileRows(m.cliScreenshotsSpec(), cliScreenshotsControlID(), cw)...)
+	if !m.cliScreenshotsEnabled() {
 		add(m.cliScreenshotsReason(), textWarning)
 		switch m.cliReport.Status {
 		case androidcli.StatusMissing:
@@ -141,22 +159,15 @@ func (m Model) cliToolsRows(cw int) []styledText {
 	return out
 }
 
-func (m Model) renderCLITools(w, h int) string {
-	if w <= 0 || h <= 0 {
-		return ""
-	}
-	if w < 4 || h < 2 {
-		return m.renderTiny(w, h)
-	}
-	innerH := h - 2
-	cw := max(w-4, 2)
-	footerH := 0
+func (m Model) cliLayout(w, h int) (header, body []screenRow, innerH, cw, footerH int) {
+	innerH = h - 2
+	cw = max(w-4, 2)
 	if innerH >= 9 {
 		footerH = 2
 	} else if innerH >= 4 {
 		footerH = 1
 	}
-	header := m.headerRows(cw, h)
+	header = m.headerRows(cw, h)
 	if len(header) == 1 && innerH-1-footerH < 4 {
 		header = nil
 	}
@@ -164,10 +175,21 @@ func (m Model) renderCLITools(w, h int) string {
 		header = nil
 	}
 	bodyH := max(innerH-len(header)-footerH, 0)
-	body := m.cliToolsRows(cw)
+	body = m.cliToolsRows(cw)
 	if len(body) > bodyH {
 		body = body[:bodyH]
 	}
+	return header, body, innerH, cw, footerH
+}
+
+func (m Model) renderCLITools(w, h int) string {
+	if w <= 0 || h <= 0 {
+		return ""
+	}
+	if w < 4 || h < 2 {
+		return m.renderTiny(w, h)
+	}
+	header, body, innerH, cw, footerH := m.cliLayout(w, h)
 	footerText := ""
 	if footerH > 0 {
 		footerText = renderHints(m.cliFooterHints(), cw)
@@ -182,11 +204,11 @@ func (m Model) renderCLITools(w, h int) string {
 		lines = append(lines, renderScreenRow(w, row))
 		idx++
 	}
-	for _, line := range body {
+	for _, row := range body {
 		if idx >= innerH-footerH {
 			break
 		}
-		lines = append(lines, renderContentRow(w, styleText(line)))
+		lines = append(lines, renderScreenRow(w, row))
 		idx++
 	}
 	for idx < innerH-footerH {

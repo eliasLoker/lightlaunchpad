@@ -94,11 +94,11 @@ func TestCLIToolsMissingStateScreen(t *testing.T) {
 		"darwin_arm64",
 		"Docs:",
 		androidcli.DocsURL,
-		"Screenshots",
+		"SCREENSHOTS",
 		"disabled",
 		"Android CLI is not installed",
 		"Compose @Preview",
-		"press R to recheck",
+		"press [R] to recheck",
 		"enter open",
 		"R recheck",
 		"esc back",
@@ -169,7 +169,7 @@ func TestCLIToolsFoundStateShowsPathAndVersion(t *testing.T) {
 	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusFound, Version: "1.1.17205650", Path: "/usr/local/bin/android", OS: "darwin", Arch: "arm64"})
 	m.page = pageCLITools
 	text := plain(m.renderCLITools(120, 40))
-	for _, want := range []string{"✓ Android CLI found", "1.1.17205650", "/usr/local/bin/android", "Screenshots"} {
+	for _, want := range []string{"✓ Android CLI found", "1.1.17205650", "/usr/local/bin/android", "SCREENSHOTS"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("found CLI screen missing %q:\n%s", want, text)
 		}
@@ -194,11 +194,11 @@ func TestCLIToolsUnsupportedState(t *testing.T) {
 		"linux_x86_64",
 		"Docs:",
 		androidcli.DocsURL,
-		"Screenshots",
+		"SCREENSHOTS",
 		"disabled",
 		"too old",
 		"Upgrade Android CLI",
-		"press R to recheck",
+		"press [R] to recheck",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("unsupported CLI screen missing %q:\n%s", want, text)
