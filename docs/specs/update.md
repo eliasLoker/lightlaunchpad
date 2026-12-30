@@ -29,8 +29,8 @@ release" endpoint.
 
 ## Presentation
 
-- **Header** — when a newer release is known, the header's centered meta row
-  shows an orange `↑ vX.Y.Z` badge next to the target chip; the running version
+- **Header** — when a newer release is known, the header's reserved centered
+  meta row shows an orange `↑ vX.Y.Z` badge next to the target chip; the running version
   keeps showing in the brand block. On compact headers the badge is one of the
   parts of the single-line brand, kept ahead of the target chip when width
   shrinks. The badge is visible whenever the main header is visible, including

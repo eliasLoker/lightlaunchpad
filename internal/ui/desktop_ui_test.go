@@ -77,18 +77,18 @@ func TestPerTargetStateStaysSeparateAcrossPlatforms(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 	text := plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "●SYNC synced 1s") {
+	if !strings.Contains(text, "● SYNC synced 1s") {
 		t.Fatalf("android sync state missing:\n%s", text)
 	}
 
 	m.selection = project.Target{Module: ":composeApp", Platform: project.PlatformDesktop}
 	text = plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"!SYNC needed", "!BUILD not built", "●RUN ready"} {
+	for _, want := range []string{"! SYNC needed", "! BUILD not built", "● RUN ready"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("desktop screen missing %q:\n%s", want, text)
 		}
 	}
-	for _, unwanted := range []string{"●SYNC synced 1s", "●BUILD 1s"} {
+	for _, unwanted := range []string{"● SYNC synced 1s", "● BUILD 1s"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("desktop screen inherited android state %q:\n%s", unwanted, text)
 		}
@@ -148,7 +148,7 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 	if m.running || !m.desktopRunning() {
 		t.Fatalf("desktop app should run in the background: running=%v", m.running)
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "STOP APP") || !strings.Contains(text, "●RUN running") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "STOP APP") || !strings.Contains(text, "● RUN running") {
 		t.Errorf("dashboard should show the running app:\n%s", text)
 	}
 
@@ -160,7 +160,7 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 	if m.desktopRunning() {
 		t.Fatal("desktop app should stop after exit")
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●RUN exited 1.5s") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "● RUN exited 1.5s") {
 		t.Errorf("dashboard should show exit result:\n%s", text)
 	}
 
@@ -178,7 +178,7 @@ func TestDesktopRunStartEventExitAndStop(t *testing.T) {
 		Result: &run.Result{Canceled: true},
 	}, ok: true})
 	m = next.(Model)
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■RUN stopped") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■ RUN stopped") {
 		t.Errorf("dashboard should show stop result:\n%s", text)
 	}
 }

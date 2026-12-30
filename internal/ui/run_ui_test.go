@@ -275,7 +275,7 @@ func TestRunEventsStageOutputAndSuccess(t *testing.T) {
 	if cmd == nil {
 		t.Error("completion should refresh the run panel")
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●RUN launched 1.5s") || !strings.Contains(text, "✓ launched") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "● RUN launched 1.5s") || !strings.Contains(text, "✓ launched") {
 		t.Errorf("dashboard missing run success:\n%s", text)
 	}
 }
@@ -306,7 +306,7 @@ func TestRunFailureUsesWhatWentWrong(t *testing.T) {
 		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✗RUN failed", "Run: Installation failed"} {
+	for _, want := range []string{"✗ RUN failed", "Run: Installation failed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -353,7 +353,7 @@ func TestRunCanceledState(t *testing.T) {
 	if m.runStates[keyForSelection(m.selection)] == nil || m.runStates[keyForSelection(m.selection)].status != actionCanceled || m.runStates[keyForSelection(m.selection)].summary != "Canceled" {
 		t.Fatalf("run state = %+v", m.runStates[keyForSelection(m.selection)])
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■RUN cancelled") || !strings.Contains(text, "■ cancelled") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■ RUN cancelled") || !strings.Contains(text, "■ cancelled") {
 		t.Errorf("dashboard should show cancellation:\n%s", text)
 	}
 }

@@ -120,6 +120,49 @@ func TestDashboardDefaultSize(t *testing.T) {
 	}
 }
 
+func TestHeaderReservesMetaRowBeforeTarget(t *testing.T) {
+	for _, tt := range []struct {
+		height int
+		meta   int
+	}{
+		{height: 24, meta: 5},
+		{height: 18, meta: 4},
+	} {
+		m := dashboardModel()
+		m.projectModel = sampleModel()
+		m.selection = project.Target{}
+
+		before := strings.Split(plain(renderDashboard(m, 100, tt.height)), "\n")
+		if row := strings.TrimSpace(strings.Trim(strings.TrimSpace(before[tt.meta]), "│")); row != "" {
+			t.Fatalf("height %d: empty meta row = %q", tt.height, before[tt.meta])
+		}
+		if !strings.Contains(before[tt.meta+1], "╭") {
+			t.Fatalf("height %d: actions should follow the reserved row: %q", tt.height, before[tt.meta+1])
+		}
+
+		m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}
+		after := strings.Split(plain(renderDashboard(m, 100, tt.height)), "\n")
+		if !strings.Contains(after[tt.meta], ":app · Debug") {
+			t.Fatalf("height %d: target chip should use the reserved row: %q", tt.height, after[tt.meta])
+		}
+		if !strings.Contains(after[tt.meta+1], "╭") {
+			t.Fatalf("height %d: actions shifted after selecting a target: %q", tt.height, after[tt.meta+1])
+		}
+	}
+}
+
+func TestHeaderUpdateBadgeUsesReservedMetaRow(t *testing.T) {
+	m := dashboardModel()
+	m.updateLatest = "0.4.0"
+	lines := strings.Split(plain(renderDashboard(m, 100, 24)), "\n")
+	if !strings.Contains(lines[5], "↑ v0.4.0") {
+		t.Fatalf("update badge should use the meta row: %q", lines[5])
+	}
+	if !strings.Contains(lines[6], "╭") {
+		t.Fatalf("update badge should not add another header row: %q", lines[6])
+	}
+}
+
 func TestHeaderBreakpoints(t *testing.T) {
 	m := richModel()
 	m.projectDir = "/Users/dev/projects/app"
@@ -389,7 +432,7 @@ func TestOutputRegions(t *testing.T) {
 	content = renderDashboard(m, 80, 24)
 	assertScreenSize(t, content, 80, 24)
 	expanded := plain(content)
-	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 04") || !strings.Contains(expanded, "▲") {
+	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 05") || !strings.Contains(expanded, "▲") {
 		t.Errorf("expanded output should scroll to the tail with an overflow marker:\\n%s", expanded)
 	}
 	if expandedPlan.outputViewport < 3 {
@@ -535,7 +578,7 @@ func TestEnvironmentDrawerKeepsActionsAndReplacesReadiness(t *testing.T) {
 			t.Errorf("environment drawer missing %q:\\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "!SYNC needed") || strings.Contains(text, "●SYNC synced") {
+	if strings.Contains(text, "! SYNC needed") || strings.Contains(text, "● SYNC synced") {
 		t.Errorf("environment drawer should replace readiness:\\n%s", text)
 	}
 	if !strings.Contains(text, "▼") {

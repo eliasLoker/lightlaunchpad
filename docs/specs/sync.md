@@ -109,7 +109,7 @@ them in Output. Regular Gradle output still streams into Output.
 │   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
 │   │ ✓ synced    │  │ ○ not built │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
-│   ●SYNC synced 1.5s   !BUILD not built   ●RUN Pixel 8                        │
+│   ● SYNC synced 1.5s   ! BUILD not built   ● RUN Pixel 8                     │
 ├─ Output ─────────────────────────────────────────────────────────────────────┤
 │   $ ./gradlew llpSync --console=plain                                        │
 │   BUILD SUCCESSFUL in 1s                                                     │

@@ -378,7 +378,7 @@ func TestTaskFailureUsesPhaseReason(t *testing.T) {
 		t.Errorf("failed phase = %q, want %q", state.failedPhase, sync.PhaseConfigure)
 	}
 	screen := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✗SYNC failed", "Sync: SDK location not found."} {
+	for _, want := range []string{"✗ SYNC failed", "Sync: SDK location not found."} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, screen)
 		}

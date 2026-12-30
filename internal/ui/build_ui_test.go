@@ -96,7 +96,7 @@ func TestBuildStartsForSelectedTarget(t *testing.T) {
 	if !strings.Contains(text, "BUILD") || !strings.Contains(text, "running…") {
 		t.Errorf("dashboard should show the running build:\n%s", text)
 	}
-	if strings.Contains(text, "●SYNC running") {
+	if strings.Contains(text, "● SYNC running") {
 		t.Errorf("sync should not show as running during build:\n%s", text)
 	}
 
@@ -164,7 +164,7 @@ func TestBuildEventsSuccessAndPerTargetState(t *testing.T) {
 		t.Error("build should stop running")
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{":app · Debug", "✓ built", "●BUILD 1.5s"} {
+	for _, want := range []string{":app · Debug", "✓ built", "● BUILD 1.5s"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -172,12 +172,12 @@ func TestBuildEventsSuccessAndPerTargetState(t *testing.T) {
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "!BUILD not built") || strings.Contains(text, "●BUILD 1.5s") {
+	if !strings.Contains(text, "! BUILD not built") || strings.Contains(text, "● BUILD 1.5s") {
 		t.Errorf("other variant should not inherit build result:\n%s", text)
 	}
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●BUILD 1.5s") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "● BUILD 1.5s") {
 		t.Errorf("original target should keep build result:\n%s", text)
 	}
 }
@@ -207,7 +207,7 @@ func TestBuildFailureUsesWhatWentWrong(t *testing.T) {
 		t.Fatalf("build state = %+v", state)
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✗BUILD failed", "Build: Execution failed", "What went wrong:"} {
+	for _, want := range []string{"✗ BUILD failed", "Build: Execution failed", "What went wrong:"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -246,7 +246,7 @@ func TestBuildCanceledState(t *testing.T) {
 	if state == nil || state.status != actionCanceled || state.summary != "Canceled" {
 		t.Fatalf("build state = %+v", state)
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■BUILD cancelled") || !strings.Contains(text, "■ cancelled") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "■ BUILD cancelled") || !strings.Contains(text, "■ cancelled") {
 		t.Errorf("dashboard should show cancellation:\n%s", text)
 	}
 }

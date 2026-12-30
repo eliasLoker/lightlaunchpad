@@ -116,7 +116,7 @@ func TestRunReadinessMatchesImmediateRunForSoleReadyDevice(t *testing.T) {
 	m.runSel = avdIndex
 	m.syncRunSelKey()
 
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "●RUN AAA") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "● RUN AAA") {
 		t.Fatalf("readiness should show the sole ready device: %q", summary)
 	}
 	if status, _ := m.runTileStatus(); !strings.Contains(status, "AAA") {
@@ -136,7 +136,7 @@ func TestRunReadinessReflectsManualDeviceSelection(t *testing.T) {
 		{Serial: "BBB", State: "device"},
 	}, nil)
 
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "!RUN choose device") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "! RUN choose device") {
 		t.Fatalf("multiple devices without a manual selection should ask to choose: %q", summary)
 	}
 	if status, _ := m.runTileStatus(); !strings.Contains(status, "choose device") {
@@ -155,7 +155,7 @@ func TestRunReadinessReflectsManualDeviceSelection(t *testing.T) {
 	if m.running || cmd != nil || m.drawer != drawerNone || m.runSelTarget().serial != "BBB" {
 		t.Fatalf("manual selection failed: sel=%+v drawer=%v", m.runSelTarget(), m.drawer)
 	}
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "●RUN BBB") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "● RUN BBB") {
 		t.Fatalf("readiness should show the manual selection: %q", summary)
 	}
 	if status, _ := m.runTileStatus(); !strings.Contains(status, "BBB") {
@@ -216,7 +216,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"STOP APP", "ESC", "●RUN running", "close app"} {
+	for _, want := range []string{"STOP APP", "ESC", "● RUN running", "close app"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("desktop running screen missing %q:\n%s", want, text)
 		}
@@ -323,7 +323,7 @@ func TestDesktopExitAndFailureRenderWithoutAndroidControls(t *testing.T) {
 	})
 	m = next.(Model)
 	text = plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✗RUN failed", "Run: Desktop app crashed", "✗ failed"} {
+	for _, want := range []string{"✗ RUN failed", "Run: Desktop app crashed", "✗ failed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("desktop failure screen missing %q:\n%s", want, text)
 		}

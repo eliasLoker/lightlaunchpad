@@ -30,7 +30,7 @@ func TestSingleFrameShowsTargetAndEnvironment(t *testing.T) {
 	m = next.(Model)
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{":app · Debug", "SYNC", "BUILD", "RUN", "REFRESH", "!SYNC needed"} {
+	for _, want := range []string{":app · Debug", "SYNC", "BUILD", "RUN", "REFRESH", "! SYNC needed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -138,7 +138,7 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 	m = next.(Model)
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✓ synced", "●SYNC synced 2s"} {
+	for _, want := range []string{"✓ synced", "● SYNC synced 2s"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -146,22 +146,22 @@ func TestPerTargetSyncStatesAndSyncNeeded(t *testing.T) {
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "!SYNC needed") {
+	if !strings.Contains(text, "! SYNC needed") {
 		t.Errorf("unsynced variant should show Sync needed:\n%s", text)
 	}
-	if strings.Contains(text, "●SYNC synced 2s") {
+	if strings.Contains(text, "● SYNC synced 2s") {
 		t.Errorf("unsynced variant should not inherit status:\n%s", text)
 	}
 
 	m.selection = project.Target{Module: ":wear", Platform: project.PlatformAndroid, Variant: "debug"}
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "!SYNC needed") {
+	if !strings.Contains(text, "! SYNC needed") {
 		t.Errorf("unsynced module should show Sync needed:\n%s", text)
 	}
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "debug"}
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "●SYNC synced 2s") {
+	if !strings.Contains(text, "● SYNC synced 2s") {
 		t.Errorf("synced target should keep status:\n%s", text)
 	}
 }
@@ -229,7 +229,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 		t.Fatalf("default flavored selection = %+v", m.selection)
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{":app · FreeDebug", "!SYNC needed"} {
+	for _, want := range []string{":app · FreeDebug", "! SYNC needed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q:\n%s", want, text)
 		}
@@ -242,7 +242,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 	}
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "paidDebug"}
 	text = plain(renderDashboard(m, 120, 40))
-	if !strings.Contains(text, "!SYNC needed") || strings.Contains(text, "●SYNC synced") {
+	if !strings.Contains(text, "! SYNC needed") || strings.Contains(text, "● SYNC synced") {
 		t.Errorf("paidDebug should need sync:\n%s", text)
 	}
 	if got, ok := m.selectedTargetDisplay(); !ok || !strings.Contains(got, "PaidDebug") {
@@ -250,7 +250,7 @@ func TestFlavoredVariantsSelectionAndPerTargetStatus(t *testing.T) {
 	}
 
 	m.selection = project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "freeDebug"}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "●SYNC synced 1s") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "● SYNC synced 1s") {
 		t.Errorf("freeDebug should keep status:\n%s", text)
 	}
 
@@ -320,7 +320,7 @@ func TestDesktopModuleIsSupportedTarget(t *testing.T) {
 	}
 
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{":desktop · Desktop", "Desktop", "!SYNC needed", "!BUILD not built", "●RUN ready"} {
+	for _, want := range []string{":desktop · Desktop", "Desktop", "! SYNC needed", "! BUILD not built", "● RUN ready"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dashboard missing %q for desktop module:\n%s", want, text)
 		}

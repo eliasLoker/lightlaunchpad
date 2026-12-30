@@ -45,12 +45,12 @@ deferred work lives in [backlog.md](backlog.md).
   this session, `running…` with the tile filled orange while running,
   `✓ built` on success, `✗ failed` on failure and `■ cancelled` after
   cancellation. Readiness carries the duration and failure detail:
-  - `●BUILD <duration>` on success, or `●BUILD built` when no duration is
+  - `● BUILD <duration>` on success, or `● BUILD built` when no duration is
     available;
-  - `✗BUILD failed` with `Build: <short reason>` underneath, showing the first
+  - `✗ BUILD failed` with `Build: <short reason>` underneath, showing the first
     line of Gradle's `What went wrong` section when present, otherwise
     `Exit code <N>`;
-  - `■BUILD cancelled` after cancellation.
+  - `■ BUILD cancelled` after cancellation.
 - Build results are stored per target. Switching module, platform or variant
   shows the matching session result, or `○ not built` if that target has not
   been built.
@@ -68,7 +68,7 @@ deferred work lives in [backlog.md](backlog.md).
 │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │
 │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │
 ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯
-●SYNC synced 1.5s   ●BUILD 12s   ●RUN Pixel 8
+● SYNC synced 1.5s   ● BUILD 12s   ● RUN Pixel 8
 ```
 
 The Build tile carries the label, keycap, description (`assemble app`) and short

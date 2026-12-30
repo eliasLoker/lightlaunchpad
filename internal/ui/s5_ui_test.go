@@ -58,7 +58,7 @@ func TestTargetDrawerSelectionRefreshesReadinessPerTarget(t *testing.T) {
 		status:  actionSuccess,
 		summary: "Synced · 2s",
 	}
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "●SYNC synced") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "● SYNC synced") {
 		t.Fatalf("debug readiness = %q", summary)
 	}
 
@@ -74,10 +74,10 @@ func TestTargetDrawerSelectionRefreshesReadinessPerTarget(t *testing.T) {
 	if m.selection != (project.Target{Module: ":app", Platform: project.PlatformAndroid, Variant: "release"}) {
 		t.Fatalf("selection = %+v", m.selection)
 	}
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "!SYNC needed") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "! SYNC needed") {
 		t.Errorf("release readiness kept debug state: %q", summary)
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "!SYNC needed") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "! SYNC needed") {
 		t.Errorf("main screen did not refresh readiness:\n%s", text)
 	}
 
@@ -90,7 +90,7 @@ func TestTargetDrawerSelectionRefreshesReadinessPerTarget(t *testing.T) {
 	if m.selection != debugTarget {
 		t.Fatalf("selection after returning = %+v", m.selection)
 	}
-	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "●SYNC synced") {
+	if summary, _ := m.readinessSummary(); !strings.Contains(summary, "● SYNC synced") {
 		t.Errorf("debug readiness not restored: %q", summary)
 	}
 }

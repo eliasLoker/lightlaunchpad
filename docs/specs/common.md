@@ -52,7 +52,7 @@ Output region and footer:
 │   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
 │   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
-│   ●SYNC synced   ●BUILD 12s   ●RUN Pixel 8                                   │
+│   ● SYNC synced   ● BUILD 12s   ● RUN Pixel 8                                │
 │                                                                              │
 ├─ Output ─────────────────────────────────────────────────────────────────────┤
 │   $ ./gradlew :app:assembleDebug                                             │
@@ -67,6 +67,9 @@ Output region and footer:
   path (home replaced with `~`). A centered meta row carries the selected target
   as an orange chip (`<module> · <target> ▾`) and, when a newer release is known,
   an orange `↑ vX.Y.Z` update badge; details live in [update.md](update.md).
+  The multi-row header always reserves the meta row: when neither the target
+  chip nor the update badge is present, the row stays empty so discovering a
+  target does not shift the content below.
   - At terminal height 20 or more: a blank row, the three-row lockup and the
     meta row.
   - At height 13-19 with content width at least 24: the lockup and meta row
@@ -105,9 +108,9 @@ Output region and footer:
   - Once a task starts, the action set is frozen until the task finishes; the
     active action shows running and the other actions are locked.
 - **Readiness** — a compact telemetry strip under the action bar, for example
-  `●SYNC synced 1.5s   ●BUILD 12s   ●RUN Pixel 8`. Markers are `●` for ready
+  `● SYNC synced 1.5s   ● BUILD 12s   ● RUN Pixel 8`. Markers are `●` for ready
   or successful, `!` for needed or warning, `✗` for blocked or failed and `■`
-  for cancelled. Before discovery it states `●SYNC ready · discovers modules
+  for cancelled. Before discovery it states `● SYNC ready · discovers modules
   and targets`, `Checking environment…`, the missing requirement and its fix, or
   that no launchable targets were discovered. While a task runs it shows the
   spinner, action tag, current stage and elapsed time (Sync and Refresh show

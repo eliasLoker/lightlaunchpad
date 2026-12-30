@@ -40,7 +40,7 @@ func TestRefreshResultIsSeparateFromSync(t *testing.T) {
 			t.Errorf("plain sync screen should not contain %q:\n%s", unwanted, text)
 		}
 	}
-	for _, want := range []string{"✓ synced", "●SYNC synced 1.5s"} {
+	for _, want := range []string{"✓ synced", "● SYNC synced 1.5s"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("plain sync screen missing %q:\n%s", want, text)
 		}
@@ -56,7 +56,7 @@ func TestRefreshResultIsSeparateFromSync(t *testing.T) {
 		t.Fatalf("refresh state = %+v", refresh)
 	}
 	text = plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"✓ refreshed", "✓ synced", "Dependencies refreshed · 1.7s", "●SYNC synced 1.7s"} {
+	for _, want := range []string{"✓ refreshed", "✓ synced", "Dependencies refreshed · 1.7s", "● SYNC synced 1.7s"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("refresh screen missing %q:\n%s", want, text)
 		}
@@ -76,7 +76,7 @@ func TestRefreshResultIsSeparateFromSync(t *testing.T) {
 	if strings.Contains(text, "Dependencies refreshed") {
 		t.Errorf("other target screen should not show previous refresh result:\n%s", text)
 	}
-	for _, want := range []string{"!SYNC needed", "○ not refreshed"} {
+	for _, want := range []string{"! SYNC needed", "○ not refreshed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("other target screen missing %q:\n%s", want, text)
 		}
@@ -109,7 +109,7 @@ func TestRefreshFailureAndCancellationStates(t *testing.T) {
 		t.Fatalf("refresh failure state = %+v", refresh)
 	}
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"Refresh: Could not resolve foo:bar", "✗ failed", "✗SYNC failed"} {
+	for _, want := range []string{"Refresh: Could not resolve foo:bar", "✗ failed", "✗ SYNC failed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("refresh failure screen missing %q:\n%s", want, text)
 		}
@@ -143,7 +143,7 @@ func TestRefreshFailureAndCancellationStates(t *testing.T) {
 		}
 	}
 	text = plain(renderDashboard(canceled, 120, 40))
-	for _, want := range []string{"■ cancelled", "■SYNC cancelled"} {
+	for _, want := range []string{"■ cancelled", "■ SYNC cancelled"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("refresh cancel screen missing %q:\n%s", want, text)
 		}

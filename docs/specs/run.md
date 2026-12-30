@@ -47,8 +47,8 @@ deferred work lives in [backlog.md](backlog.md).
   selection at all, `r` opens the device drawer instead of launching. Opening the
   drawer for Run with no ready devices shows the notice
   `No ready device — start an AVD or connect a device`. Readiness and the Run
-  tile match the device `r` will launch (`●RUN <device>`, `!RUN choose device`,
-  `!RUN no ready device` or `✗RUN no device`).
+  tile match the device `r` will launch (`● RUN <device>`, `! RUN choose device`,
+  `! RUN no ready device` or `✗ RUN no device`).
 - `R` on the main screen for an Android target always opens the device drawer
   and refreshes devices and AVDs. `t`, `e`, `l`, `Esc` and navigation keys still
   work from the drawer. For desktop targets `R` and the device drawer are not
@@ -78,8 +78,8 @@ deferred work lives in [backlog.md](backlog.md).
   Opening the device drawer positions the cursor on the remembered selection.
 - Readiness shows the action stage while running (`Preparing`, `Starting AVD`,
   `Waiting for boot`, `Installing`, `Launching`, `Running`) with elapsed time,
-  then `●RUN launched <duration>`, `✗RUN failed` with `Run: <short reason>`, or
-  `■RUN cancelled`; the Run tile mirrors `running…`, `✓ launched`, `✗ failed` and
+  then `● RUN launched <duration>`, `✗ RUN failed` with `Run: <short reason>`, or
+  `■ RUN cancelled`; the Run tile mirrors `running…`, `✓ launched`, `✗ failed` and
   `■ cancelled`. A failed run points to Output for the full log.
 
 ## Device and AVD discovery
@@ -103,12 +103,12 @@ deferred work lives in [backlog.md](backlog.md).
   failure with a short reason, or cancellation.
 - While the desktop app runs, the Run tile becomes `Stop app` with the `esc`
   keycap and status `● running`; Sync, Build and Run-to-start remain available,
-  and readiness shows `●RUN running`. `esc` stops the app's process group and
+  and readiness shows `● RUN running`. `esc` stops the app's process group and
   the Run slot returns to `Run`. Pressing `r` while the app runs reports
   `Desktop app is already running` and does not start a second session.
-- On exit the Run tile shows `✓ exited` and readiness `●RUN exited <duration>`;
-  on failure `✗ failed` and `✗RUN failed` with `Run: <reason>`; after stopping
-  `■ cancelled` and `■RUN stopped`. Desktop screens never show the device
+- On exit the Run tile shows `✓ exited` and readiness `● RUN exited <duration>`;
+  on failure `✗ failed` and `✗ RUN failed` with `Run: <reason>`; after stopping
+  `■ cancelled` and `■ RUN stopped`. Desktop screens never show the device
   drawer, `R device` or Android checks.
 - Desktop output streams into Output and is not blocked by the background app.
 

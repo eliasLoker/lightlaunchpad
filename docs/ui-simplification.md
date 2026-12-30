@@ -63,7 +63,7 @@ result flows.
 │   │  S  SYNC    │  │  B  BUILD   │  │  R  RUN     │  │  D  REFRESH         │ │
 │   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ dependencies        │ │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
-│   ●SYNC synced   ●BUILD 12s   ●RUN Pixel 8                                   │
+│   ● SYNC synced   ● BUILD 12s   ● RUN Pixel 8                                │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -115,7 +115,7 @@ Reviewed in a real terminal on 2026-12-30 against a throwaway prototype
   border. Running fills the tile orange; success and failure color the border
   and status. Compact terminals use filled one-line buttons instead.
 - Readiness uses a telemetry-style line such as
-  `●SYNC synced   ●BUILD 12s   ●RUN Pixel 8`; running shows the action tag,
+  `● SYNC synced   ● BUILD 12s   ● RUN Pixel 8`; running shows the action tag,
   phase and elapsed time.
 - Section labels are blue, overflow markers are orange and footer hints are
   muted so they do not compete with actions.

@@ -137,7 +137,7 @@ func (m Model) readinessRows(cw int) []styledText {
 			return out
 		}
 		if len(m.projectModel.Modules) == 0 {
-			add("●SYNC ready · discovers modules and targets", textAccent)
+			add("● SYNC ready · discovers modules and targets", textAccent)
 			return out
 		}
 		if len(m.projectModel.Launchable()) == 0 {
@@ -175,54 +175,54 @@ func (m Model) readinessSummary() (string, textKind) {
 		}
 	}
 
-	syncPart, syncKind := "!SYNC needed", textWarning
+	syncPart, syncKind := "! SYNC needed", textWarning
 	if st := m.targetStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
-			syncPart = "●SYNC synced"
+			syncPart = "● SYNC synced"
 			if d := stateDuration(st.summary, st.duration); d > 0 {
 				syncPart += " " + shortDuration(d)
 			}
 			syncKind = textOK
 		case actionFailure:
-			syncPart, syncKind = "✗SYNC failed", textError
+			syncPart, syncKind = "✗ SYNC failed", textError
 		case actionCanceled:
-			syncPart, syncKind = "■SYNC cancelled", textWarning
+			syncPart, syncKind = "■ SYNC cancelled", textWarning
 		case actionRunning:
-			syncPart, syncKind = "●SYNC running", textWarning
+			syncPart, syncKind = "● SYNC running", textWarning
 		}
 	}
 	if ok, _ := m.actionAvailability(actionSync); !ok {
-		syncPart, syncKind = "✗SYNC blocked", textError
+		syncPart, syncKind = "✗ SYNC blocked", textError
 	}
 	merge(syncPart, syncKind)
 
-	buildPart, buildKind := "!BUILD not built", textMuted
+	buildPart, buildKind := "! BUILD not built", textMuted
 	if st := m.buildStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
-			buildPart, buildKind = "●BUILD", textOK
+			buildPart, buildKind = "● BUILD", textOK
 			if d := stateDuration(st.summary, st.duration); d > 0 {
 				buildPart += " " + shortDuration(d)
 			} else {
 				buildPart += " built"
 			}
 		case actionFailure:
-			buildPart, buildKind = "✗BUILD failed", textError
+			buildPart, buildKind = "✗ BUILD failed", textError
 		case actionCanceled:
-			buildPart, buildKind = "■BUILD cancelled", textWarning
+			buildPart, buildKind = "■ BUILD cancelled", textWarning
 		case actionRunning:
-			buildPart, buildKind = "●BUILD running", textWarning
+			buildPart, buildKind = "● BUILD running", textWarning
 		}
 	}
 	if ok, _ := m.actionAvailability(actionBuild); !ok {
-		buildPart, buildKind = "✗BUILD blocked", textError
+		buildPart, buildKind = "✗ BUILD blocked", textError
 	}
 	merge(buildPart, buildKind)
 
 	runPart, runKind := m.runReadinessPart()
 	if ok, _ := m.actionAvailability(actionRun); !ok && (runKind == textAccent || runKind == textOK) {
-		runPart, runKind = "✗RUN blocked", textError
+		runPart, runKind = "✗ RUN blocked", textError
 	}
 	merge(runPart, runKind)
 
@@ -233,50 +233,50 @@ func (m Model) runReadinessPart() (string, textKind) {
 	key := keyForSelection(m.selection)
 	if m.selection.Platform == project.PlatformDesktop {
 		if m.desktopRun != nil {
-			return "●RUN running", textWarning
+			return "● RUN running", textWarning
 		}
 		if st := m.desktopStates[key]; st != nil {
 			switch st.status {
 			case actionSuccess:
 				if d := stateDuration(st.summary, st.duration); d > 0 {
-					return "●RUN exited " + shortDuration(d), textOK
+					return "● RUN exited " + shortDuration(d), textOK
 				}
-				return "●RUN " + sanitizeText(st.summary), textOK
+				return "● RUN " + sanitizeText(st.summary), textOK
 			case actionFailure:
-				return "✗RUN failed", textError
+				return "✗ RUN failed", textError
 			case actionCanceled:
-				return "■RUN stopped", textWarning
+				return "■ RUN stopped", textWarning
 			case actionRunning:
-				return "●RUN starting", textWarning
+				return "● RUN starting", textWarning
 			}
 		}
-		return "●RUN ready", textAccent
+		return "● RUN ready", textAccent
 	}
 	if st := m.runStates[key]; st != nil {
 		switch st.status {
 		case actionSuccess:
 			if d := stateDuration(st.summary, st.duration); d > 0 {
-				return "●RUN launched " + shortDuration(d), textOK
+				return "● RUN launched " + shortDuration(d), textOK
 			}
-			return "●RUN " + sanitizeText(st.summary), textOK
+			return "● RUN " + sanitizeText(st.summary), textOK
 		case actionFailure:
-			return "✗RUN failed", textError
+			return "✗ RUN failed", textError
 		case actionCanceled:
-			return "■RUN cancelled", textWarning
+			return "■ RUN cancelled", textWarning
 		case actionRunning:
-			return "●RUN running", textWarning
+			return "● RUN running", textWarning
 		}
 	}
 	if item, ok := m.readyRunItem(); ok {
-		return "●RUN " + sanitizeText(runItemDisplayName(item)), textAccent
+		return "● RUN " + sanitizeText(runItemDisplayName(item)), textAccent
 	}
 	if len(m.readyDeviceIndexes()) > 1 {
-		return "!RUN choose device", textWarning
+		return "! RUN choose device", textWarning
 	}
 	if len(m.runTargets) > 0 {
-		return "!RUN no ready device", textWarning
+		return "! RUN no ready device", textWarning
 	}
-	return "✗RUN no device", textError
+	return "✗ RUN no device", textError
 }
 
 func (m Model) readinessDetails() []styledText {

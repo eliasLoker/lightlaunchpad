@@ -53,16 +53,12 @@ func (m Model) headerRows(cw, h int) []screenRow {
 	if h >= 20 {
 		rows := []screenRow{{kind: rowContent}}
 		rows = append(rows, m.brandLockupRows(cw)...)
-		if meta, ok := m.headerMetaRow(cw); ok {
-			rows = append(rows, screenRow{kind: rowContent, text: meta})
-		}
+		rows = append(rows, screenRow{kind: rowContent, text: m.headerMetaRow(cw)})
 		return rows
 	}
 	if h >= 13 && cw >= 24 {
 		rows := m.brandLockupRows(cw)
-		if meta, ok := m.headerMetaRow(cw); ok {
-			rows = append(rows, screenRow{kind: rowContent, text: meta})
-		}
+		rows = append(rows, screenRow{kind: rowContent, text: m.headerMetaRow(cw)})
 		return rows
 	}
 	return []screenRow{{kind: rowContent, text: m.compactBrandLine(cw)}}
@@ -90,7 +86,7 @@ func (m Model) brandLockupRows(cw int) []screenRow {
 	return rows
 }
 
-func (m Model) headerMetaRow(cw int) (string, bool) {
+func (m Model) headerMetaRow(cw int) string {
 	var parts []string
 	if m.updateLatest != "" {
 		parts = append(parts, UpdateBadge.Render("↑ v"+sanitizeText(m.updateLatest)))
@@ -99,13 +95,13 @@ func (m Model) headerMetaRow(cw int) (string, bool) {
 		parts = append(parts, TargetBadge.Render(" "+display+" ▾ "))
 	}
 	if len(parts) == 0 {
-		return "", false
+		return ""
 	}
 	line := strings.Join(parts, "   ")
 	if ansi.StringWidth(line) > cw {
 		line = ansi.Truncate(line, cw, "…")
 	}
-	return centerContent(line, cw), true
+	return centerContent(line, cw)
 }
 
 func (m Model) compactBrandLine(cw int) string {
