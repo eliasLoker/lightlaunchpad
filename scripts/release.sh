@@ -28,7 +28,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   VERSION="${TAG#v}"
   gh release create "$TAG" dist/*.tar.gz dist/*.zip dist/checksums.txt \
     --title "LightLaunchpad ${TAG}" \
-    --notes "LightLaunchpad ${VERSION} for macOS arm64, Linux x86_64, and Windows x86_64.
+    --notes "LightLaunchpad ${VERSION} for macOS arm64, Linux x86_64/arm64, and Windows x64/ARM64.
 
 Install or update:
 

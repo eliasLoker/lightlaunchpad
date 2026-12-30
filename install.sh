@@ -17,8 +17,12 @@ case "${os}-${arch}" in
     asset_os="linux"
     asset_arch="amd64"
     ;;
+  Linux-aarch64|Linux-arm64)
+    asset_os="linux"
+    asset_arch="arm64"
+    ;;
   *)
-    echo "lightlaunchpad: unsupported platform ${os} ${arch} (supported: macOS arm64, Linux x86_64)" >&2
+    echo "lightlaunchpad: unsupported platform ${os} ${arch} (supported: macOS arm64, Linux x86_64/arm64)" >&2
     exit 1
     ;;
 esac

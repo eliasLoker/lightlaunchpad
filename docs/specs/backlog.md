@@ -29,6 +29,12 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
   from unsupported library modules stay grouped under the app module and the
   library reports its CLI error. Rendering those FQNs through the app target
   works.
+- **Windows completion sounds** — playback through `powershell.exe` and
+  `System.Media.SoundPlayer` did not produce sound when launched from the TUI
+  during the Windows manual check. Whether the problem is in the generated WAV,
+  the PowerShell invocation or the environment is not yet isolated, and sound
+  playback errors are currently ignored silently instead of being written to
+  the `LLP_DEBUG` log.
 - **Cross-platform opener verification** — the folder-opening flow was verified
   manually only on macOS. Linux (`xdg-open`) and Windows (`explorer`) openers
   are covered by unit tests for command selection and wait for a manual check

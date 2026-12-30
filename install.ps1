@@ -67,6 +67,18 @@ function Add-ToUserPath {
     return $true
 }
 
+function Get-WindowsAssetArch {
+    $arch = [string]$env:PROCESSOR_ARCHITECTURE
+    if (-not [string]::IsNullOrWhiteSpace($env:PROCESSOR_ARCHITEW6432)) {
+        $arch = [string]$env:PROCESSOR_ARCHITEW6432
+    }
+    switch ($arch.ToUpperInvariant()) {
+        "AMD64" { return "amd64" }
+        "ARM64" { return "arm64" }
+        default { throw "unsupported Windows architecture: $arch" }
+    }
+}
+
 function Save-File {
     param([string]$Uri, [string]$Path)
     if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -106,7 +118,8 @@ try {
             throw "could not determine the latest release"
         }
         $version = $tag -replace "^v", ""
-        $name = "lightlaunchpad_${version}_windows_amd64.zip"
+        $assetArch = Get-WindowsAssetArch
+        $name = "lightlaunchpad_${version}_windows_${assetArch}.zip"
         $baseUrl = "https://github.com/$Repo/releases/download/$tag"
         $Archive = Join-Path $downloadDir $name
         Save-File -Uri "$baseUrl/$name" -Path $Archive

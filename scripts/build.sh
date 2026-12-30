@@ -18,7 +18,7 @@ LDFLAGS="-s -w -X lightlaunchpad/internal/version.VersionName=${VERSION} -X ligh
 rm -rf dist
 mkdir -p dist
 
-for target in darwin/arm64 linux/amd64; do
+for target in darwin/arm64 linux/amd64 linux/arm64; do
   goos="${target%/*}"
   goarch="${target#*/}"
   name="lightlaunchpad_${VERSION}_${goos}_${goarch}"
@@ -30,22 +30,25 @@ for target in darwin/arm64 linux/amd64; do
 done
 
 if ! command -v zip >/dev/null 2>&1; then
-  echo "build: zip is required for the Windows archive" >&2
+  echo "build: zip is required for the Windows archives" >&2
   exit 1
 fi
 
-name="lightlaunchpad_${VERSION}_windows_amd64"
-stage="dist/${name}"
-mkdir -p "$stage"
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o "$stage/lightlaunchpad.exe" ./cmd/lightlaunchpad
-cp install.ps1 "$stage/install.ps1"
-if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$stage" && sha256sum lightlaunchpad.exe install.ps1 > checksums.txt)
-else
-  (cd "$stage" && shasum -a 256 lightlaunchpad.exe install.ps1 > checksums.txt)
-fi
-(cd "$stage" && zip -q -X "../${name}.zip" lightlaunchpad.exe install.ps1 checksums.txt)
-rm -rf "$stage"
+for target in windows/amd64 windows/arm64; do
+  goarch="${target#*/}"
+  name="lightlaunchpad_${VERSION}_windows_${goarch}"
+  stage="dist/${name}"
+  mkdir -p "$stage"
+  GOOS=windows GOARCH="$goarch" CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o "$stage/lightlaunchpad.exe" ./cmd/lightlaunchpad
+  cp install.ps1 "$stage/install.ps1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$stage" && sha256sum lightlaunchpad.exe install.ps1 > checksums.txt)
+  else
+    (cd "$stage" && shasum -a 256 lightlaunchpad.exe install.ps1 > checksums.txt)
+  fi
+  (cd "$stage" && zip -q -X "../${name}.zip" lightlaunchpad.exe install.ps1 checksums.txt)
+  rm -rf "$stage"
+done
 
 if command -v sha256sum >/dev/null 2>&1; then
   (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
