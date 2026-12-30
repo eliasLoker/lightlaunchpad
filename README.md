@@ -7,6 +7,10 @@ A terminal launchpad for Android and desktop projects: sync, build, install and 
   <img src="docs/screenshots/main_screen.png" alt="Main screen" width="49%" />
 </p>
 
+<p align="center">
+  <video src="https://github.com/user-attachments/assets/a47b0e10-10bc-49da-ae6e-6132a4d62fd3" controls></video>
+</p>
+
 ## Latest release
 
 [![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=for-the-badge&label=latest%20release&color=7ed09a&labelColor=0a0a0a)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
