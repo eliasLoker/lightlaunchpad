@@ -150,6 +150,42 @@ var (
 		Foreground(Muted).
 		Background(Background)
 
+	FooterSoundKey = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Blue).
+			Background(SurfaceAlt)
+
+	FooterSoundKeyOff = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Muted).
+				Background(SurfaceAlt)
+
+	FooterSoundLabel = lipgloss.NewStyle().
+				Foreground(Muted).
+				Background(SurfaceAlt)
+
+	FooterSoundLabelOff = lipgloss.NewStyle().
+				Foreground(Orange).
+				Background(SurfaceAlt)
+
+	FooterSoundKeyHover = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Background).
+				Background(HoverViolet)
+
+	FooterSoundLabelHover = lipgloss.NewStyle().
+				Foreground(Background).
+				Background(HoverViolet)
+
+	FooterSoundKeyPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+
+	FooterSoundLabelPressed = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+
 	PanelText = lipgloss.NewStyle().
 			Foreground(Foreground).
 			Background(Background)

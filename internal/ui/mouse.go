@@ -11,6 +11,7 @@ const (
 	controlTargetRow
 	controlDeviceRow
 	controlCLIScreenshots
+	controlSound
 )
 
 type controlID struct {
@@ -62,6 +63,10 @@ func cliScreenshotsControlID() controlID {
 	return controlID{kind: controlCLIScreenshots}
 }
 
+func soundControlID() controlID {
+	return controlID{kind: controlSound}
+}
+
 func (m Model) mouseCaptured() bool {
 	if m.phase != phaseDashboard || m.running {
 		return false
@@ -76,8 +81,21 @@ func (m Model) mouseCaptured() bool {
 	return w >= 4 && h >= 2
 }
 
+func (m Model) soundControlVisible(w, h int) bool {
+	if m.phase != phaseDashboard || m.page != pageDashboard || w < 4 || h < 2 {
+		return false
+	}
+	if m.computeScreenPlan(w, h).footerH == 0 {
+		return false
+	}
+	return m.planFooter(max(w-4, 2)).soundWidth > 0
+}
+
 func (m Model) visualFor(id controlID) controlVisual {
-	if id.kind == controlNone || !m.mouseCaptured() {
+	if id.kind == controlNone {
+		return controlIdle
+	}
+	if id.kind != controlSound && !m.mouseCaptured() {
 		return controlIdle
 	}
 	if m.pressedControl == id && m.hoveredControl == id {
@@ -95,7 +113,7 @@ func (m *Model) clearMouse() {
 }
 
 func (m Model) controlRegions() []controlRegion {
-	if !m.mouseCaptured() {
+	if m.phase != phaseDashboard {
 		return nil
 	}
 	w, h := m.screenSize()
@@ -103,7 +121,13 @@ func (m Model) controlRegions() []controlRegion {
 		return nil
 	}
 	if m.page == pageCLITools {
+		if !m.mouseCaptured() {
+			return nil
+		}
 		return m.cliControlRegions(w, h)
+	}
+	if m.page != pageDashboard {
+		return nil
 	}
 	p := m.computeScreenPlan(w, h)
 	innerH := h - 2
@@ -134,8 +158,22 @@ func (m Model) controlRegions() []controlRegion {
 			idx++
 		}
 	}
-	addRows(p.header)
-	addRows(p.body)
+	if m.mouseCaptured() {
+		addRows(p.header)
+		addRows(p.body)
+	}
+	if p.footerH > 0 {
+		footer := m.planFooter(cw)
+		if footer.soundWidth > 0 && footer.soundX >= 0 && footer.soundX+footer.soundWidth <= cw {
+			regions = append(regions, controlRegion{
+				id:     soundControlID(),
+				x:      2 + footer.soundX,
+				y:      h - 2,
+				width:  footer.soundWidth,
+				height: 1,
+			})
+		}
+	}
 	return regions
 }
 
@@ -184,7 +222,7 @@ func (m Model) controlAt(x, y int) (controlID, bool) {
 }
 
 func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
-	if msg.Button != tea.MouseLeft || !m.mouseCaptured() {
+	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 	id, ok := m.controlAt(msg.X, msg.Y)
@@ -198,9 +236,6 @@ func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
-	if !m.mouseCaptured() {
-		return m, nil
-	}
 	id, ok := m.controlAt(msg.X, msg.Y)
 	if ok {
 		m.hoveredControl = id
@@ -211,7 +246,7 @@ func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
-	if msg.Button != tea.MouseLeft || !m.mouseCaptured() {
+	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 	armed := m.pressedControl
@@ -251,6 +286,10 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 	m.clearMouse()
+	if id.kind == controlSound {
+		m.toggleSound()
+		return m, nil
+	}
 	if !m.mouseCaptured() {
 		return m, nil
 	}

@@ -115,7 +115,7 @@ func (m Model) handleBuildStartFailed(msg buildStartFailedMsg) (tea.Model, tea.C
 	m.activeKey = key
 	m.appendOutput(summary)
 	m.finishOutput(false)
-	return m, nil
+	return m, m.completionSound(actionFailure)
 }
 
 func (m Model) handleBuildEvent(msg buildEventMsg) (tea.Model, tea.Cmd) {
@@ -123,22 +123,20 @@ func (m Model) handleBuildEvent(msg buildEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishBuild(runner.Result{Err: fmt.Errorf(errBuildClosedUnexpectedly)})
-		return m, nil
+		return m, m.finishBuild(runner.Result{Err: fmt.Errorf(errBuildClosedUnexpectedly)})
 	}
 	switch msg.event.Kind {
 	case runner.KindLine:
 		m.appendOutput(msg.event.Line)
 		return m, waitBuildCmd(msg.panel, m.buildRun)
 	case runner.KindExited:
-		m.finishBuild(msg.event.Result)
-		return m, nil
+		return m, m.finishBuild(msg.event.Result)
 	default:
 		return m, waitBuildCmd(msg.panel, m.buildRun)
 	}
 }
 
-func (m *Model) finishBuild(res runner.Result) {
+func (m *Model) finishBuild(res runner.Result) tea.Cmd {
 	m.running = false
 	m.frozenActions = nil
 	m.buildRun = nil
@@ -184,4 +182,5 @@ func (m *Model) finishBuild(res runner.Result) {
 	m.buildStates[key] = state
 	m.activeKey = key
 	m.finishOutput(state.status == actionSuccess)
+	return m.completionSound(state.status)
 }

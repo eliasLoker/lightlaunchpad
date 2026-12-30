@@ -80,7 +80,9 @@ deferred work lives in [backlog.md](backlog.md).
   `Waiting for boot`, `Installing`, `Launching`, `Running`) with elapsed time,
   then `● RUN launched <duration>`, `✗ RUN failed` with `Run: <short reason>`, or
   `■ RUN cancelled`; the Run tile mirrors `running…`, `✓ launched`, `✗ failed` and
-  `■ cancelled`. A failed run points to Output for the full log.
+  `■ cancelled`. A failed run points to Output for the full log. Successful
+  launch and launch failure play the corresponding completion sound;
+  cancellation and stopping are silent. See [common.md](common.md).
 
 ## Device and AVD discovery
 
@@ -98,9 +100,10 @@ deferred work lives in [backlog.md](backlog.md).
 - `r` resolves the desktop main class and runtime classpath through a generated
   Gradle init script, compiles the target's main classes, then starts the app as
   a background `java -cp ... <mainClass>` process.
-- Once the app process starts, the launch task finishes and the screen becomes
-  usable again. The process continues in the background and reports normal exit,
-  failure with a short reason, or cancellation.
+- Once the app process starts, the launch task finishes, the success completion
+  sound plays and the screen becomes usable again. The process continues in the
+  background and reports normal exit, failure with a short reason, or
+  cancellation; those later outcomes are silent.
 - While the desktop app runs, the Run tile becomes `Stop app` with the `esc`
   keycap and status `● running`; Sync, Build and Run-to-start remain available,
   and readiness shows `● RUN running`. `esc` stops the app's process group and

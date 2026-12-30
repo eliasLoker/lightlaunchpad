@@ -122,7 +122,7 @@ func (m Model) computeScreenPlan(w, h int) framePlan {
 	bodyH := max(innerH-len(p.header)-p.footerH, 0)
 
 	if p.footerH > 0 {
-		p.footerText = renderHints(m.footerHints(), cw)
+		p.footerText = m.planFooter(cw).text
 	}
 
 	if m.outputMode == outputFullscreen && m.hasOutput() {

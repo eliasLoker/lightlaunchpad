@@ -30,6 +30,7 @@ A terminal launchpad for Android and desktop projects: sync, build, install and 
 - Android targets: Android Gradle Plugin 8.0 or newer and the Android SDK for the project's compile SDK
 - Compose preview screenshots (optional): Android CLI (`android`) with preview support; without it the `CLI tools` screen explains how to install or upgrade it
 - Desktop targets: a JVM `application` or Compose Desktop setup; desktop targets do not require the Android SDK, `adb`, a device or an AVD
+- Completion sounds (optional): `afplay` on macOS, or `paplay`, `pw-play` or `aplay` on Linux; if no player is available, sounds are skipped silently
 
 ## Install
 
@@ -99,7 +100,11 @@ target, `r` starts the app as a background `java` session, leaving the dashboard
 usable until the app exits or `esc` stops it; while it runs the Run slot becomes
 Stop app. Output streams into the Output pane, wraps long lines, highlights
 Gradle's `What went wrong` section and expands while a task runs or fails;
-`esc` cancels the current task.
+`esc` cancels the current task. Sync, Refresh dependencies, Build and Run play
+a short, quiet tone when they succeed or fail; cancellation, CLI tools and
+previews are silent. Toggle sound for the session with `M` or the
+`M sound on` button at the right of the footer; it stays clickable while a task
+runs.
 
 Keys: any key skips the splash; `s` syncs, `b` builds, `r` runs and `d`
 refreshes dependencies for the selected target; `t` opens the target drawer;
@@ -108,7 +113,8 @@ rechecks the environment inside the Environment drawer; `e` toggles the
 environment checklist; `↑`/`↓` move a drawer selection or scroll Output, and
 `PgUp`/`PgDn`/`Home`/`End` page or jump through drawers, Environment or Output;
 `enter` confirms a drawer selection; `l` toggles fullscreen Output; `u` copies
-the update command when a newer release is available; `esc` cancels a running
+the update command when a newer release is available; `M` toggles completion
+sounds; `esc` cancels a running
 task, closes fullscreen Output or a drawer, or stops a running desktop app;
 `q` quits when no task is running and is ignored during a task; `ctrl+c`
 cancels a running task or quits.

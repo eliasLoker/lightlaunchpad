@@ -124,6 +124,63 @@ func (m Model) footerHints() []hint {
 	return hints
 }
 
+type footerLayout struct {
+	text       string
+	soundX     int
+	soundWidth int
+}
+
+func (m Model) soundButtonLabel() string {
+	if m.soundMuted {
+		return soundOffLabel
+	}
+	return soundOnLabel
+}
+
+func (m Model) renderSoundButton() string {
+	keyStyle := FooterSoundKey
+	labelStyle := FooterSoundLabel
+	if m.soundMuted {
+		keyStyle = FooterSoundKeyOff
+		labelStyle = FooterSoundLabelOff
+	}
+	switch m.visualFor(soundControlID()) {
+	case controlHovered:
+		keyStyle = FooterSoundKeyHover
+		labelStyle = FooterSoundLabelHover
+	case controlPressed:
+		keyStyle = FooterSoundKeyPressed
+		labelStyle = FooterSoundLabelPressed
+	}
+	trailing := "  "
+	if m.soundMuted {
+		trailing = " "
+	}
+	return labelStyle.Render(" ") +
+		keyStyle.Render(soundKey) +
+		labelStyle.Render(" "+m.soundButtonLabel()+trailing)
+}
+
+func (m Model) planFooter(cw int) footerLayout {
+	button := m.renderSoundButton()
+	buttonWidth := ansi.StringWidth(button)
+	if cw < buttonWidth {
+		return footerLayout{text: renderHints(m.footerHints(), cw)}
+	}
+	remaining := cw - buttonWidth
+	hints := ""
+	if remaining >= 4 {
+		hints = renderHints(m.footerHints(), remaining-3)
+	}
+	hintWidth := ansi.StringWidth(hints)
+	gap := max(cw-hintWidth-buttonWidth, 0)
+	return footerLayout{
+		text:       hints + Fill.Render(strings.Repeat(" ", gap)) + button,
+		soundX:     cw - buttonWidth,
+		soundWidth: buttonWidth,
+	}
+}
+
 func renderHints(hints []hint, cw int) string {
 	if len(hints) == 0 {
 		return ""

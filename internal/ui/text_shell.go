@@ -42,6 +42,10 @@ const (
 	hintWiden        = "widen"
 	hintWidenArrow   = "↔"
 
+	soundKey      = "M"
+	soundOnLabel  = "sound on"
+	soundOffLabel = "sound off"
+
 	actionSubtitleSyncDiscover = "discover & resolve"
 	actionSubtitleSyncResolve  = "resolve deps"
 	actionSubtitleBuild        = "assemble app"

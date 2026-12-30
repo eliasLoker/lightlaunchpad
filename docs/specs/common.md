@@ -192,13 +192,27 @@ Output region and footer:
   hints change with the open drawer, full-screen view or task state. Hints are
   prioritized and less important ones drop first on narrow terminals: update,
   log and cancel/close/esc first; quit next; target, device and env next; action
-  hints last. When at least one hint is hidden by the width, the footer ends
-  with a `↔ widen` indicator (arrow only when even that does not fit); it is not
+  hints last. The sound toggle is pinned at the far right and does not drop with
+  hints; it remains clickable while a task runs and while Output is full-screen.
+  When at least one hint is hidden by the width, the hint group ends with a
+  `↔ widen` indicator (arrow only when even that does not fit); it is not
   a key and only reminds that a wider window reveals the missing hints. During a task it shows `esc cancel` plus Output hints; in a
   selection drawer it shows `esc close`; in Environment it shows scrolling and
   `R recheck`. The footer uses one hint row plus a divider when inner height is
   at least 9, one hint row when inner height is at least 4, and is hidden below
-  that.
+  that. On terminals too narrow for the toggle it is hidden while `M` still
+  works.
+- **Completion sounds** — successful and failed Sync, Refresh dependencies,
+  Build and Run tasks play a short, quiet synthesised tone: a soft rising pair
+  of notes on success and a lower falling pair on failure. Run succeeds when an
+  Android app has been installed and launched, or when a desktop app process has
+  started; closing the desktop app later is silent. Cancellation, stopping the
+  app, blocked actions and everything in CLI tools and previews are silent.
+  Sounds are played asynchronously through the system audio player, and a
+  missing or failing player is ignored. The `M sound on` / `M sound off` toggle
+  in the footer switches all completion sounds for the session; click it or
+  press `M`, including while a task is running. Sound is on by default and the
+  preference is not persisted.
 - Below 4 columns or 2 rows the frame falls back to a single status line with
   no border.
 
@@ -225,6 +239,7 @@ footer cannot fit.
 | `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
+| `M` | Toggle completion sounds for the session; works while a task runs and in full-screen Output |
 | `esc` | Cancel a running task, close full-screen Output, close a drawer or Environment, or stop a running desktop app |
 | `q` | Quit while idle; ignored while a task runs |
 | `ctrl+c` | Cancel a running task; quit while idle |

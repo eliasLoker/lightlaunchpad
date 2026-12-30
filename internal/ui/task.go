@@ -423,7 +423,7 @@ func (m *Model) applyPhaseUpdate(update sync.PhaseUpdate) {
 	state.phases = append(state.phases, sync.PhaseResult{Phase: update.Phase, Status: update.Status, Count: update.Count})
 }
 
-func (m *Model) finishSync(res sync.Result) {
+func (m *Model) finishSync(res sync.Result) tea.Cmd {
 	p := m.taskPanel
 	m.running = false
 	m.frozenActions = nil
@@ -509,6 +509,7 @@ func (m *Model) finishSync(res sync.Result) {
 		m.setRefreshResult(finalKey, state.status, state.summary, state.duration)
 	}
 	m.finishOutput(state.status == actionSuccess)
+	return m.completionSound(state.status)
 }
 
 func (m Model) handleTaskStarted(msg taskStartedMsg) (tea.Model, tea.Cmd) {
@@ -557,7 +558,7 @@ func (m Model) handleTaskStartFailed(msg taskStartFailedMsg) (tea.Model, tea.Cmd
 	}
 	m.appendOutput(summary)
 	m.finishOutput(false)
-	return m, nil
+	return m, m.completionSound(actionFailure)
 }
 
 func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
@@ -565,8 +566,7 @@ func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishSync(sync.Result{Err: errors.New(errSyncClosedUnexpectedly)})
-		return m, nil
+		return m, m.finishSync(sync.Result{Err: errors.New(errSyncClosedUnexpectedly)})
 	}
 	switch msg.event.Kind {
 	case sync.EventOutput:
@@ -583,11 +583,9 @@ func (m Model) handleSyncEvent(msg syncEventMsg) (tea.Model, tea.Cmd) {
 		return m, waitSyncCmd(msg.panel, m.syncRun)
 	case sync.EventFinished:
 		if msg.event.Result != nil {
-			m.finishSync(*msg.event.Result)
-		} else {
-			m.finishSync(sync.Result{Err: errors.New(errSyncFinishedNoResult)})
+			return m, m.finishSync(*msg.event.Result)
 		}
-		return m, nil
+		return m, m.finishSync(sync.Result{Err: errors.New(errSyncFinishedNoResult)})
 	default:
 		return m, waitSyncCmd(msg.panel, m.syncRun)
 	}

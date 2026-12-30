@@ -93,11 +93,12 @@ func TestMouseActionHoverPressAndRelease(t *testing.T) {
 	if keyboard.running != released.running || keyboard.activeAction() != released.activeAction() || (keyCmd != nil) != (cmd != nil) {
 		t.Fatalf("click result differs from keyboard: click=%v/%v keyboard=%v/%v", released.running, released.activeAction(), keyboard.running, keyboard.activeAction())
 	}
-	if got := released.View().MouseMode; got != tea.MouseModeNone {
-		t.Fatalf("running task mouse mode = %v, want none", got)
+	if got := released.View().MouseMode; got != tea.MouseModeAllMotion {
+		t.Fatalf("running task mouse mode = %v, want all motion for the sound button", got)
 	}
-	if released.controlRegions() != nil {
-		t.Fatal("running task must not expose mouse controls")
+	regions := released.controlRegions()
+	if len(regions) != 1 || regions[0].id.kind != controlSound {
+		t.Fatalf("running task should expose only the sound control: %+v", regions)
 	}
 }
 
@@ -255,14 +256,15 @@ func TestMouseReleasedInFullscreenOutput(t *testing.T) {
 	if fullscreen.mouseCaptured() {
 		t.Fatal("fullscreen output must release mouse capture")
 	}
-	if got := fullscreen.View().MouseMode; got != tea.MouseModeNone {
-		t.Fatalf("fullscreen mouse mode = %v, want none", got)
+	if got := fullscreen.View().MouseMode; got != tea.MouseModeAllMotion {
+		t.Fatalf("fullscreen mouse mode = %v, want all motion for the sound button", got)
 	}
 	if fullscreen.hoveredControl.kind != controlNone {
 		t.Fatal("opening fullscreen should clear hover state")
 	}
-	if fullscreen.controlRegions() != nil {
-		t.Fatal("fullscreen output must not expose mouse controls")
+	regions := fullscreen.controlRegions()
+	if len(regions) != 1 || regions[0].id.kind != controlSound {
+		t.Fatalf("fullscreen output should expose only the sound control: %+v", regions)
 	}
 	clicked, _ := mouseClick(fullscreen, chipX, chipY)
 	if clicked.drawer != drawerNone {

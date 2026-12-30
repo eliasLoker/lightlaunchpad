@@ -14,6 +14,7 @@ import (
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
 	"lightlaunchpad/internal/runner"
+	"lightlaunchpad/internal/sound"
 	"lightlaunchpad/internal/sync"
 )
 
@@ -127,6 +128,9 @@ type Model struct {
 	updateCancel context.CancelFunc
 	updateLatest string
 
+	soundMuted bool
+	playSound  func(sound.Kind) error
+
 	hoveredControl controlID
 	pressedControl controlID
 }
@@ -149,6 +153,7 @@ func New(projectDir, homeDir string) Model {
 		now:           time.Now,
 		updateCtx:     updateCtx,
 		updateCancel:  updateCancel,
+		playSound:     sound.Play,
 	}
 }
 
@@ -288,6 +293,11 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.phase = phaseDashboard
+		return m, nil
+	}
+
+	if key == "M" {
+		m.toggleSound()
 		return m, nil
 	}
 
@@ -465,7 +475,7 @@ func (m Model) View() tea.View {
 	v.AltScreen = true
 	v.WindowTitle = AppName
 	v.BackgroundColor = Background
-	if m.mouseCaptured() {
+	if m.mouseCaptured() || m.soundControlVisible(w, h) {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
 	return v

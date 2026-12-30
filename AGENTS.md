@@ -42,6 +42,7 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - `internal/run` — device tracking, AVD discovery/startup, install and launch, desktop app sessions
 - `internal/runner` — shared subprocess streaming and process-group cancellation
 - `internal/version` — release `VersionName`/`VersionCode` injected via `-ldflags`, dev fallback from build info
+- `internal/sound` — synthesized completion tones and asynchronous playback through the system audio player
 - `internal/update` — GitHub latest-release lookup, semver comparison and installer command, free of UI imports
 - `scripts/` and `install.sh` — local cross-platform build, release publishing and user installer (no GitHub Actions)
 - `docs/specs` — product specs: `common.md` for shared UI and interaction rules, `sync.md` for Sync, `build.md` for Build, `run.md` for Run, `roadmap.md` for product scope, `backlog.md` for deferred work and known gaps, `update.md` for the update check, `desktop-support.md` for the desktop support plan and task statuses; keep them in sync when behavior changes; `docs/releasing.md` documents the local release flow

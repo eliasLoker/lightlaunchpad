@@ -68,6 +68,8 @@ deferred work lives in [backlog.md](backlog.md).
   same preconditions, phases, output and cancellation as Sync; success is shown
   as `Dependencies refreshed · <duration>` in its own result, separate from
   Sync's. Other targets keep their session state.
+- Successful and failed Sync or Refresh play the corresponding completion
+  sound; cancellation is silent. See [common.md](common.md).
 
 ## Sync phases
 

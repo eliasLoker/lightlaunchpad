@@ -57,6 +57,8 @@ deferred work lives in [backlog.md](backlog.md).
 - Build failure keeps the screen usable; the full log stays in Output. The
   Output region expands on failure and collapses to its compact tail after a
   successful build while the user is following the tail.
+- Successful and failed builds play the corresponding completion sound;
+  cancellation is silent. See [common.md](common.md).
 - A desktop app running in the background does not lock Build: Sync, Build and
   `Stop app` remain available in the action deck.
 

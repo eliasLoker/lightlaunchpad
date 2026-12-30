@@ -680,7 +680,7 @@ func (m Model) handleDesktopStart(msg desktopStartMsg) (tea.Model, tea.Cmd) {
 		m.setDesktopState(msg.key, &desktopState{status: actionFailure, summary: msg.err.Error()})
 		m.appendOutput(msg.err.Error())
 		m.finishOutput(false)
-		return m, nil
+		return m, m.completionSound(actionFailure)
 	}
 	m.desktopRun = msg.run
 	cmds := []tea.Cmd{waitDesktopCmd(msg.key, msg.run)}
@@ -695,8 +695,7 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopClosedUnexpectedly)})
-		return m, nil
+		return m, m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopClosedUnexpectedly)})
 	}
 	switch msg.event.Kind {
 	case run.EventOutput:
@@ -710,28 +709,32 @@ func (m Model) handleDesktopEvent(msg desktopEventMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, waitDesktopCmd(msg.key, msg.run)
 	case run.EventStarted:
-		if m.running && m.taskPanel == panelRun && m.activeKey == msg.key {
+		started := m.running && m.taskPanel == panelRun && m.activeKey == msg.key
+		if started {
 			m.running = false
 			m.frozenActions = nil
 			m.cancelRequested = false
 			m.endTask()
 		}
 		m.setDesktopState(msg.key, &desktopState{status: actionRunning, stage: runStageRunning})
-		return m, waitDesktopCmd(msg.key, msg.run)
+		wait := waitDesktopCmd(msg.key, msg.run)
+		if started {
+			return m, batchOrNil([]tea.Cmd{m.completionSound(actionSuccess), wait})
+		}
+		return m, wait
 	case run.EventFinished:
 		if msg.event.Result != nil {
-			m.finishDesktop(msg.key, *msg.event.Result)
-		} else {
-			m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopFinishedWithoutResult)})
+			return m, m.finishDesktop(msg.key, *msg.event.Result)
 		}
-		return m, nil
+		return m, m.finishDesktop(msg.key, run.Result{Err: errors.New(errDesktopFinishedWithoutResult)})
 	default:
 		return m, waitDesktopCmd(msg.key, msg.run)
 	}
 }
 
-func (m *Model) finishDesktop(key targetKey, res run.Result) {
-	if m.running && m.taskPanel == panelRun && m.activeKey == key {
+func (m *Model) finishDesktop(key targetKey, res run.Result) tea.Cmd {
+	wasStarting := m.running && m.taskPanel == panelRun && m.activeKey == key
+	if wasStarting {
 		m.running = false
 		m.frozenActions = nil
 		m.cancelRequested = false
@@ -778,6 +781,10 @@ func (m *Model) finishDesktop(key targetKey, res run.Result) {
 	}
 	m.setDesktopState(key, state)
 	m.finishOutput(state.status == actionSuccess)
+	if wasStarting {
+		return m.completionSound(state.status)
+	}
+	return nil
 }
 
 func (m *Model) stopDesktop() {
@@ -818,8 +825,7 @@ func (m Model) handleRunStartFailed(msg runStartFailedMsg) (tea.Model, tea.Cmd) 
 	m.setRunFailure(m.activeKey, msg.err.Error())
 	m.appendOutput(msg.err.Error())
 	m.finishOutput(false)
-	cmd := m.refreshAfterRun()
-	return m, cmd
+	return m, batchOrNil([]tea.Cmd{m.completionSound(actionFailure), m.refreshAfterRun()})
 }
 
 func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
@@ -827,9 +833,7 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !msg.ok {
-		m.finishRun(run.Result{Err: errors.New(errRunClosedUnexpectedly)})
-		cmd := m.refreshAfterRun()
-		return m, cmd
+		return m, batchOrNil([]tea.Cmd{m.finishRun(run.Result{Err: errors.New(errRunClosedUnexpectedly)}), m.refreshAfterRun()})
 	}
 	switch msg.event.Kind {
 	case run.EventOutput:
@@ -843,19 +847,19 @@ func (m Model) handleRunEvent(msg runEventMsg) (tea.Model, tea.Cmd) {
 		m.runStates[m.activeKey].stage = msg.event.Stage.Label()
 		return m, waitRunCmd(msg.panel, m.runRun)
 	case run.EventFinished:
+		var soundCmd tea.Cmd
 		if msg.event.Result != nil {
-			m.finishRun(*msg.event.Result)
+			soundCmd = m.finishRun(*msg.event.Result)
 		} else {
-			m.finishRun(run.Result{Err: errors.New(errRunFinishedWithoutResult)})
+			soundCmd = m.finishRun(run.Result{Err: errors.New(errRunFinishedWithoutResult)})
 		}
-		cmd := m.refreshAfterRun()
-		return m, cmd
+		return m, batchOrNil([]tea.Cmd{soundCmd, m.refreshAfterRun()})
 	default:
 		return m, waitRunCmd(msg.panel, m.runRun)
 	}
 }
 
-func (m *Model) finishRun(res run.Result) {
+func (m *Model) finishRun(res run.Result) tea.Cmd {
 	m.running = false
 	m.frozenActions = nil
 	m.runRun = nil
@@ -906,6 +910,7 @@ func (m *Model) finishRun(res run.Result) {
 	}
 	m.runStates[key] = state
 	m.finishOutput(state.status == actionSuccess)
+	return m.completionSound(state.status)
 }
 
 func outputContains(lines []string, text string) bool {
