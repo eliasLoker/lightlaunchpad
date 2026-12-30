@@ -151,6 +151,10 @@ func actionName(p panel) string {
 		return actionBuildName
 	case panelRun:
 		return actionRunName
+	case panelPreviewScan:
+		return actionScanPreviewsName
+	case panelPreviewRender:
+		return actionRenderPreviewName
 	}
 	return ""
 }
@@ -308,6 +312,20 @@ func (m *Model) cancelTask() tea.Cmd {
 			return nil
 		}
 		return cancelBuildCmd(m.buildRun)
+	}
+	if m.taskPanel == panelPreviewScan {
+		if m.previewScan == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelScanCmd(m.previewScan)
+	}
+	if m.taskPanel == panelPreviewRender {
+		if m.previewRender == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelRenderCmd(m.previewRender)
 	}
 	if m.syncRun == nil {
 		m.cancelRequested = true

@@ -165,14 +165,66 @@ func TestCLIToolsScreenSizes(t *testing.T) {
 	}
 }
 
-func TestCLIToolsFoundStateShowsPath(t *testing.T) {
-	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusFound, Path: "/usr/local/bin/android", OS: "darwin", Arch: "arm64"})
+func TestCLIToolsFoundStateShowsPathAndVersion(t *testing.T) {
+	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusFound, Version: "1.1.17205650", Path: "/usr/local/bin/android", OS: "darwin", Arch: "arm64"})
 	m.page = pageCLITools
 	text := plain(m.renderCLITools(120, 40))
-	for _, want := range []string{"✓ Android CLI found", "/usr/local/bin/android", "Screenshots", "disabled", "has not been checked yet"} {
+	for _, want := range []string{"✓ Android CLI found", "1.1.17205650", "/usr/local/bin/android", "Screenshots"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("found CLI screen missing %q:\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "disabled") || strings.Contains(text, "has not been checked yet") {
+		t.Errorf("found CLI screen should enable Screenshots:\n%s", text)
+	}
+	if !m.cliScreenshotsEnabled() {
+		t.Fatal("Screenshots should be enabled when CLI is found")
+	}
+}
+
+func TestCLIToolsUnsupportedState(t *testing.T) {
+	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusUnsupported, Version: "0.9.1", Path: "/usr/local/bin/android", OS: "linux", Arch: "amd64"})
+	m.page = pageCLITools
+	text := plain(m.renderCLITools(120, 40))
+	for _, want := range []string{
+		"✗ Android CLI unsupported",
+		"0.9.1",
+		"/usr/local/bin/android",
+		"Upgrade:",
+		"linux_x86_64",
+		"Docs:",
+		androidcli.DocsURL,
+		"Screenshots",
+		"disabled",
+		"too old",
+		"Upgrade Android CLI",
+		"press R to recheck",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("unsupported CLI screen missing %q:\n%s", want, text)
+		}
+	}
+	if m.cliScreenshotsEnabled() {
+		t.Fatal("Screenshots should stay disabled for unsupported CLI")
+	}
+	next, cmd := m.Update(key("enter"))
+	m = next.(Model)
+	if cmd != nil || m.page != pageCLITools || m.running {
+		t.Fatal("enter must not start previews when CLI is unsupported")
+	}
+}
+
+func TestCLIToolsEnterOpensPreviewsWhenFound(t *testing.T) {
+	m := modelWithCLI(androidcli.Report{Status: androidcli.StatusFound, Version: "1.1.17205650", Path: "/usr/local/bin/android", OS: "darwin", Arch: "arm64"})
+	next, _ := m.Update(key("c"))
+	m = next.(Model)
+	next, cmd := m.Update(key("enter"))
+	m = next.(Model)
+	if cmd == nil || m.page != pagePreviews || !m.running || m.taskPanel != panelPreviewScan {
+		t.Fatalf("enter should open previews and start discovery: page=%v running=%v panel=%v cmd=%v", m.page, m.running, m.taskPanel, cmd != nil)
+	}
+	if len(m.previewScanModules()) != 3 {
+		t.Fatalf("scan modules = %+v", m.previewScanModules())
 	}
 }
 

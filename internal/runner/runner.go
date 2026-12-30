@@ -18,8 +18,16 @@ const (
 	KindExited
 )
 
+type Source int
+
+const (
+	SourceStdout Source = iota
+	SourceStderr
+)
+
 type Event struct {
 	Kind   Kind
+	Source Source
 	Line   string
 	Result Result
 }
@@ -110,18 +118,18 @@ func (s *Session) Cancel() {
 
 func (s *Session) run(stdout, stderr io.Reader) {
 	var wg sync.WaitGroup
-	read := func(r io.Reader) {
+	read := func(r io.Reader, source Source) {
 		defer wg.Done()
 		scanner := bufio.NewScanner(r)
 		scanner.Buffer(make([]byte, 0, 64*1024), maxLineSize)
 		for scanner.Scan() {
-			s.events <- Event{Kind: KindLine, Line: scanner.Text()}
+			s.events <- Event{Kind: KindLine, Source: source, Line: scanner.Text()}
 		}
 	}
 
 	wg.Add(2)
-	go read(stdout)
-	go read(stderr)
+	go read(stdout, SourceStdout)
+	go read(stderr, SourceStderr)
 	wg.Wait()
 
 	err := s.cmd.Wait()

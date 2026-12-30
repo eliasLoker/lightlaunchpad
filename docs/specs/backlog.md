@@ -19,6 +19,20 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 - **Richer project discovery** — only Android application variants are
   discovered; library module variants and composite or included builds are not
   modeled.
+- **Preview discovery for Compose Multiplatform libraries** — Android CLI
+  only scans modules with `com.android.application` or `com.android.library`;
+  Kotlin Multiplatform library modules using `com.android.kotlin.multiplatform.library`
+  fail `preview list` (`generateDebugComposePreviewRunfiles`). Discovery scans
+  application modules with `--all` to surface their dependent previews and
+  filters duplicates once a library module scans successfully, but previews
+  from unsupported library modules stay grouped under the app module and the
+  library reports its CLI error. Rendering those FQNs through the app target
+  works.
+- **Cross-platform opener verification** — the folder-opening flow was verified
+  manually only on macOS. Linux (`xdg-open`) and Windows (`explorer`) openers
+  are covered by unit tests for command selection and wait for a manual check
+  on those platforms (non-blocking task 5.4 in
+  [screenshots.md](screenshots.md)).
 - **Automated real-project verification** — Gradle init scripts, desktop
   target detection and desktop build/run flows are covered only by unit tests
   with fakes; there are no fixtures or integration tests against real
@@ -39,5 +53,14 @@ These are deliberate trade-offs of v1, not planned work:
   dependency changes on the next Build, Run or Refresh dependencies.
 - Startup checks do not run Gradle; discovery and dependency resolution happen
   only inside Sync.
+- Screenshot cache files live outside the project in one folder per source
+  file and are rendered fresh on every `enter`; stale cache files that no
+  longer match a discovered preview are ignored and not cleaned up, while
+  stale configuration PNGs of a rendered preview are pruned after a successful
+  render without touching other previews in the same file folder. A preview
+  function with several configurations keeps one list row and opens the file
+  folder containing all configuration PNGs: Android CLI can only filter
+  rendering by FQN and its render output has no parameters to map images back
+  to list configurations.
 - Project files are never modified; the sync init script lives in a temporary
   directory.

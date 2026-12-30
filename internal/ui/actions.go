@@ -418,8 +418,11 @@ func (m Model) cliTileStatus() (string, textKind) {
 	if !m.cliChecked {
 		return tileStatusCLINotChecked, textMuted
 	}
-	if m.cliReport.Status == androidcli.StatusFound {
+	switch m.cliReport.Status {
+	case androidcli.StatusFound:
 		return tileStatusCLIFound, textOK
+	case androidcli.StatusUnsupported:
+		return tileStatusCLIUnsupported, textError
 	}
 	return tileStatusCLIMissing, textError
 }

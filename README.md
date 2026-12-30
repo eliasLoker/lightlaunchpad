@@ -28,6 +28,7 @@ A terminal launchpad for Android and desktop projects: sync, build, install and 
 - JDK 17 or newer
 - Gradle 8.0 or newer through the project's wrapper
 - Android targets: Android Gradle Plugin 8.0 or newer and the Android SDK for the project's compile SDK
+- Compose preview screenshots (optional): Android CLI (`android`) with preview support; without it the `CLI tools` screen explains how to install or upgrade it
 - Desktop targets: a JVM `application` or Compose Desktop setup; desktop targets do not require the Android SDK, `adb`, a device or an AVD
 
 ## Install
@@ -78,6 +79,15 @@ offers Sync, Build, Run and Refresh dependencies. Press `t` to open the target
 drawer: module paths, kinds, targets (`Desktop` for a desktop module, Android
 variants such as `Debug` and `Release`, and both for a Compose Multiplatform
 module) with per-target sync status.
+
+After the first Sync, projects with Android modules also show a secondary
+`CLI tools` tile (`c`). It reports whether Android CLI is available and opens
+`Screenshots` (`enter`): a project-wide list of Compose `@Preview` functions
+discovered with `android preview list`. `enter` on a preview renders just that
+preview with `android preview render` to a cache folder outside the project
+and opens that folder in the system file manager with all configuration PNGs;
+`o` reopens a cached preview folder, `R` rescans and `esc` goes back. Android CLI is optional and never blocks Sync, Build or Run.
+See [docs/specs/screenshots.md](docs/specs/screenshots.md) for details.
 
 Press `s` to sync the selected target: configure the project, discover modules
 and variants, and resolve dependencies. Press `d` to refresh the selected

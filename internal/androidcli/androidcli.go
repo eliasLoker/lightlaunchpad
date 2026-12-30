@@ -2,7 +2,10 @@ package androidcli
 
 import (
 	"os/exec"
+	"regexp"
 	"runtime"
+	"strconv"
+	"strings"
 )
 
 const DocsURL = "https://developer.android.com/cli"
@@ -10,19 +13,22 @@ const DocsURL = "https://developer.android.com/cli"
 type Status string
 
 const (
-	StatusMissing Status = "missing"
-	StatusFound   Status = "found"
+	StatusMissing     Status = "missing"
+	StatusFound       Status = "found"
+	StatusUnsupported Status = "unsupported"
 )
 
 type Report struct {
-	Status Status
-	Path   string
-	OS     string
-	Arch   string
+	Status  Status
+	Path    string
+	Version string
+	OS      string
+	Arch    string
 }
 
 type Env struct {
 	LookPath func(string) (string, error)
+	Run      func(path string, args ...string) (string, error)
 	GOOS     string
 	GOARCH   string
 }
@@ -30,8 +36,12 @@ type Env struct {
 func OSEnv() Env {
 	return Env{
 		LookPath: exec.LookPath,
-		GOOS:     runtime.GOOS,
-		GOARCH:   runtime.GOARCH,
+		Run: func(path string, args ...string) (string, error) {
+			out, err := exec.Command(path, args...).Output()
+			return string(out), err
+		},
+		GOOS:   runtime.GOOS,
+		GOARCH: runtime.GOARCH,
 	}
 }
 
@@ -46,7 +56,60 @@ func Detect(env Env) Report {
 	}
 	report.Status = StatusFound
 	report.Path = path
+	if env.Run == nil {
+		report.Status = StatusUnsupported
+		return report
+	}
+	out, err := env.Run(path, "--no-metrics", "--version")
+	if err != nil {
+		report.Status = StatusUnsupported
+		return report
+	}
+	version := ParseVersion(out)
+	report.Version = version
+	if !SupportedVersion(version) {
+		report.Status = StatusUnsupported
+	}
 	return report
+}
+
+func ParseVersion(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if _, _, ok := versionNumbers(line); ok {
+			return line
+		}
+	}
+	return ""
+}
+
+var versionPattern = regexp.MustCompile(`^(\d+)\.(\d+)`)
+
+func versionNumbers(version string) (int, int, bool) {
+	match := versionPattern.FindStringSubmatch(strings.TrimSpace(version))
+	if match == nil {
+		return 0, 0, false
+	}
+	major, err := strconv.Atoi(match[1])
+	if err != nil {
+		return 0, 0, false
+	}
+	minor, err := strconv.Atoi(match[2])
+	if err != nil {
+		return 0, 0, false
+	}
+	return major, minor, true
+}
+
+func SupportedVersion(version string) bool {
+	major, minor, ok := versionNumbers(version)
+	if !ok {
+		return false
+	}
+	return major > 1 || (major == 1 && minor >= 1)
 }
 
 func InstallHint(goos, goarch string) string {

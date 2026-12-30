@@ -49,6 +49,17 @@ v1 product is complete and consists of:
   expanded while running and after failure or cancellation, full-screen on `l`;
   streaming, wrapping, auto-follow with scroll detachment, Gradle failure
   highlighting, and scroll preservation across drawers and full-screen.
+- **CLI tools and Screenshots** — optional `CLI tools` (`c`) page after the
+  first Sync for projects with Android modules, reporting Android CLI status
+  with per-OS install or upgrade hints and docs link without affecting Sync,
+  Build or Run readiness. `Screenshots` discovers Compose `@Preview` functions
+  with `android preview list` per Android module into a
+  `module -> file -> preview` list, renders only the selected preview with
+  `android preview render` into a cache folder outside the project and opens
+  that folder with all configuration PNGs in the system file manager;
+  generated previews show `✓ generated` (with an image count when several
+  configurations exist) and reopen with `o`. Details live in
+  [screenshots.md](screenshots.md).
 - **Update check** — release builds check the latest GitHub release once at
   session start, show an `↑ vX.Y.Z` header badge and a `u copy update` footer
   hint, and copy the installer command to the clipboard; the command is also

@@ -7,14 +7,16 @@ import (
 )
 
 const (
-	actionSyncName     = "Sync"
-	actionRefreshName  = "Refresh"
-	actionRefreshTitle = "Refresh dependencies"
-	actionBuildName    = "Build"
-	actionRunName      = "Run"
-	actionStopName     = "Stop app"
-	actionCLIToolsName = "CLI tools"
-	actionDefaultName  = "Action"
+	actionSyncName          = "Sync"
+	actionRefreshName       = "Refresh"
+	actionRefreshTitle      = "Refresh dependencies"
+	actionBuildName         = "Build"
+	actionRunName           = "Run"
+	actionStopName          = "Stop app"
+	actionCLIToolsName      = "CLI tools"
+	actionScanPreviewsName  = "Scan previews"
+	actionRenderPreviewName = "Render preview"
+	actionDefaultName       = "Action"
 
 	reasonNotAndroidProject  = "Not an Android project"
 	reasonEnvCheckRunning    = "Environment check is still running"

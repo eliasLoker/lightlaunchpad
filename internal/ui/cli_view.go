@@ -60,21 +60,29 @@ func (m *Model) handleCLIKey(key string) tea.Cmd {
 	case "esc":
 		m.page = pageDashboard
 	case "R":
+		m.cliChecked = false
 		return m.detectCLICmd()
+	case "enter":
+		if m.cliScreenshotsEnabled() {
+			return m.startPreviewDiscovery()
+		}
 	}
 	return nil
 }
 
 func (m Model) cliScreenshotsEnabled() bool {
-	return false
+	return m.cliChecked && m.cliReport.Status == androidcli.StatusFound
 }
 
 func (m Model) cliScreenshotsReason() string {
 	if !m.cliChecked {
 		return cliReasonChecking
 	}
-	if m.cliReport.Status == androidcli.StatusMissing {
+	switch m.cliReport.Status {
+	case androidcli.StatusMissing:
 		return cliReasonMissing
+	case androidcli.StatusUnsupported:
+		return cliReasonUnsupported
 	}
 	return cliReasonFoundUnchecked
 }
@@ -105,8 +113,12 @@ func (m Model) cliToolsRows(cw int) []styledText {
 		add(cliStatusMissing, textError)
 		add(cliInstallLabel+androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), textMuted)
 		add(cliDocsLabel+androidcli.DocsURL, textAccent)
+	case m.cliReport.Status == androidcli.StatusUnsupported:
+		add(previewUnsupportedLine(m.cliReport.Version, m.cliReport.Path), textError)
+		add(cliUpgradeLabel+androidcli.InstallHint(m.cliReport.OS, m.cliReport.Arch), textMuted)
+		add(cliDocsLabel+androidcli.DocsURL, textAccent)
 	default:
-		add(cliStatusFound+" · "+m.cliReport.Path, textOK)
+		add(previewFoundLine(m.cliReport.Version, m.cliReport.Path), textOK)
 	}
 	add("", textNormal)
 	add(cliToolsTitle, textAccent)
@@ -115,10 +127,15 @@ func (m Model) cliToolsRows(cw int) []styledText {
 	} else {
 		add(cliScreenshotsName+" · "+cliScreenshotsDisabled, textMuted)
 		add(m.cliScreenshotsReason(), textWarning)
-		if m.cliReport.Status != androidcli.StatusFound {
+		switch m.cliReport.Status {
+		case androidcli.StatusMissing:
 			add("", textNormal)
 			add(cliMissingExplanation, textMuted)
 			add(cliRecheckHint, textMuted)
+		case androidcli.StatusUnsupported:
+			add("", textNormal)
+			add(cliUnsupportedExplanation, textMuted)
+			add(cliAfterUpgradeRecheckHint, textMuted)
 		}
 	}
 	return out

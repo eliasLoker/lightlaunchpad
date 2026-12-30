@@ -136,8 +136,24 @@ Output region and footer:
   keeps it visible but disabled with the reason when the CLI is missing or
   unsupported, shows the install hint for the current OS with a docs link, and
   has `enter open`, `R recheck` and `esc back` footers. Entering checks the CLI
-  when it has not been checked in this session; `R` always rechecks. The CLI
+  when it has not been checked in this session; `R` always rechecks,
+  `enter` opens `Screenshots` when the CLI is found and supported. The CLI
   check is optional and never changes Sync, Build or Run readiness.
+- **Screenshots (preview list)** — opened by `enter` on `Screenshots` in CLI
+  tools; opening it starts project-wide discovery with
+  `android preview list` for every Android module and shows a framed
+  `module -> file -> preview` list with non-selectable headers, module errors
+  under their headers, `✓ generated` markers (with image count when several
+  configurations exist) from the preview cache and an
+  empty state when no previews exist. The footer offers `↑↓ select`,
+  `enter render and open` (or `enter regenerate` on a generated row),
+  `o open`, `R rescan`, `l log` and `esc back`; discovery and rendering run as
+  cancellable tasks with progress and streamed Output, and cancellation returns
+  from discovery to CLI tools and keeps the list during rendering. Rendering
+  writes the configuration PNGs to the cache folder outside the project and
+  opens that folder in the system file manager; the list keeps its selection
+  afterwards and reports opener failures.
+  See [screenshots.md](screenshots.md).
 - **Environment** — opened by `e` in place over the readiness area: the action
   bar stays and Output stays visible underneath. It is titled
   `Environment · Android` or `Environment · Desktop`, lists checks relevant to
@@ -198,9 +214,11 @@ footer cannot fit.
 | `r` | Run the selected target |
 | `d` | Refresh the selected target's dependencies |
 | `t` | Open or close the target drawer |
-| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews |
 | `e` | Open or close Environment details |
 | `c` | Open the CLI tools screen when the project has Android modules after Sync |
+| `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row) |
+| `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
 | `esc` | Cancel a running task, close full-screen Output, close a drawer or Environment, or stop a running desktop app |

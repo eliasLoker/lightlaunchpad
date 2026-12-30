@@ -13,6 +13,7 @@ import (
 	"lightlaunchpad/internal/build"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
+	"lightlaunchpad/internal/runner"
 	"lightlaunchpad/internal/sync"
 )
 
@@ -30,6 +31,7 @@ type pageKind int
 const (
 	pageDashboard pageKind = iota
 	pageCLITools
+	pagePreviews
 )
 
 type panel int
@@ -38,6 +40,8 @@ const (
 	panelSync panel = iota
 	panelBuild
 	panelRun
+	panelPreviewScan
+	panelPreviewRender
 	panelCount
 )
 
@@ -58,6 +62,14 @@ type Model struct {
 	cliChecked bool
 	cliReport  androidcli.Report
 	detectCLI  func() androidcli.Report
+
+	preview          previewState
+	previewScan      *androidcli.Scan
+	previewRender    *runner.Session
+	previewRenderKey previewKey
+	previewStdout    []string
+	userCacheDir     func() (string, error)
+	openImage        func(string) error
 
 	runItems     []string
 	runTargets   []runItem
@@ -211,6 +223,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleBuildStartFailed(msg)
 	case buildEventMsg:
 		return m.handleBuildEvent(msg)
+	case previewScanStartedMsg:
+		return m.handlePreviewScanStarted(msg)
+	case previewScanEventMsg:
+		return m.handlePreviewScanEvent(msg)
+	case previewRenderStartedMsg:
+		return m.handlePreviewRenderStarted(msg)
+	case previewRenderEventMsg:
+		return m.handlePreviewRenderEvent(msg)
+	case previewOpenedMsg:
+		return m.handlePreviewOpened(msg)
 	case runStartedMsg:
 		return m.handleRunStarted(msg)
 	case runStartFailedMsg:
@@ -297,6 +319,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if m.page == pageCLITools {
 		return m, m.handleCLIKey(key)
+	}
+	if m.page == pagePreviews {
+		return m, m.handlePreviewsKey(key)
 	}
 
 	if key == "esc" {
@@ -430,6 +455,8 @@ func (m Model) View() tea.View {
 		content = renderSplash(w, h, m.splashFrame)
 	case m.page == pageCLITools:
 		content = m.renderCLITools(w, h)
+	case m.page == pagePreviews:
+		content = m.renderPreviews(w, h)
 	default:
 		content = m.renderDashboard(w, h)
 	}
