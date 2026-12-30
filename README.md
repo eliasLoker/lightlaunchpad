@@ -101,8 +101,9 @@ usable until the app exits or `esc` stops it; while it runs the Run slot becomes
 Stop app. Output streams into the Output pane, wraps long lines, highlights
 Gradle's `What went wrong` section and expands while a task runs or fails;
 `esc` cancels the current task. Sync, Refresh dependencies, Build and Run play
-a short, quiet tone when they succeed or fail; cancellation, CLI tools and
-previews are silent. Toggle sound for the session with `M` or by clicking the
+a short office cue when they succeed or fail: a soft, brief mouse click on
+success and a laptop-lid thump on failure; cancellation, CLI tools and previews
+are silent. Toggle sound for the session with `M` or by clicking the
 accented `M sound on` hint after `quit` in the footer. Like other hints it hides
 first on narrow terminals; `M` keeps working.
 

@@ -205,8 +205,9 @@ Output region and footer:
   when inner height is at least 9, one hint row when inner height is at least
   4, and is hidden below that.
 - **Completion sounds** — successful and failed Sync, Refresh dependencies,
-  Build and Run tasks play a short, quiet synthesised tone: a soft rising pair
-  of notes on success and a lower falling pair on failure. Run succeeds when an
+  Build and Run tasks play a short office cue: a soft, brief recorded mouse
+  click on success and a low synthesised laptop-lid thump with a brief latch
+  click on failure. Run succeeds when an
   Android app has been installed and launched, or when a desktop app process has
   started; closing the desktop app later is silent. Cancellation, stopping the
   app, blocked actions and everything in CLI tools and previews are silent.

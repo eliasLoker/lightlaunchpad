@@ -20,15 +20,18 @@ func available(names ...string) func(string) (string, error) {
 	}
 }
 
-func TestWAVIsSoftBoundedAndShort(t *testing.T) {
+func TestWAVClickAndThumpAreBoundedAndShort(t *testing.T) {
 	cases := []struct {
 		kind    Kind
 		minimum time.Duration
 		maximum time.Duration
+		peakMin int
+		peakMax int
 	}{
-		{KindSuccess, 300 * time.Millisecond, 600 * time.Millisecond},
-		{KindError, 300 * time.Millisecond, 600 * time.Millisecond},
+		{KindSuccess, 35 * time.Millisecond, 55 * time.Millisecond, 9500, 11500},
+		{KindError, 160 * time.Millisecond, 230 * time.Millisecond, 11500, 14500},
 	}
+	peaks := map[Kind]int{}
 	for _, tc := range cases {
 		data := WAV(tc.kind)
 		if string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" || string(data[36:40]) != "data" {
@@ -55,11 +58,9 @@ func TestWAVIsSoftBoundedAndShort(t *testing.T) {
 				peak = value
 			}
 		}
-		if peak < 1000 {
-			t.Errorf("kind %d peak = %d, sound is effectively silent", tc.kind, peak)
-		}
-		if peak > 20000 {
-			t.Errorf("kind %d peak = %d, sound is too loud", tc.kind, peak)
+		peaks[tc.kind] = peak
+		if peak < tc.peakMin || peak > tc.peakMax {
+			t.Errorf("kind %d peak = %d, want %d..%d", tc.kind, peak, tc.peakMin, tc.peakMax)
 		}
 		first := int16(binary.LittleEndian.Uint16(data[wavHeaderSize:]))
 		last := int16(binary.LittleEndian.Uint16(data[len(data)-bytesPerSample:]))

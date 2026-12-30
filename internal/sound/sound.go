@@ -2,10 +2,12 @@ package sound
 
 import (
 	"context"
+	_ "embed"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
+	"math/rand"
 	"os"
 	"os/exec"
 	"runtime"
@@ -19,6 +21,9 @@ const (
 	KindError
 )
 
+//go:embed assets/mouse_click.wav
+var mouseClickWAV []byte
+
 var ErrUnavailable = errors.New("no sound player available")
 
 const (
@@ -28,10 +33,15 @@ const (
 	wavHeaderSize  = 44
 )
 
-type note struct {
+func ms(value float64) time.Duration {
+	return time.Duration(value * float64(time.Millisecond))
+}
+
+type toneLayer struct {
 	start     time.Duration
 	duration  time.Duration
 	frequency float64
+	slide     float64
 	amplitude float64
 	attack    time.Duration
 	release   time.Duration
@@ -40,65 +50,106 @@ type note struct {
 	third     float64
 }
 
+type noiseLayer struct {
+	start     time.Duration
+	duration  time.Duration
+	amplitude float64
+	attack    time.Duration
+	release   time.Duration
+	decay     time.Duration
+	smooth    float64
+	lowCut    float64
+	seed      int64
+}
+
 type composition struct {
-	duration time.Duration
-	notes    []note
+	duration   time.Duration
+	targetPeak float64
+	tones      []toneLayer
+	noises     []noiseLayer
 }
 
 func compositionFor(kind Kind) composition {
-	if kind == KindError {
-		return composition{
-			duration: 460 * time.Millisecond,
-			notes: []note{
-				{
-					start:     0,
-					duration:  210 * time.Millisecond,
-					frequency: 392.00,
-					amplitude: 0.24,
-					attack:    12 * time.Millisecond,
-					release:   30 * time.Millisecond,
-					decay:     95 * time.Millisecond,
-					second:    0.07,
-					third:     0.015,
-				},
-				{
-					start:     130 * time.Millisecond,
-					duration:  330 * time.Millisecond,
-					frequency: 293.66,
-					amplitude: 0.23,
-					attack:    14 * time.Millisecond,
-					release:   45 * time.Millisecond,
-					decay:     150 * time.Millisecond,
-					second:    0.05,
-					third:     0.01,
-				},
-			},
-		}
-	}
 	return composition{
-		duration: 400 * time.Millisecond,
-		notes: []note{
+		duration:   ms(195),
+		targetPeak: 0.40,
+		tones: []toneLayer{
 			{
 				start:     0,
-				duration:  200 * time.Millisecond,
-				frequency: 587.33,
-				amplitude: 0.27,
-				attack:    8 * time.Millisecond,
-				release:   25 * time.Millisecond,
-				decay:     85 * time.Millisecond,
+				duration:  ms(170),
+				frequency: 145,
+				slide:     0.62,
+				amplitude: 0.80,
+				attack:    ms(3),
+				release:   ms(55),
+				decay:     ms(46),
 				second:    0.12,
-				third:     0.035,
+				third:     0.03,
 			},
 			{
-				start:     115 * time.Millisecond,
-				duration:  285 * time.Millisecond,
-				frequency: 783.99,
-				amplitude: 0.24,
-				attack:    9 * time.Millisecond,
-				release:   35 * time.Millisecond,
-				decay:     130 * time.Millisecond,
+				start:     0,
+				duration:  ms(130),
+				frequency: 245,
+				slide:     0.86,
+				amplitude: 0.32,
+				attack:    ms(3),
+				release:   ms(38),
+				decay:     ms(30),
+				second:    0.18,
+				third:     0.04,
+			},
+			{
+				start:     0,
+				duration:  ms(55),
+				frequency: 620,
+				slide:     0.88,
+				amplitude: 0.15,
+				attack:    ms(1.8),
+				release:   ms(16),
+				decay:     ms(10),
 				second:    0.1,
-				third:     0.025,
+			},
+			{
+				start:     30 * time.Millisecond,
+				duration:  ms(18),
+				frequency: 1850,
+				amplitude: 0.055,
+				attack:    ms(0.4),
+				release:   ms(6),
+				decay:     ms(2.6),
+				second:    0.15,
+			},
+		},
+		noises: []noiseLayer{
+			{
+				start:     0,
+				duration:  ms(95),
+				amplitude: 0.32,
+				attack:    ms(2.5),
+				release:   ms(32),
+				decay:     ms(17),
+				smooth:    0.10,
+				seed:      21,
+			},
+			{
+				start:     0,
+				duration:  ms(50),
+				amplitude: 0.11,
+				attack:    ms(1.5),
+				release:   ms(16),
+				decay:     ms(6.5),
+				smooth:    0.28,
+				seed:      22,
+			},
+			{
+				start:     30 * time.Millisecond,
+				duration:  ms(12),
+				amplitude: 0.08,
+				attack:    ms(0.3),
+				release:   ms(4),
+				decay:     ms(1.6),
+				smooth:    0.55,
+				seed:      23,
 			},
 		},
 	}
@@ -114,31 +165,99 @@ func smoothRamp(value float64) float64 {
 	return 0.5 - 0.5*math.Cos(math.Pi*value)
 }
 
-func noteSample(current time.Duration, n note) float64 {
-	local := (current - n.start).Seconds()
-	duration := n.duration.Seconds()
-	if local < 0 || local > duration {
-		return 0
-	}
-	attack := n.attack.Seconds()
-	release := n.release.Seconds()
-	decay := n.decay.Seconds()
-	envelope := math.Exp(-local / decay)
+func envelope(local, duration, attack, release, decay float64) float64 {
+	value := math.Exp(-local / decay)
 	if attack > 0 {
-		envelope *= smoothRamp(local / attack)
+		value *= smoothRamp(local / attack)
 	}
 	if release > 0 {
-		envelope *= smoothRamp((duration - local) / release)
+		value *= smoothRamp((duration - local) / release)
 	}
-	phase := 2 * math.Pi * n.frequency * local
-	wave := math.Sin(phase) + n.second*math.Sin(2*phase) + n.third*math.Sin(3*phase)
-	return n.amplitude * envelope * wave
+	return value
+}
+
+func addTone(samples []float64, layer toneLayer) {
+	start := int(layer.start.Seconds() * sampleRate)
+	count := int(layer.duration.Seconds() * sampleRate)
+	duration := layer.duration.Seconds()
+	attack := layer.attack.Seconds()
+	release := layer.release.Seconds()
+	decay := layer.decay.Seconds()
+	slide := layer.slide
+	if slide <= 0 {
+		slide = 1
+	}
+	for i := 0; i < count && start+i < len(samples); i++ {
+		local := float64(i) / sampleRate
+		progress := local / duration
+		phase := 2 * math.Pi * layer.frequency * local * (1 + (slide-1)*progress/2)
+		wave := math.Sin(phase) + layer.second*math.Sin(2*phase) + layer.third*math.Sin(3*phase)
+		samples[start+i] += layer.amplitude * envelope(local, duration, attack, release, decay) * wave
+	}
+}
+
+func addNoise(samples []float64, layer noiseLayer) {
+	start := int(layer.start.Seconds() * sampleRate)
+	count := int(layer.duration.Seconds() * sampleRate)
+	duration := layer.duration.Seconds()
+	attack := layer.attack.Seconds()
+	release := layer.release.Seconds()
+	decay := layer.decay.Seconds()
+	random := rand.New(rand.NewSource(layer.seed))
+	filtered := 0.0
+	removed := 0.0
+	for i := 0; i < count && start+i < len(samples); i++ {
+		white := random.Float64()*2 - 1
+		value := white
+		if layer.smooth > 0 && layer.smooth < 1 {
+			filtered += layer.smooth * (white - filtered)
+			value = filtered
+		}
+		if layer.lowCut > 0 && layer.lowCut < 1 {
+			removed += layer.lowCut * (white - removed)
+			value -= removed
+		}
+		local := float64(i) / sampleRate
+		samples[start+i] += layer.amplitude * envelope(local, duration, attack, release, decay) * value
+	}
+}
+
+func mixedSamples(comp composition) []float64 {
+	samples := make([]float64, int(comp.duration.Seconds()*sampleRate))
+	for _, layer := range comp.tones {
+		addTone(samples, layer)
+	}
+	for _, layer := range comp.noises {
+		addNoise(samples, layer)
+	}
+	peak := 0.0
+	for _, value := range samples {
+		if abs := math.Abs(value); abs > peak {
+			peak = abs
+		}
+	}
+	target := comp.targetPeak
+	if target <= 0 {
+		target = 0.5
+	}
+	if peak > 0 {
+		scale := target / peak
+		for i := range samples {
+			samples[i] = math.Max(-1, math.Min(1, samples[i]*scale))
+		}
+	}
+	samples[0] = 0
+	samples[len(samples)-1] = 0
+	return samples
 }
 
 func WAV(kind Kind) []byte {
+	if kind != KindError {
+		return append([]byte(nil), mouseClickWAV...)
+	}
 	comp := compositionFor(kind)
-	samples := int(comp.duration.Seconds() * sampleRate)
-	dataBytes := samples * bytesPerSample
+	mix := mixedSamples(comp)
+	dataBytes := len(mix) * bytesPerSample
 	data := make([]byte, wavHeaderSize+dataBytes)
 	copy(data[0:4], "RIFF")
 	binary.LittleEndian.PutUint32(data[4:8], uint32(len(data)-8))
@@ -154,13 +273,7 @@ func WAV(kind Kind) []byte {
 	copy(data[36:40], "data")
 	binary.LittleEndian.PutUint32(data[40:44], uint32(dataBytes))
 
-	for i := 0; i < samples; i++ {
-		current := time.Duration(float64(i) / sampleRate * float64(time.Second))
-		sample := 0.0
-		for _, n := range comp.notes {
-			sample += noteSample(current, n)
-		}
-		sample = math.Max(-1, math.Min(1, sample))
+	for i, sample := range mix {
 		binary.LittleEndian.PutUint16(data[wavHeaderSize+i*bytesPerSample:], uint16(int16(math.Round(sample*32767))))
 	}
 	return data
