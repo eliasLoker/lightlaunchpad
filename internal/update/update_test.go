@@ -8,6 +8,22 @@ import (
 	"testing"
 )
 
+func TestInstallCommandPerOS(t *testing.T) {
+	for _, goos := range []string{"darwin", "linux"} {
+		command := InstallCommand(goos)
+		if !strings.HasPrefix(command, "curl -fsSL ") || !strings.Contains(command, "/install.sh | sh") {
+			t.Errorf("%s command = %q", goos, command)
+		}
+	}
+	command := InstallCommand("windows")
+	if !strings.HasPrefix(command, "powershell ") || !strings.Contains(command, "/install.ps1") {
+		t.Errorf("windows command = %q", command)
+	}
+	if strings.Contains(command, "install.sh") {
+		t.Errorf("windows command should use install.ps1: %q", command)
+	}
+}
+
 func TestCompare(t *testing.T) {
 	tests := []struct {
 		a, b string

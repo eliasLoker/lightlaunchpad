@@ -29,10 +29,28 @@ for target in darwin/arm64 linux/amd64; do
   rm -rf "$stage"
 done
 
+if ! command -v zip >/dev/null 2>&1; then
+  echo "build: zip is required for the Windows archive" >&2
+  exit 1
+fi
+
+name="lightlaunchpad_${VERSION}_windows_amd64"
+stage="dist/${name}"
+mkdir -p "$stage"
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o "$stage/lightlaunchpad.exe" ./cmd/lightlaunchpad
+cp install.ps1 "$stage/install.ps1"
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd dist && sha256sum *.tar.gz > checksums.txt)
+  (cd "$stage" && sha256sum lightlaunchpad.exe install.ps1 > checksums.txt)
 else
-  (cd dist && shasum -a 256 *.tar.gz > checksums.txt)
+  (cd "$stage" && shasum -a 256 lightlaunchpad.exe install.ps1 > checksums.txt)
+fi
+(cd "$stage" && zip -q -X "../${name}.zip" lightlaunchpad.exe install.ps1 checksums.txt)
+rm -rf "$stage"
+
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
+else
+  (cd dist && shasum -a 256 *.tar.gz *.zip > checksums.txt)
 fi
 
 echo "Built lightlaunchpad ${VERSION}:"

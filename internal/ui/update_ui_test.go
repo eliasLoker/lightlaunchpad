@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -11,6 +12,13 @@ import (
 	"lightlaunchpad/internal/update"
 	"lightlaunchpad/internal/version"
 )
+
+func updateCommandMarker() string {
+	if runtime.GOOS == "windows" {
+		return "powershell"
+	}
+	return "curl -fsSL"
+}
 
 func TestHeaderShowsUpdateBadge(t *testing.T) {
 	m := dashboardModel()
@@ -49,7 +57,7 @@ func TestCopyUpdateCommandShowsCommandAndCopies(t *testing.T) {
 	}
 	got := next.(Model)
 	joined := strings.Join(got.output, "\n")
-	if !strings.Contains(joined, "\n  "+update.InstallCommand) {
+	if !strings.Contains(joined, "\n  "+update.InstallCommand(runtime.GOOS)) {
 		t.Errorf("output should show the command on its own line, got %q", joined)
 	}
 	if !strings.Contains(joined, "v0.0.2") {
@@ -72,7 +80,7 @@ func TestUpdateRevealsHiddenOutputWithCommandAndResult(t *testing.T) {
 	next, _ = m.Update(updateCopiedMsg{backend: "pbcopy"})
 	m = next.(Model)
 	text := plain(renderDashboard(m, 80, 24))
-	for _, want := range []string{"Output", "Update to v0.0.2:", "curl -fsSL", "Copied update command to clipboard"} {
+	for _, want := range []string{"Output", "Update to v0.0.2:", updateCommandMarker(), "Copied update command to clipboard"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("revealed hidden output missing %q:\n%s", want, text)
 		}
@@ -95,7 +103,7 @@ func TestUpdateRevealsCompactOutputWithCommandAndResult(t *testing.T) {
 	next, _ = m.Update(updateCopiedMsg{backend: "pbcopy"})
 	m = next.(Model)
 	text := plain(renderDashboard(m, 80, 24))
-	for _, want := range []string{"Update to v0.0.2:", "curl -fsSL", "Copied update command to clipboard"} {
+	for _, want := range []string{"Update to v0.0.2:", updateCommandMarker(), "Copied update command to clipboard"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("revealed compact output missing %q:\n%s", want, text)
 		}

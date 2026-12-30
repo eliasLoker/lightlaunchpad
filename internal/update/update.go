@@ -12,9 +12,20 @@ import (
 )
 
 const (
-	Repository     = "eliasLoker/lightlaunchpad"
-	InstallCommand = "curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh"
+	Repository = "eliasLoker/lightlaunchpad"
 )
+
+const (
+	unixInstallCommand    = "curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh"
+	windowsInstallCommand = `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.ps1 | iex"`
+)
+
+func InstallCommand(goos string) string {
+	if goos == "windows" {
+		return windowsInstallCommand
+	}
+	return unixInstallCommand
+}
 
 var latestReleaseURL = "https://api.github.com/repos/" + Repository + "/releases/latest"
 

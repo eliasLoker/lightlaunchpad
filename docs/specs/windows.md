@@ -37,8 +37,8 @@ English.
 | W4 | Detached launch on Windows | done |
 | W5 | Windows-compatible tests | done |
 | W6 | Diagnostics and debug logging | done |
-| W7 | Windows install artifact script | pending |
-| W8 | Manual verification on Windows (owner approval) | blocked by W7 |
+| W7 | Windows install artifact script | done |
+| W8 | Manual verification on Windows (owner approval) | pending |
 | W9 | Documentation update | blocked by W8 |
 
 ## W1 — Gradle wrapper on Windows
@@ -138,7 +138,7 @@ printed to a closing console window is lost.
 
 ## W7 — Windows install artifact script
 
-**Status:** pending
+**Status:** done
 
 Final code task. Produce a copyable file that installs LightLaunchpad on
 Windows without admin rights, internet access or an account, and install it on
@@ -162,7 +162,7 @@ the test laptop with one command.
 
 ## W8 — Manual verification on Windows (owner approval)
 
-**Status:** blocked by W7
+**Status:** pending
 
 The owner takes the artifact from W7 on a USB stick to a Windows laptop and
 checks: install and start, environment detection, sync, build, run on device

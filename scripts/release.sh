@@ -26,13 +26,17 @@ scripts/build.sh
 
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   VERSION="${TAG#v}"
-  gh release create "$TAG" dist/*.tar.gz dist/checksums.txt \
+  gh release create "$TAG" dist/*.tar.gz dist/*.zip dist/checksums.txt \
     --title "LightLaunchpad ${TAG}" \
-    --notes "LightLaunchpad ${VERSION} for macOS arm64 and Linux x86_64.
+    --notes "LightLaunchpad ${VERSION} for macOS arm64, Linux x86_64, and Windows x86_64.
 
 Install or update:
 
-    curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh"
+macOS and Linux:
+    curl -fsSL https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.sh | sh
+
+Windows PowerShell:
+    powershell -NoProfile -ExecutionPolicy Bypass -Command \"irm https://raw.githubusercontent.com/eliasLoker/lightlaunchpad/main/install.ps1 | iex\""
   echo "Published release ${TAG}."
 else
   echo "release: gh CLI is missing or not authenticated." >&2

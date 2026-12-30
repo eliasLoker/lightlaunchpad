@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"runtime"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -44,7 +45,7 @@ func (m *Model) cancelUpdate() {
 }
 
 func (m *Model) copyUpdateCommand() tea.Cmd {
-	command := update.InstallCommand
+	command := update.InstallCommand(runtime.GOOS)
 	m.revealOutput()
 	m.appendOutput(updateHeading(m.updateLatest))
 	m.appendOutput("  " + command)
@@ -66,5 +67,5 @@ func (m Model) handleUpdateCopied(msg updateCopiedMsg) (tea.Model, tea.Cmd) {
 	}
 	m.appendOutput(updateClipboardUnavailable)
 	m.appendOutput(updatePasteHint)
-	return m, tea.SetClipboard(update.InstallCommand)
+	return m, tea.SetClipboard(update.InstallCommand(runtime.GOOS))
 }
