@@ -147,7 +147,9 @@ Output region and footer:
   hints change with the open drawer, full-screen view or task state. Hints are
   prioritized and less important ones drop first on narrow terminals: update,
   log and cancel/close/esc first; quit next; target, device and env next; action
-  hints last. During a task it shows `esc cancel` plus Output hints; in a
+  hints last. When at least one hint is hidden by the width, the footer ends
+  with a `↔ widen` indicator (arrow only when even that does not fit); it is not
+  a key and only reminds that a wider window reveals the missing hints. During a task it shows `esc cancel` plus Output hints; in a
   selection drawer it shows `esc close`; in Environment it shows scrolling and
   `R recheck`. The footer uses one hint row plus a divider when inner height is
   at least 9, one hint row when inner height is at least 4, and is hidden below

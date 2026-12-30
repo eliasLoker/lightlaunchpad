@@ -137,8 +137,28 @@ func renderHints(hints []hint, cw int) string {
 	sort.SliceStable(order, func(a, b int) bool {
 		return hints[order[a]].priority < hints[order[b]].priority
 	})
+	chosen, count := fitHints(hints, order, avail, gapW)
+	if count == len(order) {
+		return renderChosenHints(indent, gap, hints, chosen, "")
+	}
+	indicator := hintWidenArrow + " " + hintWiden
+	reserved := ansi.StringWidth(indicator) + gapW
+	if reserved > avail {
+		indicator = hintWidenArrow
+		reserved = ansi.StringWidth(indicator) + gapW
+	}
+	if reserved <= avail {
+		chosen, _ = fitHints(hints, order, avail-reserved, gapW)
+		return renderChosenHints(indent, gap, hints, chosen, indicator)
+	}
+	chosen, _ = fitHints(hints, order, avail, gapW)
+	return renderChosenHints(indent, gap, hints, chosen, "")
+}
+
+func fitHints(hints []hint, order []int, avail, gapW int) ([]bool, int) {
 	chosen := make([]bool, len(hints))
 	used := 0
+	count := 0
 	for _, idx := range order {
 		h := hints[idx]
 		w := ansi.StringWidth(h.key) + 1 + ansi.StringWidth(h.label)
@@ -149,17 +169,32 @@ func renderHints(hints []hint, cw int) string {
 		if used+add <= avail {
 			chosen[idx] = true
 			used += add
+			count++
 		}
 	}
-	parts := make([]string, 0, len(hints))
+	return chosen, count
+}
+
+func renderChosenHints(indent, gap string, hints []hint, chosen []bool, indicator string) string {
+	parts := make([]string, 0, len(hints)+1)
 	for i, h := range hints {
 		if !chosen[i] {
 			continue
 		}
 		parts = append(parts, FooterKey.Render(h.key)+" "+Hint.Render(h.label))
 	}
+	if indicator != "" {
+		parts = append(parts, renderOverflowIndicator(indicator))
+	}
 	if len(parts) == 0 {
 		return ""
 	}
 	return indent + strings.Join(parts, Fill.Render(gap))
+}
+
+func renderOverflowIndicator(indicator string) string {
+	if indicator == hintWidenArrow {
+		return Marker.Render(indicator)
+	}
+	return Marker.Render(hintWidenArrow) + " " + Hint.Render(hintWiden)
 }

@@ -35,6 +35,8 @@ const (
 	hintRun          = "run"
 	hintTarget       = "target"
 	hintDevice       = "device"
+	hintWiden        = "widen"
+	hintWidenArrow   = "↔"
 
 	actionSubtitleSyncDiscover = "discover & resolve"
 	actionSubtitleSyncResolve  = "resolve deps"

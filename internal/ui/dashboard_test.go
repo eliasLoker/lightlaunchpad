@@ -616,27 +616,41 @@ func TestFooterHeightsAndPriority(t *testing.T) {
 	}
 
 	narrow := plain(renderHints(m.footerHints(), 30))
-	for _, want := range []string{"u copy update", "l log", "q quit"} {
+	for _, want := range []string{"u copy update", "l log", "↔ widen"} {
 		if !strings.Contains(narrow, want) {
 			t.Errorf("narrow footer missing high-priority hint %q: %q", want, narrow)
 		}
 	}
-	for _, unwanted := range []string{"t target", "b build", "r run"} {
+	for _, unwanted := range []string{"q quit", "t target", "b build", "r run"} {
 		if strings.Contains(narrow, unwanted) {
 			t.Errorf("narrow footer should drop %q: %q", unwanted, narrow)
 		}
 	}
 	mid := plain(renderHints(m.footerHints(), 60))
-	for _, want := range []string{"u copy update", "l log", "q quit", "t target", "R device"} {
+	for _, want := range []string{"u copy update", "l log", "q quit", "t target", "↔ widen"} {
 		if !strings.Contains(mid, want) {
 			t.Errorf("medium footer missing %q: %q", want, mid)
 		}
+	}
+	if strings.Contains(mid, "R device") {
+		t.Errorf("medium footer should drop R device: %q", mid)
 	}
 	wide := plain(renderHints(m.footerHints(), 120))
 	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "q quit"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("wide footer missing %q: %q", want, wide)
 		}
+	}
+	if strings.Contains(wide, "widen") {
+		t.Errorf("wide footer should not show the widen indicator: %q", wide)
+	}
+	tiny := plain(renderHints(m.footerHints(), 5))
+	if tiny != "↔" {
+		t.Errorf("tiny footer = %q, want arrow only", tiny)
+	}
+	cramped := plain(renderHints(m.footerHints(), 1))
+	if cramped != "" {
+		t.Errorf("cramped footer = %q, want empty", cramped)
 	}
 
 	running, _ := m.Update(key("s"))

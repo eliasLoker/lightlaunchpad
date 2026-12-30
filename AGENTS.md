@@ -48,6 +48,7 @@ Use `charm.land/...` import paths, not `github.com/charmbracelet/.../v2`.
 - Keep environment detection (`Environment`) separate from the project model (`ProjectModel`: modules, kinds, targets); the sync engine lives in a domain package free of UI imports
 - Side effects go through `tea.Cmd` and messages
 - Keep domain logic free of UI imports so it can be tested without a terminal
+- Keep UI strings out of views: they live in `internal/ui/text_*.go` (`text_common.go`, `text_shell.go`, `text_build.go`, `text_sync.go`, `text_run.go`, `text_environment.go`, `text_output.go`), grouped by area so wording can be reviewed and edited in one place; views refer to those constants
 
 ## Conventions
 
