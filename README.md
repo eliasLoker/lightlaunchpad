@@ -1,12 +1,20 @@
 # LightLaunchpad
 
-A terminal launchpad for AI-first Android and desktop development: sync, build, install and launch apps without opening Android Studio, including Compose `@Preview` screenshots through Android CLI.
+A terminal launchpad for AI-first Android and desktop development — a lightweight, keyboard-driven alternative to Android Studio.
 
-It handles both single-module and multi-module projects, tracks build variants, and runs apps on Android devices, emulators or the desktop.
+- 🔄 **Sync** — single-module and multi-module projects
+- 🛠️ **Build** — tracks variants and builds Android and JVM/Compose Desktop targets
+- 🚀 **Run** — install and launch on Android devices, emulators or desktop
+- 📸 **Screenshots** — Compose `@Preview` captures through Android CLI
+- ✨ **Create** — an Android project from Android CLI templates when launched in an empty folder
 
 <p align="center">
   <img src="docs/screenshots/splash_screen.png" alt="Splash screen" width="49%" />
   <img src="docs/screenshots/main_screen.png" alt="Main screen" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/cli_screen.png" alt="CLI tools" width="49%" />
+  <img src="docs/screenshots/creating_screen.png" alt="Create project" width="49%" />
 </p>
 
 https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
@@ -86,6 +94,8 @@ Run from the project root containing `settings.gradle` or `settings.gradle.kts`:
 cd path/to/project
 lightlaunchpad
 ```
+
+Started in an empty folder, LightLaunchpad offers to create an Android project from Android CLI templates instead of the dashboard.
 
 Before the first Sync the screen offers Sync and explains what is missing if the project is not ready. After Sync, `s` syncs the selected target, `b` builds it, `r` runs it, and `d` refreshes its dependencies. `t` opens the target drawer to switch between modules, Android variants and desktop targets, and `R` opens the device drawer to pick a device or AVD. `e` toggles the environment checklist, `l` toggles fullscreen Output, and `esc` cancels a running task. Completion sounds can be toggled for the session with `M`.
 
