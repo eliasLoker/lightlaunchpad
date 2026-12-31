@@ -314,6 +314,84 @@ func TestStartCreateCancel(t *testing.T) {
 	}
 }
 
+func TestProbeCreateListsTemplates(t *testing.T) {
+	probe := ProbeCreate(Env{
+		Run: func(path string, args ...string) (string, error) {
+			if path != "/usr/local/bin/android" {
+				t.Fatalf("path = %q", path)
+			}
+			if want := []string{"--no-metrics", "create", "--list"}; !reflect.DeepEqual(args, want) {
+				t.Fatalf("args = %v, want %v", args, want)
+			}
+			return sampleTemplateList, nil
+		},
+	}, "/usr/local/bin/android")
+	if !probe.OK {
+		t.Fatalf("probe = %+v, want OK", probe)
+	}
+	if len(probe.Templates) != 2 || !probe.Templates[0].Default {
+		t.Fatalf("templates = %+v", probe.Templates)
+	}
+	if !strings.Contains(probe.Output, "empty-activity") {
+		t.Fatalf("output = %q", probe.Output)
+	}
+}
+
+func TestProbeCreateFallsBackOnUnexpectedOutput(t *testing.T) {
+	probe := ProbeCreate(Env{
+		Run: func(string, ...string) (string, error) { return "Welcome to Android CLI\n", nil },
+	}, "/usr/local/bin/android")
+	if !probe.OK {
+		t.Fatalf("probe = %+v, want OK", probe)
+	}
+	if !reflect.DeepEqual(probe.Templates, DefaultTemplates()) {
+		t.Fatalf("templates = %+v, want default fallback", probe.Templates)
+	}
+	if probe.Output != "Welcome to Android CLI" {
+		t.Fatalf("output = %q", probe.Output)
+	}
+}
+
+func TestProbeCreateReportsFailureOutputAndReason(t *testing.T) {
+	probe := ProbeCreate(Env{
+		Run: func(string, ...string) (string, error) {
+			return "usage: android create", errors.New("unknown command create")
+		},
+	}, "/usr/local/bin/android")
+	if probe.OK {
+		t.Fatalf("probe = %+v, want failure", probe)
+	}
+	if !strings.Contains(probe.Output, "usage: android create") {
+		t.Fatalf("output = %q", probe.Output)
+	}
+	if !strings.Contains(probe.Reason, "unknown command create") {
+		t.Fatalf("reason = %q", probe.Reason)
+	}
+}
+
+func TestProbeCreateValidatesPathAndRunner(t *testing.T) {
+	if probe := ProbeCreate(Env{}, ""); probe.OK || !strings.Contains(probe.Reason, "path") {
+		t.Fatalf("probe = %+v, want empty path failure", probe)
+	}
+	if probe := ProbeCreate(Env{}, "/bin/android"); probe.OK || !strings.Contains(probe.Reason, "runner") {
+		t.Fatalf("probe = %+v, want missing runner failure", probe)
+	}
+}
+
+func TestProbeCreateCapturesStdoutAndStderrFromProcess(t *testing.T) {
+	script, _ := fakeAndroidScript(t, `echo "available templates:"; echo "create failed" >&2; exit 2`)
+	probe := ProbeCreate(OSEnv(), script)
+	if probe.OK {
+		t.Fatalf("probe = %+v, want failure", probe)
+	}
+	if !strings.Contains(probe.Output, "available templates:") {
+		t.Fatalf("output = %q, want stdout", probe.Output)
+	}
+	if !strings.Contains(probe.Reason, "create failed") {
+		t.Fatalf("reason = %q, want stderr", probe.Reason)
+	}
+}
+
 func TestCreateSpecUsesWorkingDirectory(t *testing.T) {
 	dir := t.TempDir()
 	spec, err := CreateSpec(CreateOptions{

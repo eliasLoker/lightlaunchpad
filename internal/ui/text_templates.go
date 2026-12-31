@@ -1,0 +1,28 @@
+package ui
+
+const (
+	createTitle                = "Create project"
+	createChecking             = "Checking Android CLI…"
+	createMissingTitle         = "✗ Android CLI not found"
+	createInstallLabel         = "Install: "
+	createDocsLabel            = "Docs: "
+	createRequired             = "Android CLI is required to create a project."
+	createNoTemplates          = "LightLaunchpad has no templates of its own."
+	createInstallHint          = "After installing, press [R] to recheck."
+	createProbeFailedTitle     = "✗ Android CLI could not create a project"
+	createReasonLabel          = "Reason: "
+	createOutputLabel          = "Output:"
+	createNoOutput             = "No output"
+	createProbeFailedHint      = "Check the Android CLI installation, then press [R] to retry."
+	createListTitle            = "Choose a template"
+	createDefaultSuffix        = " (default)"
+	createFormTitle            = "New project"
+	createFormTemplateLabel    = "Template: "
+	createFormPending          = "Project details are configured in the next step."
+	createHintChoose           = "choose"
+	createHintReload           = "reload"
+	createHintRetry            = "retry"
+	createListSelectedPrefix   = "▸ "
+	createListUnselectedPrefix = "  "
+	createListDetailIndent     = "    "
+)

@@ -31,6 +31,40 @@ func DefaultTemplates() []Template {
 	return []Template{{Default: true}}
 }
 
+type CreateProbe struct {
+	OK        bool
+	Templates []Template
+	Output    string
+	Reason    string
+}
+
+func ProbeCreate(env Env, path string) CreateProbe {
+	if strings.TrimSpace(path) == "" {
+		return CreateProbe{Reason: "android create --list: empty Android CLI path"}
+	}
+	if env.Run == nil {
+		return CreateProbe{Reason: "android create --list: command runner is not configured"}
+	}
+	out, err := env.Run(path, "--no-metrics", "create", "--list")
+	probe := CreateProbe{Output: strings.TrimSpace(out)}
+	if err != nil {
+		reason := strings.TrimSpace(err.Error())
+		if reason == "" {
+			reason = "android create --list failed"
+		}
+		probe.Reason = reason
+		return probe
+	}
+	templates, parseErr := ParseTemplateList(out)
+	if parseErr != nil || len(templates) == 0 {
+		probe.Templates = DefaultTemplates()
+	} else {
+		probe.Templates = templates
+	}
+	probe.OK = true
+	return probe
+}
+
 func ListTemplates(env Env, path string) ([]Template, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("android create --list: empty Android CLI path")

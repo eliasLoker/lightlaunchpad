@@ -15,14 +15,14 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | Task | Status | Notes |
 |------|--------|-------|
 | T1. Domain: Android CLI templates and create runner | Done | `ListTemplates`, `ParseTemplateList`, `CreateArgs`, `CreateSpec`, `StartCreate` in `internal/androidcli/create.go`; probe commands time out; tests cover parsing, fallback, arguments, streaming, failure and cancellation |
-| T2. Empty-folder rule and startup routing | Not started | Entry condition and unchanged behavior for non-empty folders |
-| T3. Creation screen states and CLI install screen | Not started | Checking, missing/unsupported CLI, probe failure, template list, running, failure, success |
+| T2. Empty-folder rule and startup routing | Done | `project.IsEmptyDir` with injectable reader; synchronous routing after splash, no dashboard flash; non-empty folders keep the blocker |
+| T3. Creation screen states and CLI install screen | In progress | Checking, CLI install screen, generalized probe error with output, template list, form placeholder and `[R]`/quit navigation done; file form, creating/failure/success belong to T4/T5 |
 | T4. Form defaults, input and validation | Not started | Name, Application ID, namespace, validation rules and inline errors |
 | T5. Post-create handoff | Not started | Re-detect environment and project model, dashboard with status, no auto-Sync |
 | T6. Tests and real-terminal verification | Not started | Domain, model and manual matrix |
 | T7. Specs and docs | Not started | `specs/templates.md`, roadmap, backlog and shared docs |
 
-**Next action:** T2.
+**Next action:** T4.
 
 ## Decisions
 
@@ -39,6 +39,11 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 - No auto-Sync after creation: the dashboard shows `Sync needed` and the user
   starts Sync with `[S]`.
 - No `--force`; the folder is empty by construction.
+- The empty-folder check runs synchronously at startup, so after the splash the
+  creation page opens directly with no dashboard frame in between.
+- A found CLI whose `create --list` probe fails gets one generalized error
+  screen with the reason and full output; only a missing CLI gets the install
+  screen. No heuristics distinguish an outdated CLI from a failed probe.
 
 ## T1. Domain: Android CLI templates and create runner
 
@@ -65,9 +70,11 @@ scanning, using `runner.Session` for streaming and process-group cancellation.
 - `internal/project`: `IsEmptyDir` that reports true when the folder has no
   entries other than `.git` and `.DS_Store`; injectable directory reader for
   tests.
-- After the startup environment check, when no settings file is present:
+- At startup, when no settings file is present:
   - empty folder → creation page instead of the dashboard;
   - non-empty folder → current dashboard and blocker.
+- The environment check still runs in parallel; routing happens before the
+  splash ends, so no dashboard frame is shown for an empty folder.
 - Once the creation page is active there is no dashboard to return to, so
   `[Esc]`/`[q]` on its root states quits the program.
 
@@ -79,15 +86,15 @@ One full-screen `pageTemplates` styled like `pageCLITools`, with all strings in
 States:
 
 1. **Checking** — spinner and "Checking Android CLI…".
-2. **CLI missing or unsupported** — install information screen:
+2. **CLI missing** — install information screen:
    - states that Android CLI is required to create a project and that
      LightLaunchpad has no templates of its own;
-   - exact per-OS/architecture command from `androidcli.InstallHint`, or an
-     upgrade hint when the CLI exists but lacks `create`;
+   - exact per-OS/architecture command from `androidcli.InstallHint`;
    - documentation link (`androidcli.DocsURL`);
    - `[R]` rechecks the CLI without restarting, `[Esc]`/`[q]` quits.
-3. **Probe failed** — CLI exists but `create --list` failed: reason and output,
-   `[R]` retry, `[Esc]` quit.
+3. **Probe failed** — CLI exists but `create --list` failed: one generalized
+   error with reason and full output (scrollable), `[R]` retry, `[Esc]`/`[q]`
+   quit.
 4. **Template list** — arrow selection, `[Enter]` continues to the form.
 5. **Form** — prefilled `Name` and `Application ID`, template shown in the
    heading; see T4.

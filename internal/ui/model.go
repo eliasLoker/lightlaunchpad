@@ -33,6 +33,7 @@ const (
 	pageDashboard pageKind = iota
 	pageCLITools
 	pagePreviews
+	pageTemplates
 )
 
 type panel int
@@ -63,6 +64,9 @@ type Model struct {
 	cliChecked bool
 	cliReport  androidcli.Report
 	detectCLI  func() androidcli.Report
+
+	creation    createState
+	checkCreate func() createCheck
 
 	preview          previewState
 	previewScan      *androidcli.Scan
@@ -140,7 +144,7 @@ type Model struct {
 
 func New(projectDir, homeDir string) Model {
 	updateCtx, updateCancel := context.WithCancel(context.Background())
-	return Model{
+	m := Model{
 		projectDir:    projectDir,
 		homeDir:       homeDir,
 		phase:         phaseSplash,
@@ -158,6 +162,11 @@ func New(projectDir, homeDir string) Model {
 		updateCancel:  updateCancel,
 		playSound:     sound.Play,
 	}
+	if project.IsEmptyDir(projectDir) {
+		m.page = pageTemplates
+		m.creation.stage = stageCreateChecking
+	}
+	return m
 }
 
 func splitPath(path string) (prefix, base string) {
@@ -175,6 +184,9 @@ func (m Model) Init() tea.Cmd {
 	}
 	if m.phase == phaseSplash {
 		cmds = append(cmds, splashTickCmd(splashFrameInterval))
+	}
+	if m.page == pageTemplates {
+		cmds = append(cmds, m.createCheckCmd(), spinnerTickCmd())
 	}
 	return tea.Batch(cmds...)
 }
@@ -213,6 +225,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case cliMsg:
 		m.cliReport = msg.report
 		m.cliChecked = true
+	case createCheckMsg:
+		return m.handleCreateCheck(msg)
 	case updateAvailableMsg:
 		if msg.latest != "" {
 			m.updateLatest = msg.latest
@@ -262,12 +276,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case avdNamesMsg:
 		return m.handleAvdNames(msg)
 	case spinnerTickMsg:
-		if !m.running {
-			return m, nil
+		if m.running {
+			m.spinnerFrame++
+			m.updateTaskElapsed()
+			return m, spinnerTickCmd()
 		}
-		m.spinnerFrame++
-		m.updateTaskElapsed()
-		return m, spinnerTickCmd()
+		if m.page == pageTemplates && m.creation.stage == stageCreateChecking {
+			m.spinnerFrame++
+			return m, spinnerTickCmd()
+		}
+		return m, nil
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	case tea.MouseClickMsg:
@@ -288,12 +306,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if m.phase == phaseSplash {
 		if key == "ctrl+c" {
-			if m.tracker != nil {
-				m.tracker.Cancel()
-				m.tracker = nil
-			}
-			m.cancelUpdate()
-			return m, tea.Quit
+			return m, m.quitCmd()
 		}
 		m.phase = phaseDashboard
 		return m, nil
@@ -316,14 +329,12 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.page == pageTemplates {
+		return m, m.handleCreateKey(key)
+	}
+
 	if key == "q" || key == "ctrl+c" {
-		m.stopDesktop()
-		if m.tracker != nil {
-			m.tracker.Cancel()
-			m.tracker = nil
-		}
-		m.cancelUpdate()
-		return m, tea.Quit
+		return m, m.quitCmd()
 	}
 
 	if key == "u" && m.updateLatest != "" {
@@ -381,6 +392,16 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.scrollOutputKey(key)
 	}
 	return m, nil
+}
+
+func (m *Model) quitCmd() tea.Cmd {
+	m.stopDesktop()
+	if m.tracker != nil {
+		m.tracker.Cancel()
+		m.tracker = nil
+	}
+	m.cancelUpdate()
+	return tea.Quit
 }
 
 func (m *Model) scrollOutputKey(key string) {
@@ -493,6 +514,8 @@ func (m Model) View() tea.View {
 		content = m.renderCLITools(w, h)
 	case m.page == pagePreviews:
 		content = m.renderPreviews(w, h)
+	case m.page == pageTemplates:
+		content = m.renderTemplates(w, h)
 	default:
 		content = m.renderDashboard(w, h)
 	}

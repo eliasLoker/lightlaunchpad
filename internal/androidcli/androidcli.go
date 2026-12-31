@@ -55,13 +55,13 @@ func runCommand(path string, args ...string) (string, error) {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			if reason := strings.TrimSpace(string(exitErr.Stderr)); reason != "" {
-				return "", errors.New(reason)
+				return string(out), errors.New(reason)
 			}
 		}
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", errors.New("command timed out")
+			return string(out), errors.New("command timed out")
 		}
-		return "", err
+		return string(out), err
 	}
 	return string(out), nil
 }
