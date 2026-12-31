@@ -24,16 +24,14 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 [![Latest release](https://img.shields.io/github/v/release/eliasLoker/lightlaunchpad?style=flat-square&label=release&color=7ed09a&labelColor=0a0a0a&logo=github&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 [![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=flat-square&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Linux arm64](https://img.shields.io/badge/Linux-arm64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Windows ARM64](https://img.shields.io/badge/Windows-ARM64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Linux x86_64 / arm64](https://img.shields.io/badge/Linux-x86__64%20%2F%20arm64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows x86_64 / arm64](https://img.shields.io/badge/Windows-x86__64%20%2F%20arm64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 [Download the latest release](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 ## Requirements
 
-- macOS arm64, Linux x86_64/arm64, or Windows x64/ARM64 to run the prebuilt binaries
+- macOS arm64, Linux x86_64/arm64, or Windows x86_64/arm64 to run the prebuilt binaries
 - Go 1.27 or newer, to build from source
 - A JDK available through `JAVA_HOME` or `java` on `PATH`; the project's Gradle setup chooses the version it needs
 - Gradle 8.0 or newer through the project's wrapper
@@ -84,7 +82,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 
 Restart LightLaunchpad after updating. Updates are never applied automatically, the check is skipped in local development builds, and network failures are ignored silently. See [docs/specs/update.md](docs/specs/update.md) for the exact behavior.
 
-The macOS arm64 build and the Windows x64 build in Windows Terminal have been verified manually. Linux x86_64/arm64 and Windows ARM64 builds are produced from macOS but have not been verified on real hardware yet.
+The macOS arm64 build and the Windows x86_64 build in Windows Terminal have been verified manually. Linux x86_64/arm64 and Windows arm64 builds are produced from macOS but have not been verified on real hardware yet.
 
 ## Usage
 
