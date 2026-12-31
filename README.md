@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 
 [![macOS arm64](https://img.shields.io/badge/macOS-arm64-0a0a0a?style=flat-square&logo=apple&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 [![Linux x86_64 / arm64](https://img.shields.io/badge/Linux-x86__64%20%2F%20arm64-0a0a0a?style=flat-square&logo=linux&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
-[![Windows x86_64 / arm64](https://img.shields.io/badge/Windows-x86__64%20%2F%20arm64-0a0a0a?style=flat-square&logo=windows&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
+[![Windows x86_64 / arm64](https://img.shields.io/badge/Windows-x86__64%20%2F%20arm64-0a0a0a?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI+PHBhdGggZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==&logoColor=white)](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
 [Download the latest release](https://github.com/eliasLoker/lightlaunchpad/releases/latest)
 
