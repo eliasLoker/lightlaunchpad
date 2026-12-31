@@ -113,6 +113,9 @@ func batchOrNil(cmds []tea.Cmd) tea.Cmd {
 }
 
 func (m Model) handleEnv(msg envMsg) (tea.Model, tea.Cmd) {
+	if msg.token != 0 && msg.token != m.envToken {
+		return m, nil
+	}
 	m.report = msg.report
 	m.envChecked = true
 	if m.blocker != nil && m.blocker.action != actionNone {

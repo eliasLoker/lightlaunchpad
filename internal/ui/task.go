@@ -18,11 +18,12 @@ import (
 
 type envMsg struct {
 	report android.Report
+	token  int
 }
 
-func detectEnvCmd(dir, home string) tea.Cmd {
+func detectEnvCmd(dir, home string, token int) tea.Cmd {
 	return func() tea.Msg {
-		return envMsg{report: android.Detect(dir, home, android.OSEnv())}
+		return envMsg{report: android.Detect(dir, home, android.OSEnv()), token: token}
 	}
 }
 
@@ -155,6 +156,8 @@ func actionName(p panel) string {
 		return actionScanPreviewsName
 	case panelPreviewRender:
 		return actionRenderPreviewName
+	case panelCreate:
+		return createTitle
 	}
 	return ""
 }
@@ -193,6 +196,7 @@ func (m Model) currentTime() time.Time {
 }
 
 func (m *Model) beginTask() {
+	m.projectCreated = false
 	m.taskStarted = m.currentTime()
 	m.taskElapsed = 0
 }
@@ -326,6 +330,13 @@ func (m *Model) cancelTask() tea.Cmd {
 			return nil
 		}
 		return cancelRenderCmd(m.previewRender)
+	}
+	if m.taskPanel == panelCreate {
+		if m.createRun == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelCreateCmd(m.createRun)
 	}
 	if m.syncRun == nil {
 		m.cancelRequested = true

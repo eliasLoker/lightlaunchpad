@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	"github.com/charmbracelet/x/ansi"
 
 	"lightlaunchpad/internal/androidcli"
@@ -94,14 +95,29 @@ func (m Model) creationBodyRows(cw, bodyH int) []screenRow {
 	if bodyH <= 0 {
 		return nil
 	}
+	if m.outputMode == outputFullscreen && m.hasOutput() && m.creationStageShowsOutput() {
+		rows, _ := m.planFullscreenBody(cw, bodyH)
+		return rows
+	}
 	switch m.creation.stage {
 	case stageCreateList:
 		return m.creationListRows(cw, bodyH)
-	case stageCreateProbeFailed:
-		rows := m.creationProbeRows(cw)
+	case stageCreateProbeFailed, stageCreateFailed:
+		var rows []screenRow
+		if m.creation.stage == stageCreateProbeFailed {
+			rows = m.creationProbeRows(cw)
+		} else {
+			rows = m.creationFailedRows(cw)
+		}
 		start := clamp(m.creation.scroll, 0, max(len(rows)-bodyH, 0))
 		if start < len(rows) {
 			rows = rows[start:min(start+bodyH, len(rows))]
+		}
+		return rows
+	case stageCreateCreating:
+		rows := m.creationCreatingRows(cw, bodyH)
+		if len(rows) > bodyH {
+			rows = rows[:bodyH]
 		}
 		return rows
 	default:
@@ -111,6 +127,10 @@ func (m Model) creationBodyRows(cw, bodyH int) []screenRow {
 		}
 		return rows
 	}
+}
+
+func (m Model) creationStageShowsOutput() bool {
+	return m.creation.stage == stageCreateCreating || m.creation.stage == stageCreateFailed
 }
 
 type creationRowBuilder struct {
@@ -171,7 +191,7 @@ func (m Model) creationMessageRows(cw int) []screenRow {
 			b.add(details, textMuted)
 		}
 		b.blank()
-		b.add(createFormPending, textMuted)
+		m.creationFormRows(b)
 	default:
 		b.add(createTitle, textAccent)
 		b.blank()
@@ -183,6 +203,97 @@ func (m Model) creationMessageRows(cw int) []screenRow {
 		for _, line := range box {
 			b.raw(line)
 		}
+	}
+	return b.out
+}
+
+func (m Model) creationFormRows(b *creationRowBuilder) {
+	f := m.creation.form
+	b.field(createFormNameLabel, f.name, f.focus == createFieldName, f.nameErr)
+	b.blank()
+	b.field(createFormAppIDLabel, f.appID, f.focus == createFieldAppID, f.appIDErr)
+	b.add(createFormNamespaceNote, textMuted)
+}
+
+func (b *creationRowBuilder) field(label string, input textinput.Model, focused bool, errText string) {
+	kind := textMuted
+	if focused {
+		kind = textAccent
+	}
+	b.add(label, kind)
+	input.SetWidth(max(b.width-1, 4))
+	input.SetCursor(input.Position())
+	b.raw(b.indent + input.View())
+	if errText != "" {
+		b.add("✗ "+errText, textError)
+	}
+}
+
+func (m Model) creationCreatingRows(cw, bodyH int) []screenRow {
+	b := newCreationRowBuilder(cw)
+	b.add(createTitle, textAccent)
+	b.blank()
+	frame := spinnerFrames[m.spinnerFrame%len(spinnerFrames)]
+	for _, line := range renderInfoBox(cw, textAccent, []infoLine{{
+		text: frame + " " + createCreating,
+		kind: textAccent,
+	}}) {
+		b.raw(line)
+	}
+	if len(b.out) >= bodyH || len(m.output) == 0 {
+		return b.out
+	}
+	b.blank()
+	remaining := bodyH - len(b.out)
+	if remaining <= 0 {
+		return b.out
+	}
+	lines := m.creationLogRows(cw)
+	start := max(len(lines)-remaining, 0)
+	for _, row := range lines[start:] {
+		b.out = append(b.out, row)
+	}
+	return b.out
+}
+
+func (m Model) creationFailedRows(cw int) []screenRow {
+	b := newCreationRowBuilder(cw)
+	b.add(createTitle, textAccent)
+	b.blank()
+	tone := textError
+	title := createFailedTitle
+	if m.creation.canceled {
+		tone = textWarning
+		title = createCanceledTitle
+	}
+	status := []infoLine{{text: title, kind: tone}}
+	if reason := strings.TrimSpace(m.creation.failure); reason != "" {
+		status = append(status, infoLine{text: createReasonLabel + reason, kind: textMuted})
+	}
+	for _, line := range renderInfoBox(cw, tone, status) {
+		b.raw(line)
+	}
+	b.blank()
+	b.add(createOutputLabel, textAccent)
+	b.out = append(b.out, m.creationLogRows(cw)...)
+	b.blank()
+	b.add(createFailedHint, textWarning)
+	return b.out
+}
+
+func (m Model) creationLogRows(cw int) []screenRow {
+	b := newCreationRowBuilder(cw)
+	for _, raw := range m.output {
+		line := sanitizeText(raw)
+		if strings.TrimSpace(line) == "" {
+			b.blank()
+			continue
+		}
+		kind := textMuted
+		if strings.HasPrefix(line, "$ ") {
+			kind = textAccent
+		}
+		b.add(line, kind)
 	}
 	return b.out
 }

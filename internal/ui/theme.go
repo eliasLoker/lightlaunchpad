@@ -1,6 +1,9 @@
 package ui
 
-import "charm.land/lipgloss/v2"
+import (
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/lipgloss/v2"
+)
 
 var (
 	Background = lipgloss.Color("#070b10")
@@ -507,4 +510,29 @@ var (
 			Bold(true).
 			Foreground(lipgloss.Color("#1a1006")).
 			Background(Orange)
+
+	InputText = lipgloss.NewStyle().
+			Foreground(Foreground).
+			Background(Background)
+
+	InputPlaceholder = lipgloss.NewStyle().
+				Foreground(Dim).
+				Background(Background)
 )
+
+func textInputStyles() textinput.Styles {
+	state := textinput.StyleState{
+		Text:        InputText,
+		Placeholder: InputPlaceholder,
+		Suggestion:  InputPlaceholder,
+		Prompt:      InputText,
+	}
+	return textinput.Styles{
+		Focused: state,
+		Blurred: state,
+		Cursor: textinput.CursorStyle{
+			Color: Foreground,
+			Blink: true,
+		},
+	}
+}

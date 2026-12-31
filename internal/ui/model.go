@@ -44,6 +44,7 @@ const (
 	panelRun
 	panelPreviewScan
 	panelPreviewRender
+	panelCreate
 	panelCount
 )
 
@@ -66,6 +67,7 @@ type Model struct {
 	detectCLI  func() androidcli.Report
 
 	creation    createState
+	createRun   *runner.Session
 	checkCreate func() createCheck
 
 	preview          previewState
@@ -96,9 +98,11 @@ type Model struct {
 	trackerAdb    string
 	runRefreshGen int
 
-	envChecked bool
-	report     android.Report
-	envScroll  int
+	envChecked     bool
+	envToken       int
+	report         android.Report
+	envScroll      int
+	projectCreated bool
 
 	projectModel  project.Model
 	selection     project.Target
@@ -161,6 +165,7 @@ func New(projectDir, homeDir string) Model {
 		updateCtx:     updateCtx,
 		updateCancel:  updateCancel,
 		playSound:     sound.Play,
+		envToken:      1,
 	}
 	if project.IsEmptyDir(projectDir) {
 		m.page = pageTemplates
@@ -178,7 +183,7 @@ func splitPath(path string) (prefix, base string) {
 }
 
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{detectEnvCmd(m.projectDir, m.homeDir)}
+	cmds := []tea.Cmd{detectEnvCmd(m.projectDir, m.homeDir, m.envToken)}
 	if cmd := m.updateCheckCmd(); cmd != nil {
 		cmds = append(cmds, cmd)
 	}
@@ -227,6 +232,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cliChecked = true
 	case createCheckMsg:
 		return m.handleCreateCheck(msg)
+	case createStartedMsg:
+		return m.handleCreateStarted(msg)
+	case createEventMsg:
+		return m.handleCreateEvent(msg)
 	case updateAvailableMsg:
 		if msg.latest != "" {
 			m.updateLatest = msg.latest
@@ -297,6 +306,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		return m.handleMouseWheel(msg)
 	}
+	if m.page == pageTemplates && !m.running && m.creation.stage == stageCreateForm {
+		return m, m.updateCreateFormMsg(msg)
+	}
 	return m, nil
 }
 
@@ -312,7 +324,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if key == "M" {
+	if key == "M" && !(m.page == pageTemplates && m.creation.stage == stageCreateForm) {
 		m.toggleSound()
 		return m, nil
 	}
@@ -330,7 +342,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if m.page == pageTemplates {
-		return m, m.handleCreateKey(key)
+		return m, m.handleCreateKey(msg)
 	}
 
 	if key == "q" || key == "ctrl+c" {

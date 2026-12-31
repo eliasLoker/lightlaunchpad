@@ -16,13 +16,13 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 |------|--------|-------|
 | T1. Domain: Android CLI templates and create runner | Done | `ListTemplates`, `ParseTemplateList`, `CreateArgs`, `CreateSpec`, `StartCreate` in `internal/androidcli/create.go`; probe commands time out; tests cover parsing, fallback, arguments, streaming, failure and cancellation |
 | T2. Empty-folder rule and startup routing | Done | `project.IsEmptyDir` with injectable reader; synchronous routing after splash, no dashboard flash; non-empty folders keep the blocker |
-| T3. Creation screen states and CLI install screen | In progress | Checking, CLI install screen, generalized probe error with output, template list, form placeholder and `[R]`/quit navigation done; file form, creating/failure/success belong to T4/T5 |
-| T4. Form defaults, input and validation | Not started | Name, Application ID, namespace, validation rules and inline errors |
-| T5. Post-create handoff | Not started | Re-detect environment and project model, dashboard with status, no auto-Sync |
-| T6. Tests and real-terminal verification | Not started | Domain, model and manual matrix |
+| T3. Creation screen states and CLI install screen | Done | Checking, CLI install screen, probe error, template list, form, creating with streamed output and full log `l`, failed/canceled screen with retry and back to form, success handoff |
+| T4. Form defaults, input and validation | Done | Name and Application ID defaults from the folder, `bubbles/v2` textinput, namespace mirrors Application ID, live inline errors, trimmed Name on submit, invalid form blocks creation |
+| T5. Post-create handoff | Done | Environment re-detection with stale-result guard, project model and target state reset, dashboard with `Project created` status and creation log in Output, initial-sync state, no auto-Sync |
+| T6. Tests and real-terminal verification | In progress | Unit tests added for defaults, validation, normalization, form input/errors, create streaming, success handoff, failure, retry, cancel and full-screen log; manual terminal matrix pending |
 | T7. Specs and docs | Not started | `specs/templates.md`, roadmap, backlog and shared docs |
 
-**Next action:** T4.
+**Next action:** T6 manual terminal matrix, then T7.
 
 ## Decisions
 

@@ -1,5 +1,7 @@
 package ui
 
+import "fmt"
+
 const (
 	createTitle                = "Create project"
 	createChecking             = "Checking Android CLI…"
@@ -18,11 +20,32 @@ const (
 	createDefaultSuffix        = " (default)"
 	createFormTitle            = "New project"
 	createFormTemplateLabel    = "Template: "
-	createFormPending          = "Project details are configured in the next step."
+	createFormNameLabel        = "Name"
+	createFormAppIDLabel       = "Application ID"
+	createFormNamespaceNote    = "Namespace mirrors Application ID"
+	createNameRequired         = "Name is required"
+	createNameControl          = "Name cannot contain control characters"
+	createAppIDRequired        = "Application ID is required"
+	createAppIDChars           = "Use only a-z, 0-9, _ and ."
+	createAppIDSegments        = "Use at least two segments separated by dots"
+	createAppIDEmptySegment    = "Segments cannot be empty"
+	createAppIDSegmentStart    = "Each segment must start with a letter or _"
+	createCreating             = "Creating project…"
+	createFailedTitle          = "✗ Project creation failed"
+	createCanceledTitle        = "■ Project creation canceled"
+	createFailedHint           = "Press [Enter] or [R] to retry, or [Esc] to edit the project details."
+	createClosedUnexpectedly   = "create process closed unexpectedly"
+	createProjectCreatedStatus = "✓ Project created"
 	createHintChoose           = "choose"
 	createHintReload           = "reload"
 	createHintRetry            = "retry"
+	createHintCreate           = "create"
+	createHintField            = "switch field"
 	createListSelectedPrefix   = "▸ "
 	createListUnselectedPrefix = "  "
 	createListDetailIndent     = "    "
 )
+
+func createAppIDKeyword(segment string) string {
+	return fmt.Sprintf("%q is a Java keyword", segment)
+}

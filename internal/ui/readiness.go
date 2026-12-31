@@ -109,6 +109,9 @@ func (m Model) readinessRows(cw int) []styledText {
 		add(m.runningReadinessText(), textWarning)
 		return out
 	}
+	if m.projectCreated {
+		add(createProjectCreatedStatus, textOK)
+	}
 	if b := m.effectiveBlocker(); b != nil {
 		showBlocker(*b)
 		return out

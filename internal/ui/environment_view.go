@@ -52,7 +52,7 @@ func (m Model) environmentRows(cw int) []styledText {
 func (m *Model) handleEnvironmentDrawerKey(key string) tea.Cmd {
 	switch key {
 	case "R":
-		return detectEnvCmd(m.projectDir, m.homeDir)
+		return detectEnvCmd(m.projectDir, m.homeDir, m.envToken)
 	case "up", "down", "pgup", "pgdown", "home", "end":
 		m.scrollEnvironmentKey(key)
 	}
