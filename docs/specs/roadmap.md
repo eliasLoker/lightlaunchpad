@@ -2,8 +2,8 @@
 
 Product scope of LightLaunchpad v1. Shared behavior and UI rules live in
 [common.md](common.md); feature details live in [sync.md](sync.md),
-[build.md](build.md) and [run.md](run.md); deferred work lives in
-[backlog.md](backlog.md).
+[build.md](build.md), [run.md](run.md) and [templates.md](templates.md);
+deferred work lives in [backlog.md](backlog.md).
 
 ## Current scope (v1)
 
@@ -24,12 +24,20 @@ v1 product is complete and consists of:
   with kinds, paths, capabilities and targets: Android application variants,
   JVM/Compose desktop targets and both in one Compose Multiplatform module; kept
   separate from environment detection.
+- **Project creation** — starting in an empty folder (nothing except `.git`
+  and `.DS_Store`) opens a creation page instead of the dashboard blocker.
+  It delegates to the Android CLI (`android create`): checks the CLI, lists
+  templates, validates a folder-derived Name and Application ID form, streams
+  creation output with cancellation, and hands off to the dashboard with
+  `Project created` and the initial-sync state without auto-Sync. A non-empty
+  folder without a settings file keeps the `Not an Android project` blocker.
+  Details live in [templates.md](templates.md).
 - **Sync** — one Gradle invocation driven by a generated init script for the
   selected target: configure the project, discover modules, discover variants
   and resolve Android or desktop dependencies; phase progress, per-target sync
   state, `Sync needed` after target changes and failure attribution; Refresh
   dependencies (`d`) with Gradle `--refresh-dependencies`; project files are
-  never modified.
+  never modified by Sync.
 - **Build** — assemble the selected Android application module and variant
   with `./gradlew :<module>:assemble<Variant> --console=plain`, or compile the
   JVM artifact of a desktop target; output in the Output region, last outcome
@@ -70,4 +78,6 @@ v1 product is complete and consists of:
   runs; streamed output and cancellation of the whole process group; short
   failure reasons in readiness for the selected target with the full log and
   Gradle `What went wrong` in Output; no config file and no implicit project
-  changes.
+  changes. Project creation in an empty folder is the explicit exception: it
+  writes to the working folder only after an explicit submit in the form and
+  delegates to the Android CLI.

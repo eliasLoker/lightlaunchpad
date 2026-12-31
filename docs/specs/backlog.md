@@ -3,7 +3,8 @@
 Deferred work, known gaps and future rework that is out of the current v1
 scope. Shared behavior and UI rules live in [common.md](common.md); product
 scope lives in [roadmap.md](roadmap.md); feature details live in
-[sync.md](sync.md), [build.md](build.md) and [run.md](run.md).
+[sync.md](sync.md), [build.md](build.md), [run.md](run.md) and
+[templates.md](templates.md).
 
 ## Deferred features
 
@@ -68,5 +69,11 @@ These are deliberate trade-offs of v1, not planned work:
   folder containing all configuration PNGs: Android CLI can only filter
   rendering by FQN and its render output has no parameters to map images back
   to list configurations.
-- Project files are never modified; the sync init script lives in a temporary
-  directory.
+- Project files are never modified outside explicit project creation; the
+  sync init script lives in a temporary directory. Project creation runs the
+  Android CLI in an empty folder and writes its generated files directly there,
+  including `local.properties`; failed or canceled creation can leave partial
+  files behind and is not rolled back, and the CLI refuses to retry until the
+  folder is emptied.
+- Project creation is Android-only and uses Android CLI templates exclusively:
+  no own templates and no desktop or Compose Multiplatform project creation.

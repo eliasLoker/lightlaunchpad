@@ -19,10 +19,10 @@ Status values: `Not started`, `In progress`, `Blocked`, `Done`.
 | T3. Creation screen states and CLI install screen | Done | Checking, CLI install screen, probe error, template list, form, creating with streamed output and full log `l`, failed/canceled screen with retry and back to form, success handoff |
 | T4. Form defaults, input and validation | Done | Name and Application ID defaults from the folder, `bubbles/v2` textinput, namespace mirrors Application ID, live inline errors, trimmed Name on submit, invalid form blocks creation |
 | T5. Post-create handoff | Done | Environment re-detection with stale-result guard, project model and target state reset, dashboard with `Project created` status and creation log in Output, initial-sync state, no auto-Sync |
-| T6. Tests and real-terminal verification | In progress | Unit tests added for defaults, validation, normalization, form input/errors, create streaming, success handoff, failure, retry, cancel and full-screen log; manual terminal matrix pending |
-| T7. Specs and docs | Not started | `specs/templates.md`, roadmap, backlog and shared docs |
+| T6. Tests and real-terminal verification | Done | Unit tests added for defaults, validation, normalization, form input/errors, create streaming, success handoff, failure, retry, cancel and full-screen log; manual matrix verified in a real pty on macOS: empty folder with CLI, empty folder without CLI, `.git`-only folder, non-empty folder blocker, real creation followed by manual Sync |
+| T7. Specs and docs | Done | `specs/templates.md` added; roadmap, common, backlog, AGENTS spec list and this plan updated |
 
-**Next action:** T6 manual terminal matrix, then T7.
+**Next action:** none — the feature is complete.
 
 ## Decisions
 

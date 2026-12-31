@@ -18,7 +18,9 @@ environment handling. Feature specs build on this document.
 - **No dead keys.** An unavailable action still explains why it cannot run and how
   to fix it.
 - **Never mutate the user's project implicitly.** Do not create `local.properties`,
-  rewrite Gradle files or walk through setup wizards.
+  rewrite Gradle files or walk through setup wizards. Project creation in an
+  empty folder is the only exception: it runs only after an explicit submit and
+  delegates to the Android CLI ([templates.md](templates.md)).
 - **Stream long-running work.** Gradle can take minutes (first wrapper download,
   dependency resolution), so output appears as it arrives and can be cancelled.
 
@@ -33,7 +35,9 @@ environment handling. Feature specs build on this document.
   center and the version line fades in. The final frame holds for about half a
   second; the whole splash lasts about 1.2 seconds.
 - Any key skips it immediately, `ctrl+c` quits. It is not shown again after
-  startup.
+  startup. In an empty folder without a project the creation page opens
+  directly after the splash, with no dashboard frame in between
+  ([templates.md](templates.md)).
 
 ## Screen layout
 
@@ -158,6 +162,16 @@ Output region and footer:
   opens that folder in the system file manager; the list keeps its selection
   afterwards and reports opener failures.
   See [screenshots.md](screenshots.md).
+- **Project creation** — when the working folder is empty (nothing except
+  `.git` and `.DS_Store`) and has no settings file, a full-screen creation page
+  opens instead of the dashboard. It checks the Android CLI, lists templates
+  from `android create --list`, validates a folder-derived Name and Application
+  ID form, runs creation as a cancellable task with streamed output, and hands
+  off to the dashboard with `Project created`, the creation log in Output and
+  the initial-sync state without auto-Sync. Missing CLI shows per-OS install
+  instructions, and a failed probe shows its reason and output. Creation is
+  the only flow that writes to the working folder, and only after an explicit
+  submit. See [templates.md](templates.md).
 - **Environment** — opened by `e` in place over the readiness area: the action
   bar stays and Output stays visible underneath. It is titled
   `Environment · Android` or `Environment · Desktop`, lists checks relevant to
@@ -213,7 +227,8 @@ Output region and footer:
   click on failure. Run succeeds when an
   Android app has been installed and launched, or when a desktop app process has
   started; closing the desktop app later is silent. Cancellation, stopping the
-  app, blocked actions and everything in CLI tools and previews are silent.
+  app, blocked actions, project creation and everything in CLI tools and
+  previews are silent.
   Sounds are played asynchronously through the system audio player, and a
   missing or failing player is ignored. The `M sound on` / `M sound off` footer
   hint switches all completion sounds for the session; click it when visible or
@@ -238,24 +253,28 @@ footer cannot fit.
 | `r` | Run the selected target |
 | `d` | Refresh the selected target's dependencies |
 | `t` | Open or close the target drawer |
-| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
 | `e` | Open or close Environment details |
 | `c` | Open the CLI tools screen when the project has Android modules after Sync |
-| `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row) |
+| `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the creation page, choose a template, start creation or retry a failed creation |
+| `tab` / `shift+tab` | On the creation form, switch between Name and Application ID |
 | `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
-| `l` | Toggle full-screen Output; from a drawer, open Output full-screen |
+| `l` | Toggle full-screen Output or the creation log; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
 | `M` | Toggle completion sounds for the session; works while a task runs and in full-screen Output |
-| `esc` | Cancel a running task, close full-screen Output, close a drawer or Environment, or stop a running desktop app |
-| `q` | Quit while idle; ignored while a task runs |
+| `esc` | Cancel a running task (including creation), close full-screen Output, close a drawer or Environment, stop a running desktop app; on the creation page, return to the template list from the form, return to the form from a failure, or quit on root states |
+| `q` | Quit while idle (and on creation root states); ignored while a task runs; types text on the creation form |
 | `ctrl+c` | Cancel a running task; quit while idle |
 
 - There is no focus cycle and no permanent panel focus. `tab`, `shift+tab` and
-  `enter` on actions are removed; `enter` only confirms the highlighted row in
-  a drawer.
-- `↑`/`↓` move a drawer selection (with `PgUp`/`PgDn`/`Home`/`End` paging and
-  jumping). Without a drawer, arrow and paging keys scroll Output; in
-  Environment they scroll the checklist. Drawers and Environment scroll their
+  `enter` on actions are removed; the only use of `tab`/`shift+tab` is switching
+  fields on the creation form, and `enter` only confirms the highlighted row in
+  a drawer, chooses a template or starts creation on the creation page, and
+  retries failed creation.
+- `↑`/`↓` move a drawer selection or the creation template selection (with
+  `PgUp`/`PgDn`/`Home`/`End` paging and jumping). Without a drawer, arrow and
+  paging keys scroll Output; in Environment they scroll the checklist; on the
+  creation page they scroll the probe or failure output. Drawers and Environment scroll their
   own content first, and Output keeps its scroll position when a drawer opens
   or closes.
 - While a task runs, action keys, drawers and Environment are locked. Output
@@ -263,6 +282,9 @@ footer cannot fit.
 - `esc` resolves in this order: close full-screen Output, close the open
   drawer or Environment, leave the CLI tools screen back to the dashboard, stop
   a running desktop app. During a running task it cancels the task instead.
+  On the creation page it cancels a running creation, returns from the form to
+  the template list, returns from a failure to the form, or quits on root
+  states.
 - Unavailable actions set the readiness blocker instead of starting; `d` before
   discovery explains that Sync must discover the project first.
 - With one ready Android device, Run launches immediately and readiness names
@@ -316,6 +338,9 @@ footer cannot fit.
   completes, does not block other tasks, and is stopped explicitly.
 - Sync, Build, Run and Refresh results are remembered per target in-session
   only.
+- Project creation follows the streaming and process-group cancellation rules
+  on the creation page; it is silent and hands off to the dashboard without
+  starting Sync ([templates.md](templates.md)).
 
 ## Preconditions and tool resolution
 
@@ -333,7 +358,9 @@ Readiness is evaluated per action, not globally:
 
 - **Project root** is detected by `settings.gradle` or `settings.gradle.kts` in the
   working directory. Without it the app stays usable in a "not a project"
-  state and explains what is missing.
+  state and explains what is missing. In an empty folder (only `.git` and
+  `.DS_Store` allowed) startup opens project creation instead
+  ([templates.md](templates.md)).
 - **Android SDK** is resolved from `local.properties` (`sdk.dir`), then
   `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then the platform default
   (`~/Library/Android/sdk` on macOS, `%LOCALAPPDATA%\Android\Sdk` on Windows,
