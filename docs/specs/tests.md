@@ -134,8 +134,8 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 
 | ID | Status | Task |
 |----|--------|------|
-| 1.1 | Ready | Agree and document the test-class classification convention for `Unit`, `Integration` and `ViewModel` in CommandsBox `docs/architecture/testing.md` so LightLaunchpad can classify discovered host JVM test classes |
-| 1.2 | Ready | Add `internal/tests` domain package: test type, suite key `(module, task, type)`, discovery records and session result model; no UI imports |
+| 1.1 | Done | Agree and document the test-class classification convention for `Unit`, `Integration` and `ViewModel` in CommandsBox `docs/architecture/testing.md` so LightLaunchpad can classify discovered host JVM test classes |
+| 1.2 | Done | Add `internal/tests` domain package: test type, suite key `(module, task, type)`, discovery records and session result model; no UI imports |
 | 1.3 | Ready | Extend Gradle init-script discovery to list test tasks and test classes per module and classify them into the three types |
 | 1.4 | Ready | Handle `R` rescan, per-module discovery failures and modules with no tests |
 | 1.5 | Ready | Add unit tests for discovery parsing and classification with fake Gradle output |
