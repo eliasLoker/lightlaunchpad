@@ -38,6 +38,7 @@ const (
 	hintTarget       = "target"
 	hintDevice       = "device"
 	hintCLITools     = "CLI tools"
+	hintTests        = "tests"
 	hintBack         = "back"
 	hintWiden        = "widen"
 	hintWidenArrow   = "◂▸"

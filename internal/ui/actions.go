@@ -36,6 +36,8 @@ func actionKey(a actionKind) string {
 		return "d"
 	case actionCLITools:
 		return "c"
+	case actionTests:
+		return "T"
 	}
 	return ""
 }
@@ -46,6 +48,9 @@ func (m Model) actionKinds() []actionKind {
 	}
 	if !m.projectModel.TargetValid(m.selection) {
 		kinds := []actionKind{actionSync}
+		if m.showTestsTile() {
+			kinds = append(kinds, actionTests)
+		}
 		if m.showCLIToolsTile() {
 			kinds = append(kinds, actionCLITools)
 		}
@@ -56,6 +61,9 @@ func (m Model) actionKinds() []actionKind {
 		runAction = actionStop
 	}
 	kinds := []actionKind{actionSync, actionBuild, runAction, actionRefresh}
+	if m.showTestsTile() {
+		kinds = append(kinds, actionTests)
+	}
 	if m.showCLIToolsTile() {
 		kinds = append(kinds, actionCLITools)
 	}
@@ -93,6 +101,8 @@ func (m Model) actionState(a actionKind) (actionStatus, string) {
 		}
 	case actionStop:
 		return actionRunning, actionStopRunningSummary
+	case actionTests:
+		return testsActionStatus(m.testState.lastStatus), ""
 	}
 	return actionIdle, ""
 }
@@ -142,18 +152,27 @@ func (m Model) actionLines(cw, h int) []string {
 
 func (m Model) actionRows(cw, h int) []screenRow {
 	if h >= 16 && cw >= 72 {
-		return m.actionTileRows(cw)
+		return m.actionTileRows(cw, h)
 	}
 	return m.actionCompactRows(cw)
 }
 
-func (m Model) actionTileRows(cw int) []screenRow {
+func (m Model) actionTileRows(cw, h int) []screenRow {
 	specs := m.actionSpecs()
 	if len(specs) == 1 {
 		return m.singleTileRows(specs[0], actionControlID(specs[0].action), cw)
 	}
-	if len(specs) != 4 && len(specs) != 5 {
+	if len(specs) != 4 && len(specs) != 5 && len(specs) != 6 {
 		return m.actionCompactRows(cw)
+	}
+	if len(specs) == 6 {
+		if cw < 100 || h < 30 {
+			return m.actionCompactRows(cw)
+		}
+		width := (cw - 2 - 4) / 3
+		rows := m.tileGrid(specs[:3], width, width, width)
+		rows = append(rows, m.tileGrid(specs[3:], width, width, width)...)
+		return rows
 	}
 	secondary := len(specs) - 3
 	secW := 23
@@ -301,7 +320,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		keyStyle = TileKeyCancel
 		labelStyle = TileLabel
 		statusStyle = TileStatusOrange
-	case spec.action == actionRefresh || spec.action == actionCLITools:
+	case spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionTests:
 		borderStyle = TileBorderSecondary
 		keyStyle = TileKeySecondary
 		labelStyle = TileLabelSecondary
@@ -311,7 +330,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 	if spec.status != actionRunning && !spec.disabled {
 		statusStyle = tileStatusStyle(tone)
 	}
-	if (spec.action == actionRefresh || spec.action == actionCLITools) && spec.status == actionIdle && !spec.disabled {
+	if (spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionTests) && spec.status == actionIdle && !spec.disabled {
 		statusStyle = TileStatusMuted
 	}
 	switch spec.visual {
@@ -393,6 +412,8 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 			return tileStatusLaunched, textOK
 		case actionRefresh:
 			return tileStatusRefreshed, textOK
+		case actionTests:
+			return tileStatusTestsPassed, textOK
 		}
 		return tileStatusDone, textOK
 	case actionFailure:
@@ -414,6 +435,8 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		return tileStatusNotRefreshed, textMuted
 	case actionCLITools:
 		return m.cliTileStatus()
+	case actionTests:
+		return tileStatusTestsNotRun, textMuted
 	}
 	return tileStatusReady, textAccent
 }
@@ -536,7 +559,7 @@ func renderCompactButton(spec actionSpec) string {
 	case spec.status == actionCanceled:
 		keyStyle = CompactKeyCancel
 		btnStyle = CompactBtnCancel
-	case spec.action == actionRefresh || spec.action == actionCLITools:
+	case spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionTests:
 		keyStyle = CompactKeySecondary
 		btnStyle = CompactBtnSecondary
 	}

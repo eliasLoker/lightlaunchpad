@@ -3,11 +3,17 @@
 Deferred work, known gaps and future rework that is out of the current v1
 scope. Shared behavior and UI rules live in [common.md](common.md); product
 scope lives in [roadmap.md](roadmap.md); feature details live in
-[sync.md](sync.md), [build.md](build.md), [run.md](run.md) and
-[templates.md](templates.md).
+[sync.md](sync.md), [build.md](build.md), [run.md](run.md),
+[tests.md](tests.md) and [templates.md](templates.md).
 
 ## Deferred features
 
+- **Broader test support** — the first Tests version runs host JVM suites of
+  the `Unit`, `Integration` and `ViewModel` types through each module's JVM
+  test task. Instrumented and platform UI tests, Compose UI tests, screenshot
+  tests, benchmarks, running an individual test method, filtering by test name,
+  multi-select subsets and per-suite log history are deferred. Test results are
+  session-only and are not persisted across restarts.
 - **Syncing all launchable modules at once** — Sync resolves only the selected
   target, so a broken dependency in another module or variant is reported only
   after that target is synced. A full project sync would resolve every
@@ -51,13 +57,15 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 These are deliberate trade-offs of v1, not planned work:
 
 - No config file: selections and results are kept in session only.
-- Mouse controls capture terminal drag on the dashboard and in selection
-  drawers; selecting text there needs the terminal's selection bypass (usually
-  `Shift` or `Option`). Full-screen Output and running tasks release mouse
-  tracking for native selection.
+- Mouse controls capture terminal drag on the dashboard, CLI tools, the Tests
+  page and selection drawers; selecting text there needs the terminal's
+  selection bypass (usually `Shift` or `Option`). Full-screen Output and
+  running tasks release mouse tracking for native selection.
 - Gradle file changes are not watched: adding a module or variant requires Sync
   (or Refresh dependencies) to rediscover the project; existing targets pick up
-  dependency changes on the next Build, Run or Refresh dependencies.
+  dependency changes on the next Build, Run or Refresh dependencies. Adding,
+  removing or reclassifying test classes requires `R` on the Tests page, and
+  adding a test module requires a new Sync before its suites can be discovered.
 - Startup checks do not run Gradle; discovery and dependency resolution happen
   only inside Sync.
 - Screenshot cache files live outside the project in one folder per source

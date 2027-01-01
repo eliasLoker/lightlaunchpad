@@ -110,6 +110,25 @@ var (
 			Foreground(Blue).
 			Background(Background)
 
+	TestTab = lipgloss.NewStyle().
+		Foreground(Muted).
+		Background(Background)
+
+	TestTabActive = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Orange).
+			Background(Background)
+
+	TestTabHover = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Background).
+			Background(HoverViolet)
+
+	TestTabPressed = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Foreground).
+			Background(HoverVioletDeep)
+
 	TargetBadge = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(Background).

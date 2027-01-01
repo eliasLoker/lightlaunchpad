@@ -17,6 +17,13 @@ func TestTypesOrder(t *testing.T) {
 	}
 }
 
+func TestSuiteKeyString(t *testing.T) {
+	key := SuiteKey{Module: ":data", Task: "jvmTest", Type: TypeIntegration}
+	if got := key.String(); got != ":data:jvmTest:integration" {
+		t.Fatalf("SuiteKey.String() = %q", got)
+	}
+}
+
 func TestParseType(t *testing.T) {
 	for _, testType := range Types() {
 		got, ok := ParseType(string(testType))

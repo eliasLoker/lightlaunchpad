@@ -1,6 +1,10 @@
 package ui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"lightlaunchpad/internal/tests"
+)
 
 type controlKind int
 
@@ -12,13 +16,19 @@ const (
 	controlDeviceRow
 	controlCLIScreenshots
 	controlSound
+	controlTestTab
+	controlTestRow
+	controlTestKey
 )
 
 type controlID struct {
-	kind   controlKind
-	action actionKind
-	target targetKey
-	device string
+	kind      controlKind
+	action    actionKind
+	target    targetKey
+	device    string
+	testsType tests.Type
+	suite     string
+	key       string
 }
 
 type controlVisual int
@@ -67,11 +77,23 @@ func soundControlID() controlID {
 	return controlID{kind: controlSound}
 }
 
+func testsTabControlID(testType tests.Type) controlID {
+	return controlID{kind: controlTestTab, testsType: testType}
+}
+
+func testsRowControlID(key tests.SuiteKey) controlID {
+	return controlID{kind: controlTestRow, suite: key.String()}
+}
+
+func testsKeyControlID(key string) controlID {
+	return controlID{kind: controlTestKey, key: key}
+}
+
 func (m Model) mouseCaptured() bool {
 	if m.phase != phaseDashboard || m.running {
 		return false
 	}
-	if m.page != pageDashboard && m.page != pageCLITools {
+	if m.page != pageDashboard && m.page != pageCLITools && m.page != pageTests {
 		return false
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {
@@ -130,6 +152,12 @@ func (m Model) controlRegions() []controlRegion {
 			return nil
 		}
 		return m.cliControlRegions(w, h)
+	}
+	if m.page == pageTests {
+		if !m.mouseCaptured() {
+			return nil
+		}
+		return m.testsControlRegions(w, h)
 	}
 	if m.page != pageDashboard {
 		return nil
@@ -216,6 +244,61 @@ func (m Model) cliControlRegions(w, h int) []controlRegion {
 	}
 	addRows(header)
 	addRows(body)
+	return regions
+}
+
+func (m Model) testsControlRegions(w, h int) []controlRegion {
+	header, body, footer, innerH, cw, footerH := m.testsLayout(w, h)
+	regions := []controlRegion{}
+	idx := 0
+	addRows := func(rows []screenRow) {
+		for _, row := range rows {
+			if idx >= innerH {
+				break
+			}
+			if row.kind == rowContent {
+				for _, span := range row.controls {
+					start := max(span.x, 0)
+					end := min(span.x+span.width, cw)
+					if end <= start {
+						continue
+					}
+					regions = append(regions, controlRegion{
+						id:     span.id,
+						x:      2 + start,
+						y:      1 + idx,
+						width:  end - start,
+						height: 1,
+					})
+				}
+			}
+			idx++
+		}
+	}
+	addRows(header)
+	addRows(body)
+	for idx < innerH-footerH {
+		idx++
+	}
+	if footerH == 2 {
+		idx++
+	}
+	if footerH > 0 {
+		for _, span := range footer.controls {
+			start := max(span.x, 0)
+			end := min(span.x+span.width, cw)
+			if end <= start {
+				continue
+			}
+			regions = append(regions, controlRegion{
+				id:     span.id,
+				x:      2 + start,
+				y:      h - 2,
+				width:  end - start,
+				height: 1,
+			})
+		}
+	}
 	return regions
 }
 
@@ -338,6 +421,26 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.handleCLIKey("enter")
+	case controlTestTab:
+		if m.page != pageTests {
+			return m, nil
+		}
+		m.selectTestsType(id.testsType)
+	case controlTestRow:
+		if m.page != pageTests {
+			return m, nil
+		}
+		for _, suite := range m.testsSuites(m.testState.activeType) {
+			if suite.Key.String() == id.suite {
+				m.selectTestsSuite(suite)
+				break
+			}
+		}
+	case controlTestKey:
+		if m.page != pageTests {
+			return m, nil
+		}
+		return m, m.handleTestsKey(id.key)
 	}
 	return m, nil
 }

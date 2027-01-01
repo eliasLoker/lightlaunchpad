@@ -58,6 +58,8 @@ func (a actionKind) title() string {
 		return actionStopName
 	case actionCLITools:
 		return actionCLIToolsName
+	case actionTests:
+		return actionTestsName
 	default:
 		return actionDefaultName
 	}
@@ -77,6 +79,8 @@ func actionShortLabel(a actionKind) string {
 		return actionRefreshName
 	case actionCLITools:
 		return actionCLIToolsName
+	case actionTests:
+		return actionTestsName
 	}
 	return actionDefaultName
 }

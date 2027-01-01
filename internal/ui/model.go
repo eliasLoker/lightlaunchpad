@@ -16,6 +16,7 @@ import (
 	"lightlaunchpad/internal/runner"
 	"lightlaunchpad/internal/sound"
 	"lightlaunchpad/internal/sync"
+	"lightlaunchpad/internal/tests"
 )
 
 const AppName = "LightLaunchpad"
@@ -34,6 +35,7 @@ const (
 	pageCLITools
 	pagePreviews
 	pageTemplates
+	pageTests
 )
 
 type panel int
@@ -45,6 +47,7 @@ const (
 	panelPreviewScan
 	panelPreviewRender
 	panelCreate
+	panelTestsRun
 	panelCount
 )
 
@@ -129,6 +132,9 @@ type Model struct {
 	syncRun         *sync.Run
 	buildRun        *build.Run
 	runRun          *run.Run
+	testRun         *tests.Run
+	testState       testsState
+	testSession     *tests.Session
 	cancelRequested bool
 	spinnerFrame    int
 	taskStarted     time.Time
@@ -166,6 +172,11 @@ func New(projectDir, homeDir string) Model {
 		updateCancel:  updateCancel,
 		playSound:     sound.Play,
 		envToken:      1,
+		testState: testsState{
+			discoveryStatus: tests.DiscoveryNotStarted,
+			selected:        map[tests.Type]string{},
+		},
+		testSession: tests.NewSession(),
 	}
 	if project.IsEmptyDir(projectDir) {
 		m.page = pageTemplates
@@ -270,6 +281,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleRunStartFailed(msg)
 	case runEventMsg:
 		return m.handleRunEvent(msg)
+	case testsDiscoveryMsg:
+		return m.handleTestsDiscovery(msg)
+	case testsRunStartedMsg:
+		return m.handleTestsRunStarted(msg)
+	case testsRunEventMsg:
+		return m.handleTestsRunEvent(msg)
 	case desktopStartMsg:
 		return m.handleDesktopStart(msg)
 	case desktopEventMsg:
@@ -359,6 +376,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.page == pagePreviews {
 		return m, m.handlePreviewsKey(key)
 	}
+	if m.page == pageTests {
+		return m, m.handleTestsKey(key)
+	}
 
 	if key == "esc" {
 		m.handleEscape()
@@ -391,6 +411,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "c":
 		if m.showCLIToolsTile() {
 			return m, m.pressAction(actionCLITools)
+		}
+	case "T":
+		if m.showTestsTile() {
+			return m, m.pressAction(actionTests)
 		}
 	case "t":
 		m.toggleTargetDrawer()
@@ -528,6 +552,8 @@ func (m Model) View() tea.View {
 		content = m.renderPreviews(w, h)
 	case m.page == pageTemplates:
 		content = m.renderTemplates(w, h)
+	case m.page == pageTests:
+		content = m.renderTests(w, h)
 	default:
 		content = m.renderDashboard(w, h)
 	}

@@ -2,8 +2,8 @@
 
 Product scope of LightLaunchpad v1. Shared behavior and UI rules live in
 [common.md](common.md); feature details live in [sync.md](sync.md),
-[build.md](build.md), [run.md](run.md) and [templates.md](templates.md);
-deferred work lives in [backlog.md](backlog.md).
+[build.md](build.md), [run.md](run.md), [tests.md](tests.md) and
+[templates.md](templates.md); deferred work lives in [backlog.md](backlog.md).
 
 ## Current scope (v1)
 
@@ -53,6 +53,16 @@ v1 product is complete and consists of:
   launch the selected target as a background `java` app session that leaves the
   screen usable, shows exit status and can be stopped with `esc` or the
   `Stop app` tile.
+- **Tests** — a secondary `Tests` tile (`T`) after the first Sync opens a
+  framed page with discovered host JVM test types (`Unit`, `Integration`,
+  `ViewModel`), per-type tabs with suite counts, a last-run summary, suites
+  grouped by module and non-selectable module headers. `enter` runs the focused
+  suite and `a` runs all suites of the active type in module order, continuing
+  after failures. Runs use the shared task pipeline with progress, streamed
+  Output, cancellation, completion sounds and the shared Output lifecycle;
+  `R` rescans test sources without a new Sync and keeps matching session
+  results. Discovery and run errors stay visible without hiding other modules.
+  Details live in [tests.md](tests.md).
 - **Output lifecycle** — hidden before the first task, compact after success,
   expanded while running and after failure or cancellation, full-screen on `l`;
   streaming, wrapping, auto-follow with scroll detachment, Gradle failure

@@ -147,27 +147,27 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 | 2.1 | Done | Plan runs for the focused suite and for all suites of the active type: module order, continue after failures, filter test classes by type when a task mixes types |
 | 2.2 | Done | Run plans through the shared runner with streamed output, process-group cancellation and one task at a time |
 | 2.3 | Done | Parse per-suite outcome, passed and failed counts and duration; keep session state and the last-run aggregate per type |
-| 2.4 | Ready | Add preconditions and blockers, discovery states and completion sounds for test runs |
+| 2.4 | Done | Add preconditions and blockers, discovery states and completion sounds for test runs |
 | 2.5 | Done | Add unit tests for run planning, result parsing, cancellation and failures |
 
 ### Tests screen
 
 | ID | Status | Task |
 |----|--------|------|
-| 3.1 | Ready | Add the `Tests` dashboard tile with key `T`, footer hint and last-run status after the first Sync |
-| 3.2 | Ready | Add the Tests page with type tabs, summary card and per-type suite list grouped by modules with non-selectable headers |
-| 3.3 | Ready | Implement suite statuses, progress line during runs and selection preservation after runs and `R` rescan |
-| 3.4 | Ready | Implement the shared Output lifecycle on the Tests page: expanded while running and after failure or cancellation, compact after success, full-screen `l` returning to Tests |
-| 3.5 | Ready | Implement keys and mouse controls (`enter`, `a`, `Tab`, `R`, `l`, `esc`), footer hints, empty states and blocker messages |
-| 3.6 | Ready | Add strings in `text_tests.go`, styles in `theme.go` and UI tests for tabs, lists, states, keys and Output |
+| 3.1 | Done | Add the `Tests` dashboard tile with key `T`, footer hint and last-run status after the first Sync |
+| 3.2 | Done | Add the Tests page with type tabs, summary card and per-type suite list grouped by modules with non-selectable headers |
+| 3.3 | Done | Implement suite statuses, progress line during runs and selection preservation after runs and `R` rescan |
+| 3.4 | Done | Implement the shared Output lifecycle on the Tests page: expanded while running and after failure or cancellation, compact after success, full-screen `l` returning to Tests |
+| 3.5 | Done | Implement keys and mouse controls (`enter`, `a`, `Tab`, `R`, `l`, `esc`), footer hints, empty states and blocker messages |
+| 3.6 | Done | Add strings in `text_tests.go`, styles in `theme.go` and UI tests for tabs, lists, states, keys and Output |
 
 ### Verification and docs
 
 | ID | Status | Task |
 |----|--------|------|
 | 4.1 | Ready | Verify manually in CommandsBox: `Integration` tab lists `:data` `jvmTest`, selective and all-suite runs work, logs and cancellation work, project files stay untouched |
-| 4.2 | Ready | Update [common.md](common.md), [roadmap.md](roadmap.md), [backlog.md](backlog.md), the README and this spec |
-| 4.3 | Ready | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
+| 4.2 | Done | Update [common.md](common.md), [roadmap.md](roadmap.md), [backlog.md](backlog.md), the README and this spec |
+| 4.3 | Done | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
 
 ## Acceptance
 

@@ -62,6 +62,10 @@ func (k SuiteKey) TaskPath() string {
 	return k.Module + ":" + k.Task
 }
 
+func (k SuiteKey) String() string {
+	return k.Module + ":" + k.Task + ":" + string(k.Type)
+}
+
 type Suite struct {
 	Key     SuiteKey
 	Classes []string

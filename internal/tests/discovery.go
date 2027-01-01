@@ -6,6 +6,15 @@ import (
 	"strings"
 )
 
+type DiscoveryStatus string
+
+const (
+	DiscoveryNotStarted DiscoveryStatus = "not-started"
+	DiscoveryRunning    DiscoveryStatus = "running"
+	DiscoveryReady      DiscoveryStatus = "ready"
+	DiscoveryFailed     DiscoveryStatus = "failed"
+)
+
 type Discovery struct {
 	Modules []Module
 }

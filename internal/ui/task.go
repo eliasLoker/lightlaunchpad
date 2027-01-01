@@ -158,6 +158,8 @@ func actionName(p panel) string {
 		return actionRenderPreviewName
 	case panelCreate:
 		return createTitle
+	case panelTestsRun:
+		return actionTestsName
 	}
 	return ""
 }
@@ -316,6 +318,13 @@ func (m *Model) cancelTask() tea.Cmd {
 			return nil
 		}
 		return cancelBuildCmd(m.buildRun)
+	}
+	if m.taskPanel == panelTestsRun {
+		if m.testRun == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelTestsRunCmd(m.testRun)
 	}
 	if m.taskPanel == panelPreviewScan {
 		if m.previewScan == nil {
@@ -520,7 +529,16 @@ func (m *Model) finishSync(res sync.Result) tea.Cmd {
 		m.setRefreshResult(finalKey, state.status, state.summary, state.duration)
 	}
 	m.finishOutput(state.status == actionSuccess)
-	return m.completionSound(state.status)
+	sound := m.completionSound(state.status)
+	if state.status == actionSuccess {
+		m.testState.discoveryVisible = true
+		discovery := m.startTestsDiscovery()
+		if sound == nil {
+			return discovery
+		}
+		return tea.Batch(sound, discovery)
+	}
+	return sound
 }
 
 func (m Model) handleTaskStarted(msg taskStartedMsg) (tea.Model, tea.Cmd) {
