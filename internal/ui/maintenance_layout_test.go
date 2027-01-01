@@ -211,6 +211,39 @@ func TestGroupRowsHideByPriorityAndKeysStillWork(t *testing.T) {
 	}
 }
 
+func TestHiddenMaintenanceKeysStillReportBlockers(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		key   string
+		title string
+	}{
+		{"refresh", "d", "Refresh dependencies blocked"},
+		{"daemon", "g", "Stop Gradle daemon blocked"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := sizedModel(discoveredAndroidModel(), 80, 6)
+			before := plain(renderDashboard(m, 80, 6))
+			if strings.Contains(before, "REFRESH DEPS") || strings.Contains(before, "STOP DAEMON") {
+				t.Fatalf("maintenance actions should be hidden at this height:\n%s", before)
+			}
+			m.report.Checks[1].OK = false
+			m.report.Checks[1].Hint = "Generate the Gradle wrapper"
+			next, _ := m.Update(key(tc.key))
+			m = next.(Model)
+			if m.confirm != nil || m.running {
+				t.Fatal("hidden key must not start a task or open a confirmation")
+			}
+			if m.blocker == nil || m.blocker.title != tc.title || !strings.Contains(m.blocker.reason, "Generate the Gradle wrapper") {
+				t.Fatalf("blocker = %+v, want %q", m.blocker, tc.title)
+			}
+			text := plain(renderDashboard(m, 80, 6))
+			if !strings.Contains(text, tc.title) || !strings.Contains(text, "Generate the Gradle wrapper") {
+				t.Fatalf("hidden action blocker not rendered:\n%s", text)
+			}
+		})
+	}
+}
+
 func TestConfirmDialogDoesNotMoveOutputDivider(t *testing.T) {
 	m := sizedModel(richModel(), 100, 40)
 	before := outputDividerRow(plain(renderDashboard(m, 100, 40)))

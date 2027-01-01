@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"lightlaunchpad/internal/daemon"
 	"lightlaunchpad/internal/project"
@@ -88,6 +90,45 @@ func TestRefreshDialogKeyboardFlow(t *testing.T) {
 	m = next.(Model)
 	if m.confirm != nil || !m.running || m.activeAction() != actionRefresh {
 		t.Fatal("enter should confirm and start the existing refresh task")
+	}
+}
+
+func TestRefreshCancelLeavesStateUnchanged(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		key  tea.KeyPressMsg
+	}{
+		{"esc", specialKey(tea.KeyEscape)},
+		{"ctrl+c", tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := sizedModel(discoveredAndroidModel(), 120, 40)
+			outputBefore := strings.Join(m.output, "\n")
+			modeBefore := m.outputMode
+			scrollBefore := m.outputScroll
+			followBefore := m.outputFollow
+			targetsBefore := len(m.targetStates)
+			refreshBefore := len(m.refreshStates)
+			daemonBefore := m.daemonStatus
+
+			next, _ := m.Update(key("d"))
+			m = next.(Model)
+			next, _ = m.Update(tc.key)
+			m = next.(Model)
+
+			if m.confirm != nil || m.running || m.activeAction() != actionNone || m.blocker != nil {
+				t.Fatal("cancelling refresh must not start a task or change state")
+			}
+			if len(m.targetStates) != targetsBefore || len(m.refreshStates) != refreshBefore {
+				t.Fatal("cancelling refresh must not change target or refresh results")
+			}
+			if strings.Join(m.output, "\n") != outputBefore || m.outputMode != modeBefore || m.outputScroll != scrollBefore || m.outputFollow != followBefore {
+				t.Fatal("cancelling refresh must not change output state")
+			}
+			if m.daemonStatus != daemonBefore {
+				t.Fatal("cancelling refresh must not change daemon status")
+			}
+		})
 	}
 }
 
@@ -183,6 +224,33 @@ func TestConfirmMouseArmingAndBackgroundBlocking(t *testing.T) {
 	}
 }
 
+func TestConfirmBlocksBackgroundClick(t *testing.T) {
+	base := sizedModel(discoveredAndroidModel(), 120, 40)
+	next, _ := base.Update(key("d"))
+	m := next.(Model)
+	build := regionByID(t, base, actionControlID(actionBuild))
+	bx, by := centerOf(build)
+	clicked, cmd := mouseClick(m, bx, by)
+	if clicked.running || clicked.activeAction() != actionNone || cmd != nil {
+		t.Fatal("click on a background action must not activate it")
+	}
+	if clicked.blocker != nil {
+		t.Fatalf("background action click must not set a blocker: %+v", clicked.blocker)
+	}
+}
+
+func TestConfirmCancelButtonClickCancels(t *testing.T) {
+	m := sizedModel(discoveredAndroidModel(), 120, 40)
+	next, _ := m.Update(key("d"))
+	m = next.(Model)
+	cancel := regionByID(t, m, confirmControlID(false))
+	x, y := centerOf(cancel)
+	clicked, cmd := mouseClick(m, x, y)
+	if cmd != nil || clicked.confirm != nil || clicked.running || clicked.blocker != nil {
+		t.Fatal("clicking Cancel should close the dialog without changing state")
+	}
+}
+
 func TestConfirmOutsideClickCancels(t *testing.T) {
 	m := sizedModel(discoveredAndroidModel(), 120, 40)
 	next, _ := m.Update(key("d"))
@@ -215,6 +283,40 @@ func TestConfirmRiskTextScrollsWithPinnedButtons(t *testing.T) {
 		if !strings.Contains(bottom, want) {
 			t.Errorf("scrolled dialog missing %q:\n%s", want, bottom)
 		}
+	}
+}
+
+func TestConfirmRiskTextWrapsWithoutLosingLines(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		key  string
+	}{
+		{"refresh", "d"},
+		{"daemon", "g"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := sizedModel(discoveredAndroidModel(), 24, 30)
+			next, _ := m.Update(key(tc.key))
+			m = next.(Model)
+			if m.confirm == nil {
+				t.Fatalf("%q should open a confirmation", tc.key)
+			}
+			width := m.confirmMessageWidth(24)
+			lines := m.confirmMessageLines(24)
+			if len(lines) < 2 {
+				t.Fatalf("risk text should wrap, got %d line(s)", len(lines))
+			}
+			joined := strings.Join(strings.Fields(strings.Join(lines, " ")), "")
+			want := strings.Join(strings.Fields(m.confirm.message), "")
+			if joined != want {
+				t.Fatalf("wrapped risk text lost or changed content:\n got: %q\nwant: %q", joined, want)
+			}
+			for _, line := range lines {
+				if ansi.StringWidth(line) > width {
+					t.Errorf("wrapped line exceeds %d columns: %q", width, line)
+				}
+			}
+		})
 	}
 }
 
@@ -343,6 +445,65 @@ func TestStopDaemonTaskStatesStreamAndSilence(t *testing.T) {
 	m.selection = other
 	if status, _ := m.actionState(actionStopDaemon); status != actionSuccess {
 		t.Fatal("daemon result should be project scoped")
+	}
+}
+
+func TestStopDaemonNeverPlaysSound(t *testing.T) {
+	cases := []struct {
+		name string
+		run  func(Model) (Model, tea.Cmd)
+	}{
+		{
+			name: "success",
+			run: func(m Model) (Model, tea.Cmd) {
+				m.daemonRun = &daemon.Run{}
+				next, cmd := m.Update(daemonEventMsg{event: runner.Event{Kind: runner.KindExited, Result: runner.Result{ExitCode: 0}}, ok: true})
+				return next.(Model), cmd
+			},
+		},
+		{
+			name: "failure",
+			run: func(m Model) (Model, tea.Cmd) {
+				m.daemonRun = &daemon.Run{}
+				next, cmd := m.Update(daemonEventMsg{event: runner.Event{Kind: runner.KindExited, Result: runner.Result{ExitCode: 1}}, ok: true})
+				return next.(Model), cmd
+			},
+		},
+		{
+			name: "canceled",
+			run: func(m Model) (Model, tea.Cmd) {
+				m.daemonRun = &daemon.Run{}
+				next, cmd := m.Update(daemonEventMsg{event: runner.Event{Kind: runner.KindExited, Result: runner.Result{Canceled: true}}, ok: true})
+				return next.(Model), cmd
+			},
+		},
+		{
+			name: "start failure",
+			run: func(m Model) (Model, tea.Cmd) {
+				next, cmd := m.Update(daemonStartFailedMsg{err: errors.New("cannot start")})
+				return next.(Model), cmd
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m, played := recordingSoundModel()
+			m = sizedModel(m, 120, 40)
+			next, _ := m.Update(key("g"))
+			m = next.(Model)
+			next, _ = m.Update(specialKey(tea.KeyEnter))
+			m = next.(Model)
+			if !m.running || m.activeAction() != actionStopDaemon {
+				t.Fatal("confirming should start stop daemon")
+			}
+			m, cmd := tc.run(m)
+			if cmd != nil || m.running {
+				t.Fatal("stop daemon completion must be silent and finish the task")
+			}
+			if len(*played) != 0 {
+				t.Fatalf("stop daemon played completion sound: %v", *played)
+			}
+		})
 	}
 }
 
