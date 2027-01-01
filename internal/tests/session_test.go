@@ -42,6 +42,16 @@ func TestSessionKeepsMatchingResultsOnRescan(t *testing.T) {
 	}
 }
 
+func TestSessionRescanToEmptyClearsResults(t *testing.T) {
+	session := NewSession()
+	key := suiteKey(":data", "jvmTest", TypeIntegration)
+	session.SetResult(key, Result{Status: StatusPassed, Passed: 3})
+	session.Keep(nil)
+	if got := session.Result(key); got.Status != StatusNotRun {
+		t.Fatalf("result after empty rescan = %+v", got)
+	}
+}
+
 func TestSessionResetResult(t *testing.T) {
 	session := NewSession()
 	key := suiteKey(":data", "jvmTest", TypeIntegration)
