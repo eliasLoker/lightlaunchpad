@@ -10,135 +10,6 @@ def emit = { Map payload ->
 gradle.rootProject { root ->
     root.tasks.register("llpDiscoverTests") {
         doLast {
-            def addDirs = { List<String> dirs, Object source ->
-                if (source == null) {
-                    return
-                }
-                try {
-                    source.srcDirs.each { entry ->
-                        def path = entry instanceof File ? entry.absolutePath : entry.toString()
-                        if (!dirs.contains(path)) {
-                            dirs << path
-                        }
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-
-            def sourceSetNamed = { Object container, String name ->
-                if (container == null) {
-                    return null
-                }
-                try {
-                    return container.findByName(name)
-                } catch (Throwable ignored) {
-                    return null
-                }
-            }
-
-            def collectKotlin = { candidate, String taskName, List<String> dirs ->
-                def extension = null
-                try {
-                    extension = candidate.extensions.findByName("kotlin")
-                } catch (Throwable ignored) {
-                }
-                if (extension == null) {
-                    return
-                }
-                Object sets = null
-                try {
-                    sets = extension.sourceSets
-                } catch (Throwable ignored) {
-                }
-                if (sets == null) {
-                    return
-                }
-                def names = ["commonTest", taskName]
-                names.unique().each { name ->
-                    def set = sourceSetNamed(sets, name)
-                    if (set != null) {
-                        try {
-                            addDirs(dirs, set.kotlin)
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                }
-            }
-
-            def collectAndroid = { candidate, String taskName, List<String> dirs ->
-                if (!taskName.endsWith("UnitTest")) {
-                    return
-                }
-                def extension = null
-                try {
-                    extension = candidate.extensions.findByName("android")
-                } catch (Throwable ignored) {
-                }
-                if (extension == null) {
-                    return
-                }
-                Object sets = null
-                try {
-                    sets = extension.sourceSets
-                } catch (Throwable ignored) {
-                }
-                if (sets == null) {
-                    return
-                }
-                def names = ["test"]
-                def variant = taskName.substring(4, taskName.length() - "UnitTest".length())
-                if (!variant.isEmpty()) {
-                    names << ("test" + variant)
-                }
-                names.each { name ->
-                    def set = sourceSetNamed(sets, name)
-                    if (set != null) {
-                        try {
-                            addDirs(dirs, set.java)
-                        } catch (Throwable ignored) {
-                        }
-                        try {
-                            addDirs(dirs, set.kotlin)
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                }
-            }
-
-            def collectJava = { candidate, String taskName, List<String> dirs ->
-                def extension = null
-                try {
-                    extension = candidate.extensions.findByName("java")
-                } catch (Throwable ignored) {
-                }
-                if (extension == null) {
-                    return
-                }
-                Object sets = null
-                try {
-                    sets = extension.sourceSets
-                } catch (Throwable ignored) {
-                }
-                if (sets == null) {
-                    return
-                }
-                def set = sourceSetNamed(sets, taskName)
-                if (set == null && taskName == "test") {
-                    set = sourceSetNamed(sets, "test")
-                }
-                if (set == null) {
-                    return
-                }
-                try {
-                    addDirs(dirs, set.java)
-                } catch (Throwable ignored) {
-                }
-                try {
-                    addDirs(dirs, set.kotlin)
-                } catch (Throwable ignored) {
-                }
-            }
-
             def isHostTestTask = { String name ->
                 if (name.startsWith("connected") || name.startsWith("device")) {
                     return false
@@ -156,42 +27,20 @@ gradle.rootProject { root ->
             def count = 0
             root.allprojects.toList().sort { it.path }.each { candidate ->
                 try {
-                    def testTasks = []
+                    def tasks = []
                     try {
                         candidate.tasks.withType(Test).each { task ->
-                            if (isHostTestTask(task.name)) {
-                                testTasks << task
+                            if (isHostTestTask(task.name) && !tasks.contains(task.name)) {
+                                tasks << task.name
                             }
                         }
                     } catch (Throwable ignored) {
                     }
-                    if (testTasks.isEmpty()) {
+                    if (tasks.isEmpty()) {
                         return
                     }
-                    def chosen = testTasks.find { it.name == "jvmTest" }
-                    if (chosen == null) {
-                        chosen = testTasks.find { it.name == "testDebugUnitTest" }
-                    }
-                    if (chosen == null) {
-                        chosen = testTasks.find { it.name == "test" }
-                    }
-                    if (chosen == null) {
-                        chosen = testTasks.find { it.name.endsWith("UnitTest") && it.name.contains("Debug") }
-                    }
-                    if (chosen == null) {
-                        chosen = testTasks.find { it.name.endsWith("UnitTest") }
-                    }
-                    if (chosen == null) {
-                        chosen = testTasks.sort { it.name }.first()
-                    }
-                    def dirs = []
-                    collectAndroid(candidate, chosen.name, dirs)
-                    collectKotlin(candidate, chosen.name, dirs)
-                    collectJava(candidate, chosen.name, dirs)
-                    if (dirs.isEmpty()) {
-                        return
-                    }
-                    emit([type: "module", module: candidate.path, task: chosen.name, sources: dirs])
+                    tasks.sort()
+                    emit([type: "module", module: candidate.path, tasks: tasks])
                     count += 1
                 } catch (Throwable error) {
                     def message = error.message

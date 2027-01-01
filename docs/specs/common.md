@@ -123,7 +123,7 @@ Output region and footer:
     Stop app shows `● running`; Refresh shows `○ not refreshed`, `running…`,
     `✓ refreshed`, `✗ failed` or `■ cancelled`; Tests shows `○ not run`,
     `running…`, `✓ passed`, `✗ failed` or `■ cancelled` for the last run
-    across test types.
+    across test tasks.
   - Once a task starts, the action set is frozen until the task finishes; the
     active action shows running and the other actions are locked.
 - **Readiness** — a compact telemetry strip under the action bar, for example
@@ -169,21 +169,21 @@ Output region and footer:
   afterwards and reports opener failures.
   See [screenshots.md](screenshots.md).
 - **Tests** — a framed page opened by `T` from the dashboard after the first
-  Sync. Test suites are discovered by Gradle after a successful Sync and
-  rescanned with `R`; discovered types appear in the order `Unit`,
-  `Integration`, `ViewModel`, each with a suite count, and a single discovered
-  type hides the tab strip. Each type keeps its own summary, list, selection
-  and results. A bordered summary card reports the last run for the active
-  type with suite and test counts, duration and outcome tone. Suites are
-  grouped by project model module order with non-selectable module headers;
-  module discovery errors stay under their headers and do not hide other
-  modules. The footer offers `↑↓ select`, `enter run suite`, `a run all`,
-  `Tab type`, `R rescan`, `l log` and `esc back`. `enter` runs the focused
-  suite and `a` runs every suite of the active type in module order, continuing
+  Sync. Suites are Gradle host JVM test tasks discovered per module and
+  rescanned with `R`; each distinct task name gets a tab with a suite count,
+  and a single discovered task name hides the tab strip. Each tab keeps its
+  own summary, list, selection and results. A bordered summary card reports
+  the last run for the active tab with suite and test counts, duration and
+  outcome tone. Suites are grouped by project model module order with
+  non-selectable module headers; module discovery errors stay under their
+  headers and do not hide other modules. The footer offers `↑↓ select`,
+  `enter run suite`, `a run all`, `Tab task`, `R rescan`, `l log` and
+  `esc back`. `enter` runs the focused suite and `a` runs every suite on the
+  active tab in module order, continuing
   after failures. Runs show `Running N/M · :module:task` progress, stream
   Output below the list, use the shared task and Output rules and play the
   completion click or thump; cancellation is silent. Unavailable actions
-  explain the reason and fix in the summary area. An empty project or type
+  explain the reason and fix in the summary area. An empty project or task
   explains how to add tests and rescan. See [tests.md](tests.md).
 - **Project creation** — when the working folder is empty (nothing except
   `.git` and `.DS_Store`) and has no settings file, a full-screen creation page
@@ -276,13 +276,13 @@ footer cannot fit.
 | `r` | Run the selected target |
 | `d` | Refresh the selected target's dependencies |
 | `t` | Open or close the target drawer |
-| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the Tests page, rescan test sources; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the Tests page, rescan test tasks; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
 | `e` | Open or close Environment details |
 | `c` | Open the CLI tools screen when the project has Android modules after Sync |
 | `T` | Open the Tests page after the first Sync |
 | `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the Tests page, run the focused suite; on the creation page, choose a template, start creation or retry a failed creation |
-| `a` | On the Tests page, run every suite of the active test type |
-| `tab` / `shift+tab` | On the Tests page, switch the active test type; on the creation form, switch between Name and Application ID |
+| `a` | On the Tests page, run every suite of the active task |
+| `tab` / `shift+tab` | On the Tests page, switch the active task; on the creation form, switch between Name and Application ID |
 | `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output or the creation log; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
@@ -293,7 +293,7 @@ footer cannot fit.
 
 - There is no focus cycle and no permanent panel focus. `tab`, `shift+tab` and
   `enter` on actions are removed; `tab`/`shift+tab` switch fields on the
-  creation form or the active test type on the Tests page, and `enter` only
+  creation form or the active task on the Tests page, and `enter` only
   confirms the highlighted row in a drawer, runs the focused suite on the
   Tests page, chooses a template or starts creation on the creation page, and
   retries failed creation.
@@ -340,7 +340,7 @@ footer cannot fit.
 - Action tiles and compact action buttons activate the same actions as their
   keys, including blocker feedback for unavailable actions and task locking.
   The Stop app tile cancels the running desktop app.
-- On the Tests page, type tabs switch the active type, suite rows select on
+- On the Tests page, task tabs switch the active task, suite rows select on
   click, and clickable footer actions (`enter`, `a`, `Tab`, `R`, `l`, `esc`)
   run their keys with the same hover and pressed states as other controls.
   Module headers and discovery errors are not clickable.

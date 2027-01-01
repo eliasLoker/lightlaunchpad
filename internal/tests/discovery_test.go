@@ -1,51 +1,26 @@
 package tests
 
 import (
-	"reflect"
 	"testing"
 )
 
-func suiteKey(module, task string, testType Type) SuiteKey {
-	return SuiteKey{Module: module, Task: task, Type: testType}
+func suiteKey(module, task string) SuiteKey {
+	return SuiteKey{Module: module, Task: task}
 }
 
-func suite(t *testing.T, module, task string, testType Type, classes ...string) Suite {
+func suite(t *testing.T, module, task string) Suite {
 	t.Helper()
-	value, err := NewSuite(suiteKey(module, task, testType), classes)
+	value, err := NewSuite(suiteKey(module, task))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return value
 }
 
-func TestNewSuiteNormalizesClasses(t *testing.T) {
-	got, err := NewSuite(
-		suiteKey(":data", "jvmTest", TypeIntegration),
-		[]string{" com.example.SecondIntegrationTest ", "com.example.FirstIntegrationTest", "", "com.example.SecondIntegrationTest"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"com.example.FirstIntegrationTest", "com.example.SecondIntegrationTest"}
-	if !reflect.DeepEqual(got.Classes, want) {
-		t.Fatalf("classes = %v, want %v", got.Classes, want)
-	}
-}
-
-func TestNewSuiteRejectsInvalidKeyAndEmptyClasses(t *testing.T) {
-	valid := suiteKey(":data", "jvmTest", TypeIntegration)
-	if _, err := NewSuite(SuiteKey{}, []string{"ExampleTest"}); err == nil {
-		t.Error("invalid key was accepted")
-	}
-	if _, err := NewSuite(valid, []string{" ", ""}); err == nil {
-		t.Error("suite without test classes was accepted")
-	}
-}
-
 func TestNewDiscoveryOrdersModulesAndSuites(t *testing.T) {
 	modules := []Module{
-		{Path: ":data", Suites: []Suite{suite(t, ":data", "jvmTest", TypeIntegration, "data.CommandsDaoIntegrationTest")}},
-		{Path: ":common-presentation", Suites: []Suite{suite(t, ":common-presentation", "jvmTest", TypeUnit, "presentation.MainMapperTest")}},
+		{Path: ":data", Suites: []Suite{suite(t, ":data", "jvmTest")}},
+		{Path: ":common-presentation", Suites: []Suite{suite(t, ":common-presentation", "jvmTest")}},
 	}
 	got, err := NewDiscovery(modules)
 	if err != nil {
@@ -83,16 +58,16 @@ func TestNewDiscoveryRejectsInvalidRecords(t *testing.T) {
 			{Path: ":data"},
 		},
 		"suite from another module": {
-			{Path: ":data", Suites: []Suite{suite(t, ":other", "jvmTest", TypeUnit, "ExampleTest")}},
+			{Path: ":data", Suites: []Suite{suite(t, ":other", "jvmTest")}},
 		},
 		"duplicate suite": {
 			{Path: ":data", Suites: []Suite{
-				suite(t, ":data", "jvmTest", TypeIntegration, "FirstIntegrationTest"),
-				suite(t, ":data", "jvmTest", TypeIntegration, "SecondIntegrationTest"),
+				suite(t, ":data", "jvmTest"),
+				suite(t, ":data", "jvmTest"),
 			}},
 		},
 		"invalid suite": {
-			{Path: ":data", Suites: []Suite{{Key: suiteKey(":data", "jvmTest", TypeUnit)}}},
+			{Path: ":data", Suites: []Suite{{Key: suiteKey(":data", "")}}},
 		},
 	}
 	for name, modules := range cases {
@@ -105,14 +80,14 @@ func TestNewDiscoveryRejectsInvalidRecords(t *testing.T) {
 }
 
 func TestDiscoverySuitesReturnsACopy(t *testing.T) {
-	original := suite(t, ":data", "jvmTest", TypeIntegration, "CommandsDaoIntegrationTest")
+	original := suite(t, ":data", "jvmTest")
 	discovery, err := NewDiscovery([]Module{{Path: ":data", Suites: []Suite{original}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	suites := discovery.Suites()
-	suites[0].Classes[0] = "changed"
-	if got := discovery.Modules[0].Suites[0].Classes[0]; got != "CommandsDaoIntegrationTest" {
-		t.Fatalf("class name changed through returned suite: %q", got)
+	suites[0].Key.Task = "changed"
+	if got := discovery.Modules[0].Suites[0].Key.Task; got != "jvmTest" {
+		t.Fatalf("suite task changed through returned suite: %q", got)
 	}
 }

@@ -13,9 +13,9 @@ import (
 	"lightlaunchpad/internal/tests"
 )
 
-func mustTestSuite(t *testing.T, module, task string, testType tests.Type, classes ...string) tests.Suite {
+func mustTestSuite(t *testing.T, module, task string) tests.Suite {
 	t.Helper()
-	suite, err := tests.NewSuite(tests.SuiteKey{Module: module, Task: task, Type: testType}, classes)
+	suite, err := tests.NewSuite(tests.SuiteKey{Module: module, Task: task})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func installTestsDiscovery(m Model, discovery tests.Discovery) Model {
 	m.testState.discoveryVisible = true
 	m.testState.discoveryErr = ""
 	m.testSession = tests.NewSession()
-	m.ensureTestsType()
+	m.ensureTestsTask()
 	return m
 }
 
@@ -51,14 +51,13 @@ func testsFixture(t *testing.T) Model {
 	})
 	m.selection = project.Target{}
 	discovery := mustTestsDiscovery(t, []tests.Module{
-		{Path: ":broken", Error: "failed to inspect source sets"},
+		{Path: ":broken", Error: "failed to inspect test tasks"},
 		{Path: ":data", Suites: []tests.Suite{
-			mustTestSuite(t, ":data", "jvmTest", tests.TypeUnit, "DataTest"),
-			mustTestSuite(t, ":data", "jvmTest", tests.TypeIntegration, "DataIntegrationTest"),
+			mustTestSuite(t, ":data", "jvmTest"),
+			mustTestSuite(t, ":data", "integrationTest"),
 		}},
 		{Path: ":feature", Suites: []tests.Suite{
-			mustTestSuite(t, ":feature", "jvmTest", tests.TypeIntegration, "FeatureIntegrationTest"),
-			mustTestSuite(t, ":feature", "jvmTest", tests.TypeViewModel, "FeatureViewModelTest"),
+			mustTestSuite(t, ":feature", "jvmTest"),
 		}},
 	})
 	m = installTestsDiscovery(m, discovery)
@@ -123,7 +122,7 @@ func TestTestsTileVisibilityAndFooter(t *testing.T) {
 	m := discoveredAndroidModel()
 	m = installTestsDiscovery(m, mustTestsDiscovery(t, []tests.Module{
 		{Path: ":app", Suites: []tests.Suite{
-			mustTestSuite(t, ":app", "testDebugUnitTest", tests.TypeUnit, "AppTest"),
+			mustTestSuite(t, ":app", "testDebugUnitTest"),
 		}},
 	}))
 	m.width, m.height = 120, 40
@@ -181,7 +180,7 @@ func TestSyncSuccessShowsTestsTileAndStartsDiscovery(t *testing.T) {
 
 	discovery := mustTestsDiscovery(t, []tests.Module{
 		{Path: ":app", Suites: []tests.Suite{
-			mustTestSuite(t, ":app", "testDebugUnitTest", tests.TypeUnit, "AppTest"),
+			mustTestSuite(t, ":app", "testDebugUnitTest"),
 		}},
 	})
 	next, _ = m.Update(testsDiscoveryMsg{generation: m.testState.discoveryGen, discovery: discovery})
@@ -190,29 +189,30 @@ func TestSyncSuccessShowsTestsTileAndStartsDiscovery(t *testing.T) {
 		t.Fatalf("discovery status = %q, want ready", m.testsDiscoveryStatus())
 	}
 	text := plain(m.renderTests(120, 40))
-	if !strings.Contains(text, "Last run · Unit") || !strings.Contains(text, "testDebugUnitTest") {
+	if !strings.Contains(text, "Last run · testDebugUnitTest") || !strings.Contains(text, "testDebugUnitTest") {
 		t.Errorf("Tests page did not update after discovery:\n%s", text)
 	}
 }
 
 func TestTestsPageTabsSummaryAndSelection(t *testing.T) {
 	m := openTestsFixture(t)
-	integration := tests.SuiteKey{Module: ":data", Task: "jvmTest", Type: tests.TypeIntegration}
-	m.testSession.SetSummary(tests.TypeIntegration, tests.Summary{
-		Type:         tests.TypeIntegration,
+	m.output = nil
+	m.outputMode = outputHidden
+	m.testSession.SetSummary("integrationTest", tests.Summary{
+		Task:         "integrationTest",
 		Status:       tests.StatusPassed,
-		SuitesPassed: 2,
+		SuitesPassed: 1,
 		TestsPassed:  7,
 		TestsSkipped: 1,
 		Duration:     1500 * time.Millisecond,
 	})
 	text := plain(m.renderTests(120, 40))
 	for _, want := range []string{
-		"[Unit 1]", "[Integration 2]", "[ViewModel 1]",
-		"Last run · Unit", "○ not run",
+		"[jvmTest 2]", "[integrationTest 1]",
+		"Last run · jvmTest", "○ not run",
 		":data", "jvmTest", "○ not run",
-		":broken", "failed to inspect source sets",
-		"enter run suite", "a run all", "Tab type", "R rescan", "esc back",
+		":broken", "failed to inspect test tasks",
+		"enter run suite", "a run all", "Tab task", "R rescan", "esc back",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("Tests page missing %q:\n%s", want, text)
@@ -221,22 +221,13 @@ func TestTestsPageTabsSummaryAndSelection(t *testing.T) {
 
 	next, _ := m.Update(key("tab"))
 	m = next.(Model)
-	if m.testState.activeType != tests.TypeIntegration {
-		t.Fatalf("active type = %q, want integration", m.testState.activeType)
+	if m.testState.activeTask != "integrationTest" {
+		t.Fatalf("active task = %q, want integrationTest", m.testState.activeTask)
 	}
-	integrationSummary := tests.Summary{
-		Type:         tests.TypeIntegration,
-		Status:       tests.StatusPassed,
-		SuitesPassed: 2,
-		TestsPassed:  7,
-		TestsSkipped: 1,
-		Duration:     1500 * time.Millisecond,
-	}
-	m.testSession.SetSummary(tests.TypeIntegration, integrationSummary)
 	text = plain(m.renderTests(120, 40))
 	for _, want := range []string{
-		"Last run · Integration", "✓ passed",
-		"Suites: 2 passed · 0 failed · 0 cancelled",
+		"Last run · integrationTest", "✓ passed",
+		"Suites: 1 passed · 0 failed · 0 cancelled",
 		"Tests: 7 passed · 0 failed · 1 skipped",
 		"Duration: 1.5s",
 	} {
@@ -244,62 +235,54 @@ func TestTestsPageTabsSummaryAndSelection(t *testing.T) {
 			t.Errorf("integration summary missing %q:\n%s", want, text)
 		}
 	}
-	featureRow := strings.Index(text, ":feature")
+	brokenRow := strings.Index(text, ":broken")
 	dataRow := strings.Index(text, ":data")
-	if featureRow < 0 || dataRow < 0 || featureRow < dataRow {
-		t.Errorf("module groups should follow project model order (:data before :feature):\n%s", text)
+	if dataRow < 0 || brokenRow < 0 || brokenRow > dataRow {
+		t.Errorf("module groups should follow project model order (:broken before :data):\n%s", text)
 	}
 
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != integration {
+	integrationKey := tests.SuiteKey{Module: ":data", Task: "integrationTest"}
+	if selected, _ := m.selectedTestsSuite("integrationTest"); selected.Key != integrationKey {
 		t.Fatalf("initial integration selection = %+v", selected.Key)
 	}
 	next, _ = m.Update(key("down"))
 	m = next.(Model)
-	featureKey := tests.SuiteKey{Module: ":feature", Task: "jvmTest", Type: tests.TypeIntegration}
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != featureKey {
-		t.Fatalf("down should select the next suite, got %+v", selected.Key)
-	}
-	next, _ = m.Update(key("down"))
-	m = next.(Model)
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != featureKey {
+	if selected, _ := m.selectedTestsSuite("integrationTest"); selected.Key != integrationKey {
 		t.Fatal("down must not select a non-selectable module header or leave the list")
 	}
-	next, _ = m.Update(key("up"))
-	m = next.(Model)
-	next, _ = m.Update(key("down"))
-	m = next.(Model)
-	integration = featureKey
 
-	next, _ = m.Update(key("tab"))
-	m = next.(Model)
-	if m.testState.activeType != tests.TypeViewModel {
-		t.Fatalf("second tab should select ViewModel, got %q", m.testState.activeType)
-	}
 	next, _ = m.Update(key("shift+tab"))
 	m = next.(Model)
-	if m.testState.activeType != tests.TypeIntegration {
-		t.Fatalf("shift+tab should return to Integration, got %q", m.testState.activeType)
+	if m.testState.activeTask != "jvmTest" {
+		t.Fatalf("shift+tab should return to jvmTest, got %q", m.testState.activeTask)
 	}
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != integration {
+	dataKey := tests.SuiteKey{Module: ":data", Task: "jvmTest"}
+	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key != dataKey {
 		t.Fatalf("selection was not preserved across tabs: %+v", selected.Key)
+	}
+	next, _ = m.Update(key("down"))
+	m = next.(Model)
+	featureKey := tests.SuiteKey{Module: ":feature", Task: "jvmTest"}
+	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key != featureKey {
+		t.Fatalf("down should select the next suite, got %+v", selected.Key)
 	}
 }
 
-func TestTestsSingleTypeHidesTabsAndEmptyState(t *testing.T) {
+func TestTestsSingleTaskHidesTabsAndEmptyState(t *testing.T) {
 	m := testsFixture(t)
 	discovery := mustTestsDiscovery(t, []tests.Module{
 		{Path: ":data", Suites: []tests.Suite{
-			mustTestSuite(t, ":data", "jvmTest", tests.TypeUnit, "DataTest"),
+			mustTestSuite(t, ":data", "jvmTest"),
 		}},
 	})
 	m = installTestsDiscovery(m, discovery)
 	m.openTestsPage()
 	text := plain(m.renderTests(120, 40))
-	if strings.Contains(text, "[Unit 1]") || strings.Contains(text, "[Integration") {
-		t.Errorf("single discovered type should hide the tab strip:\n%s", text)
+	if strings.Contains(text, "[jvmTest 1]") || strings.Contains(text, "[integrationTest") {
+		t.Errorf("single discovered task should hide the tab strip:\n%s", text)
 	}
-	if !strings.Contains(text, "Last run · Unit") {
-		t.Errorf("single type summary missing:\n%s", text)
+	if !strings.Contains(text, "Last run · jvmTest") {
+		t.Errorf("single task summary missing:\n%s", text)
 	}
 
 	empty := testsFixture(t)
@@ -316,8 +299,6 @@ func TestTestsSingleTypeHidesTabsAndEmptyState(t *testing.T) {
 func TestTestsFocusedAndAllRunProgressAndOutputLifecycle(t *testing.T) {
 	m := testsFixture(t)
 	m.openTestsPage()
-	next, _ := m.Update(key("tab"))
-	m = next.(Model)
 
 	next, cmd := m.Update(key("enter"))
 	m = next.(Model)
@@ -328,7 +309,7 @@ func TestTestsFocusedAndAllRunProgressAndOutputLifecycle(t *testing.T) {
 		t.Fatalf("focused run contains %d suites, want 1", m.testState.progressTotal)
 	}
 	m = beginTestsRun(t, m, 1)
-	runningSuite, _ := m.selectedTestsSuite(tests.TypeIntegration)
+	runningSuite, _ := m.selectedTestsSuite("jvmTest")
 	runningKey := runningSuite.Key
 	m.testSession.SetResult(runningKey, tests.Result{Status: tests.StatusRunning})
 	next, _ = m.Update(testsRunEventMsg{
@@ -347,14 +328,14 @@ func TestTestsFocusedAndAllRunProgressAndOutputLifecycle(t *testing.T) {
 	if m.outputMode != outputExpanded {
 		t.Fatalf("running output mode = %v, want expanded", m.outputMode)
 	}
-	m.testSession.SetResult(tests.SuiteKey{Module: ":feature", Task: "jvmTest", Type: tests.TypeIntegration}, tests.Result{
+	m.testSession.SetResult(tests.SuiteKey{Module: ":feature", Task: "jvmTest"}, tests.Result{
 		Status: tests.StatusPassed, Passed: 3, Duration: time.Second,
 	})
-	m.testSession.SetSummary(tests.TypeIntegration, tests.Summary{
-		Type: tests.TypeIntegration, Status: tests.StatusPassed, SuitesPassed: 1, TestsPassed: 3, Duration: time.Second,
+	m.testSession.SetSummary("jvmTest", tests.Summary{
+		Task: "jvmTest", Status: tests.StatusPassed, SuitesPassed: 1, TestsPassed: 3, Duration: time.Second,
 	})
 	m, soundCmd := finishTestsWithSummary(m, tests.Summary{
-		Type: tests.TypeIntegration, Status: tests.StatusPassed, SuitesPassed: 1, TestsPassed: 3, Duration: time.Second,
+		Task: "jvmTest", Status: tests.StatusPassed, SuitesPassed: 1, TestsPassed: 3, Duration: time.Second,
 	})
 	if m.running || m.outputMode != outputCompact {
 		t.Fatalf("after successful run: running=%v output=%v, want compact", m.running, m.outputMode)
@@ -369,7 +350,7 @@ func TestTestsFocusedAndAllRunProgressAndOutputLifecycle(t *testing.T) {
 	next, _ = m.Update(key("a"))
 	m = next.(Model)
 	if !m.running || m.testState.progressTotal != 2 {
-		t.Fatalf("a should run all suites of the active type, total=%d running=%v", m.testState.progressTotal, m.running)
+		t.Fatalf("a should run all suites of the active task, total=%d running=%v", m.testState.progressTotal, m.running)
 	}
 	next, _ = m.Update(key("esc"))
 	m = next.(Model)
@@ -377,7 +358,7 @@ func TestTestsFocusedAndAllRunProgressAndOutputLifecycle(t *testing.T) {
 		t.Fatal("esc before the run starts should request cancellation")
 	}
 	m = beginTestsRun(t, m, 2)
-	m, _ = finishTestsWithSummary(m, tests.Summary{Type: tests.TypeIntegration, Status: tests.StatusCancelled})
+	m, _ = finishTestsWithSummary(m, tests.Summary{Task: "jvmTest", Status: tests.StatusCancelled})
 	if m.outputMode != outputExpanded {
 		t.Fatalf("cancelled run output mode = %v, want expanded", m.outputMode)
 	}
@@ -407,7 +388,7 @@ func TestTestsRunCompletionStatesAndSounds(t *testing.T) {
 			next, _ := m.Update(key("enter"))
 			m = next.(Model)
 			m = beginTestsRun(t, m, 1)
-			m, cmd := finishTestsWithSummary(m, tests.Summary{Type: tests.TypeUnit, Status: tc.status})
+			m, cmd := finishTestsWithSummary(m, tests.Summary{Task: "jvmTest", Status: tc.status})
 			if cmd != nil {
 				cmd()
 			}
@@ -486,11 +467,11 @@ func TestTestsBlockersAndDiscoveryStates(t *testing.T) {
 	next, cmd = empty.Update(key("a"))
 	empty = next.(Model)
 	if cmd != nil || empty.running {
-		t.Fatal("run must be blocked when the active type has no suites")
+		t.Fatal("run must be blocked when the active task has no suites")
 	}
 	text = plain(empty.renderTests(120, 40))
-	if !strings.Contains(text, "No test suites in this type") || !strings.Contains(text, "Fix:") {
-		t.Errorf("empty-type blocker missing reason or fix:\n%s", text)
+	if !strings.Contains(text, "No test suites for this task") || !strings.Contains(text, "Fix:") {
+		t.Errorf("empty-task blocker missing reason or fix:\n%s", text)
 	}
 
 	notChecked := openTestsFixture(t)
@@ -514,14 +495,14 @@ func TestTestsBlockersAndDiscoveryStates(t *testing.T) {
 		t.Error("l without Output should explain why it is unavailable")
 	}
 
-	singleType := installTestsDiscovery(testsFixture(t), mustTestsDiscovery(t, []tests.Module{
-		{Path: ":data", Suites: []tests.Suite{mustTestSuite(t, ":data", "jvmTest", tests.TypeUnit, "DataTest")}},
+	singleTask := installTestsDiscovery(testsFixture(t), mustTestsDiscovery(t, []tests.Module{
+		{Path: ":data", Suites: []tests.Suite{mustTestSuite(t, ":data", "jvmTest")}},
 	}))
-	singleType.openTestsPage()
-	next, _ = singleType.Update(key("tab"))
-	singleType = next.(Model)
-	if !strings.Contains(plain(singleType.renderTests(120, 40)), "Only one test type was discovered") {
-		t.Error("Tab with one type should explain why switching is unavailable")
+	singleTask.openTestsPage()
+	next, _ = singleTask.Update(key("tab"))
+	singleTask = next.(Model)
+	if !strings.Contains(plain(singleTask.renderTests(120, 40)), "Only one test task was discovered") {
+		t.Error("Tab with one task should explain why switching is unavailable")
 	}
 
 	next, cmd = m.Update(key("R"))
@@ -538,22 +519,27 @@ func TestTestsBlockersAndDiscoveryStates(t *testing.T) {
 
 func TestTestsRescanKeepsSelectionAndMatchingResults(t *testing.T) {
 	m := openTestsFixture(t)
-	keyExisting := tests.SuiteKey{Module: ":data", Task: "jvmTest", Type: tests.TypeIntegration}
-	keyRemoved := tests.SuiteKey{Module: ":feature", Task: "jvmTest", Type: tests.TypeIntegration}
-	keyNew := tests.SuiteKey{Module: ":new", Task: "jvmTest", Type: tests.TypeIntegration}
+	keyExisting := tests.SuiteKey{Module: ":data", Task: "jvmTest"}
+	keyRemoved := tests.SuiteKey{Module: ":feature", Task: "jvmTest"}
+	keyNew := tests.SuiteKey{Module: ":new", Task: "jvmTest"}
 	m.testSession.SetResult(keyExisting, tests.Result{Status: tests.StatusPassed, Passed: 2, Duration: time.Second})
 	m.testSession.SetResult(keyRemoved, tests.Result{Status: tests.StatusFailed, Failed: 1})
-	next, _ := m.Update(key("tab"))
-	m = next.(Model)
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != keyExisting {
+	for _, module := range m.testsModules() {
+		for _, suite := range module.Suites {
+			if suite.Key == keyExisting {
+				m.selectTestsSuite(suite)
+			}
+		}
+	}
+	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key != keyExisting {
 		t.Fatalf("pre-rescan selection = %+v", selected.Key)
 	}
 	discovery := mustTestsDiscovery(t, []tests.Module{
-		{Path: ":data", Suites: []tests.Suite{mustTestSuite(t, ":data", "jvmTest", tests.TypeIntegration, "DataIntegrationTest")}},
-		{Path: ":new", Suites: []tests.Suite{mustTestSuite(t, ":new", "jvmTest", tests.TypeIntegration, "NewIntegrationTest")}},
+		{Path: ":data", Suites: []tests.Suite{mustTestSuite(t, ":data", "jvmTest")}},
+		{Path: ":new", Suites: []tests.Suite{mustTestSuite(t, ":new", "jvmTest")}},
 	})
 	m.testState.discoveryGen = 4
-	next, _ = m.Update(testsDiscoveryMsg{generation: 4, discovery: discovery})
+	next, _ := m.Update(testsDiscoveryMsg{generation: 4, discovery: discovery})
 	m = next.(Model)
 	if m.testsDiscoveryStatus() != tests.DiscoveryReady || m.testState.discoveryGen != 4 {
 		t.Fatal("matching rescan result should be applied")
@@ -567,7 +553,7 @@ func TestTestsRescanKeepsSelectionAndMatchingResults(t *testing.T) {
 	if got := m.testSession.Result(keyNew); got.Status != tests.StatusNotRun {
 		t.Fatalf("new suite should be not run: %+v", got)
 	}
-	if selected, _ := m.selectedTestsSuite(tests.TypeIntegration); selected.Key != keyExisting {
+	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key != keyExisting {
 		t.Fatalf("selection was not preserved after rescan: %+v", selected.Key)
 	}
 }
@@ -595,25 +581,25 @@ func TestTestsMouseTabsRowsAndFooter(t *testing.T) {
 	}
 
 	row := findRegion(controlTestRow, func(id controlID) bool {
-		return id.suite == (tests.SuiteKey{Module: ":data", Task: "jvmTest", Type: tests.TypeUnit}).String()
+		return id.suite == (tests.SuiteKey{Module: ":data", Task: "jvmTest"}).String()
 	})
 	if row.width == 0 {
 		t.Fatal("missing suite row mouse region")
 	}
 	m, _ = click(row)
-	if selected, _ := m.selectedTestsSuite(tests.TypeUnit); selected.Key.Module != ":data" {
+	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key.Module != ":data" {
 		t.Fatalf("row click did not select suite: %+v", selected.Key)
 	}
 
 	tab := findRegion(controlTestTab, func(id controlID) bool {
-		return id.testsType == tests.TypeIntegration
+		return id.testsTask == "integrationTest"
 	})
 	if tab.width == 0 {
-		t.Fatal("missing Integration tab mouse region")
+		t.Fatal("missing integrationTest tab mouse region")
 	}
 	m, _ = click(tab)
-	if m.testState.activeType != tests.TypeIntegration {
-		t.Fatalf("tab click active type = %q", m.testState.activeType)
+	if m.testState.activeTask != "integrationTest" {
+		t.Fatalf("tab click active task = %q", m.testState.activeTask)
 	}
 
 	footer := findRegion(controlTestKey, func(id controlID) bool { return id.key == "tab" })
@@ -621,8 +607,8 @@ func TestTestsMouseTabsRowsAndFooter(t *testing.T) {
 		t.Fatal("missing footer Tab mouse region")
 	}
 	m, _ = click(footer)
-	if m.testState.activeType != tests.TypeViewModel {
-		t.Fatalf("footer Tab click active type = %q", m.testState.activeType)
+	if m.testState.activeTask != "jvmTest" {
+		t.Fatalf("footer Tab click active task = %q", m.testState.activeTask)
 	}
 }
 

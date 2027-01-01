@@ -174,7 +174,7 @@ func New(projectDir, homeDir string) Model {
 		envToken:      1,
 		testState: testsState{
 			discoveryStatus: tests.DiscoveryNotStarted,
-			selected:        map[tests.Type]string{},
+			selected:        map[string]string{},
 		},
 		testSession: tests.NewSession(),
 	}

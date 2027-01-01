@@ -66,10 +66,9 @@ func TestEmbeddedDiscoverScriptMatchesProtocol(t *testing.T) {
 		discoverMarkerPrefix,
 		`"llpDiscoverTests"`,
 		"org.gradle.api.tasks.testing.Test",
-		`"jvmTest"`,
-		`"testDebugUnitTest"`,
-		"commonTest",
-		"sourceSets",
+		"withType(Test)",
+		"isHostTestTask",
+		"tasks: tasks",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("discover script is missing %q", want)
@@ -86,40 +85,23 @@ func TestDiscoverRejectsEmptyOptions(t *testing.T) {
 	}
 }
 
-func TestDiscoverReadsModulesAndClassifiesClasses(t *testing.T) {
+func TestDiscoverReadsModulesAndTasks(t *testing.T) {
 	dir := t.TempDir()
-	dataSources := filepath.Join(dir, "data", "src", "commonTest", "kotlin")
-	presentationSources := filepath.Join(dir, "common-presentation", "src", "commonTest", "kotlin")
-	emptySources := filepath.Join(dir, "empty", "src", "test", "kotlin")
-	writeSource(t, filepath.Join(dataSources, "com", "example", "CommandsDaoOrderingIntegrationTest.kt"), "package com.example\n\nclass CommandsDaoOrderingIntegrationTest\n")
-	writeSource(t, filepath.Join(dataSources, "com", "example", "TestDatabase.kt"), "package com.example\n\nclass TestDatabase\n")
-	writeSource(t, filepath.Join(presentationSources, "com", "example", "MainMapperTest.kt"), "package com.example\n\nclass MainMapperTest\n")
-	writeSource(t, filepath.Join(presentationSources, "com", "example", "HomeViewModelTest.kt"), "package com.example\n\nclass HomeViewModelTest\n")
-	writeSource(t, filepath.Join(emptySources, "com", "example", "TestHelper.kt"), "package com.example\n\nclass TestHelper\n")
-
 	lines := []string{
 		"> Task :llpDiscoverTests",
 		discoverPayload(t, map[string]any{
-			"type":    "module",
-			"module":  ":common-presentation",
-			"task":    "jvmTest",
-			"sources": []string{presentationSources},
+			"type":   "module",
+			"module": ":common-presentation",
+			"tasks":  []string{"jvmTest", "jvmTest"},
 		}),
 		discoverMarkerPrefix + "not-json",
 		discoverPayload(t, map[string]any{"type": "unknown"}),
 		discoverPayload(t, map[string]any{
-			"type":    "module",
-			"module":  ":data",
-			"task":    "jvmTest",
-			"sources": []string{dataSources},
+			"type":   "module",
+			"module": ":data",
+			"tasks":  []string{"integrationTest", "jvmTest"},
 		}),
-		discoverPayload(t, map[string]any{
-			"type":    "module",
-			"module":  ":empty",
-			"task":    "test",
-			"sources": []string{emptySources, filepath.Join(dir, "missing")},
-		}),
-		discoverPayload(t, map[string]any{"type": "done", "modules": 3}),
+		discoverPayload(t, map[string]any{"type": "done", "modules": 2}),
 		"BUILD SUCCESSFUL",
 	}
 	path := writeDiscoverGradlew(t, lines, 0)
@@ -135,25 +117,18 @@ func TestDiscoverReadsModulesAndClassifiesClasses(t *testing.T) {
 		t.Fatalf("module order = %+v", discovery.Modules)
 	}
 	presentation := discovery.Modules[0]
-	if presentation.Error != "" || len(presentation.Suites) != 2 {
+	if presentation.Error != "" || len(presentation.Suites) != 1 {
 		t.Fatalf("presentation = %+v", presentation)
 	}
-	if presentation.Suites[0].Key != (SuiteKey{Module: ":common-presentation", Task: "jvmTest", Type: TypeUnit}) {
-		t.Errorf("first presentation suite = %+v", presentation.Suites[0])
-	}
-	if presentation.Suites[1].Key.Type != TypeViewModel {
-		t.Errorf("second presentation suite = %+v", presentation.Suites[1])
+	if presentation.Suites[0].Key != (SuiteKey{Module: ":common-presentation", Task: "jvmTest"}) {
+		t.Errorf("presentation suite = %+v", presentation.Suites[0])
 	}
 	data := discovery.Modules[1]
-	if data.Error != "" || len(data.Suites) != 1 {
+	if data.Error != "" || len(data.Suites) != 2 {
 		t.Fatalf("data = %+v", data)
 	}
-	suite := data.Suites[0]
-	if suite.Key != (SuiteKey{Module: ":data", Task: "jvmTest", Type: TypeIntegration}) {
-		t.Errorf("data suite key = %+v", suite.Key)
-	}
-	if len(suite.Classes) != 1 || suite.Classes[0] != "com.example.CommandsDaoOrderingIntegrationTest" {
-		t.Errorf("data classes = %v", suite.Classes)
+	if data.Suites[0].Key != (SuiteKey{Module: ":data", Task: "integrationTest"}) || data.Suites[1].Key != (SuiteKey{Module: ":data", Task: "jvmTest"}) {
+		t.Errorf("data suites = %+v", data.Suites)
 	}
 }
 
@@ -172,44 +147,18 @@ func TestDiscoverReturnsEmptyResultWithoutTests(t *testing.T) {
 	}
 }
 
-func TestDiscoverOmitsModulesWithoutTestClasses(t *testing.T) {
-	dir := t.TempDir()
-	sources := filepath.Join(dir, "lib", "src", "test", "kotlin")
-	writeSource(t, filepath.Join(sources, "com", "example", "TestDatabase.kt"), "package com.example\n\nclass TestDatabase\n")
-	path := writeDiscoverGradlew(t, []string{
-		discoverPayload(t, map[string]any{
-			"type":    "module",
-			"module":  ":lib",
-			"task":    "test",
-			"sources": []string{sources},
-		}),
-		discoverPayload(t, map[string]any{"type": "done", "modules": 1}),
-	}, 0)
-
-	discovery, err := Discover(DiscoverOptions{Dir: dir, GradlewPath: path})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(discovery.Modules) != 0 {
-		t.Fatalf("modules = %+v", discovery.Modules)
-	}
-}
-
 func TestDiscoverKeepsPerModuleErrors(t *testing.T) {
 	dir := t.TempDir()
-	sources := filepath.Join(dir, "data", "src", "commonTest", "kotlin")
-	writeSource(t, filepath.Join(sources, "com", "example", "CommandsDaoOrderingIntegrationTest.kt"), "package com.example\n\nclass CommandsDaoOrderingIntegrationTest\n")
 	path := writeDiscoverGradlew(t, []string{
 		discoverPayload(t, map[string]any{
 			"type":   "module",
 			"module": ":broken",
-			"error":  "failed to inspect source sets",
+			"error":  "failed to inspect test tasks",
 		}),
 		discoverPayload(t, map[string]any{
-			"type":    "module",
-			"module":  ":data",
-			"task":    "jvmTest",
-			"sources": []string{sources},
+			"type":   "module",
+			"module": ":data",
+			"tasks":  []string{"jvmTest"},
 		}),
 		discoverPayload(t, map[string]any{"type": "done", "modules": 2}),
 	}, 0)
@@ -221,7 +170,7 @@ func TestDiscoverKeepsPerModuleErrors(t *testing.T) {
 	if len(discovery.Modules) != 2 {
 		t.Fatalf("modules = %+v", discovery.Modules)
 	}
-	if discovery.Modules[0].Path != ":broken" || discovery.Modules[0].Error != "failed to inspect source sets" || len(discovery.Modules[0].Suites) != 0 {
+	if discovery.Modules[0].Path != ":broken" || discovery.Modules[0].Error != "failed to inspect test tasks" || len(discovery.Modules[0].Suites) != 0 {
 		t.Fatalf("broken module = %+v", discovery.Modules[0])
 	}
 	if discovery.Modules[1].Path != ":data" || discovery.Modules[1].Error != "" || len(discovery.Modules[1].Suites) != 1 {
@@ -263,14 +212,21 @@ func TestDiscoverRejectsInvalidModuleMarker(t *testing.T) {
 		{
 			name: "empty module",
 			lines: []string{
-				discoverPayload(t, map[string]any{"type": "module", "module": " ", "task": "jvmTest"}),
+				discoverPayload(t, map[string]any{"type": "module", "module": " ", "tasks": []string{"jvmTest"}}),
 				discoverPayload(t, map[string]any{"type": "done"}),
 			},
 		},
 		{
-			name: "missing task",
+			name: "missing tasks",
 			lines: []string{
 				discoverPayload(t, map[string]any{"type": "module", "module": ":data"}),
+				discoverPayload(t, map[string]any{"type": "done"}),
+			},
+		},
+		{
+			name: "empty task name",
+			lines: []string{
+				discoverPayload(t, map[string]any{"type": "module", "module": ":data", "tasks": []string{" "}}),
 				discoverPayload(t, map[string]any{"type": "done"}),
 			},
 		},

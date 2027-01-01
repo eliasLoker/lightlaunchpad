@@ -29,17 +29,15 @@ type DiscoverOptions struct {
 type discoverMarker struct {
 	Type    string   `json:"type"`
 	Module  string   `json:"module"`
-	Task    string   `json:"task"`
-	Sources []string `json:"sources"`
+	Tasks   []string `json:"tasks"`
 	Error   string   `json:"error"`
 	Modules int      `json:"modules"`
 }
 
 type discoverModule struct {
-	Module  string
-	Task    string
-	Sources []string
-	Error   string
+	Module string
+	Tasks  []string
+	Error  string
 }
 
 type discoveryParser struct {
@@ -59,10 +57,9 @@ func (p *discoveryParser) addLine(line string) {
 			switch marker.Type {
 			case "module":
 				p.modules = append(p.modules, discoverModule{
-					Module:  marker.Module,
-					Task:    marker.Task,
-					Sources: append([]string(nil), marker.Sources...),
-					Error:   marker.Error,
+					Module: marker.Module,
+					Tasks:  append([]string(nil), marker.Tasks...),
+					Error:  marker.Error,
 				})
 			case "done":
 				p.done = true
@@ -91,16 +88,7 @@ func (p *discoveryParser) discovery() (Discovery, error) {
 			modules = append(modules, Module{Path: path, Error: reason})
 			continue
 		}
-		task := strings.TrimSpace(record.Task)
-		if task == "" {
-			return Discovery{}, fmt.Errorf("discover tests: module %s has no test task", path)
-		}
-		classes, err := scanTestSources(record.Sources)
-		if err != nil {
-			modules = append(modules, Module{Path: path, Error: err.Error()})
-			continue
-		}
-		suites, err := suitesForModule(path, task, classes)
+		suites, err := suitesForModule(path, record.Tasks)
 		if err != nil {
 			return Discovery{}, fmt.Errorf("discover tests: module %s: %w", path, err)
 		}
@@ -121,25 +109,26 @@ func discoveryMarkerPayload(line string) ([]byte, bool) {
 	return []byte(strings.TrimSpace(strings.TrimPrefix(trimmed, discoverMarkerPrefix))), true
 }
 
-func suitesForModule(module, task string, classes []string) ([]Suite, error) {
-	grouped := make(map[Type][]string)
-	for _, className := range classes {
-		testType, ok := Classify(className)
-		if !ok {
+func suitesForModule(module string, tasks []string) ([]Suite, error) {
+	seen := make(map[string]bool, len(tasks))
+	suites := make([]Suite, 0, len(tasks))
+	for _, raw := range tasks {
+		task := strings.TrimSpace(raw)
+		if task == "" {
+			return nil, errors.New("test task name is empty")
+		}
+		if seen[task] {
 			continue
 		}
-		grouped[testType] = append(grouped[testType], className)
-	}
-	var suites []Suite
-	for _, testType := range Types() {
-		if len(grouped[testType]) == 0 {
-			continue
-		}
-		suite, err := NewSuite(SuiteKey{Module: module, Task: task, Type: testType}, grouped[testType])
+		seen[task] = true
+		suite, err := NewSuite(SuiteKey{Module: module, Task: task})
 		if err != nil {
 			return nil, err
 		}
 		suites = append(suites, suite)
+	}
+	if len(suites) == 0 {
+		return nil, errors.New("no test tasks")
 	}
 	return suites, nil
 }

@@ -28,7 +28,7 @@ func (s Status) Finished() bool {
 }
 
 type Summary struct {
-	Type            Type
+	Task            string
 	Status          Status
 	SuitesPassed    int
 	SuitesFailed    int
@@ -42,13 +42,13 @@ type Summary struct {
 type Session struct {
 	mu        sync.RWMutex
 	results   map[SuiteKey]Result
-	summaries map[Type]Summary
+	summaries map[string]Summary
 }
 
 func NewSession() *Session {
 	return &Session{
 		results:   make(map[SuiteKey]Result),
-		summaries: make(map[Type]Summary),
+		summaries: make(map[string]Summary),
 	}
 }
 
@@ -80,27 +80,27 @@ func (s *Session) ResetResult(key SuiteKey) {
 	delete(s.results, key)
 }
 
-func (s *Session) Summary(testType Type) Summary {
+func (s *Session) Summary(task string) Summary {
 	if s == nil {
-		return Summary{Type: testType, Status: StatusNotRun}
+		return Summary{Task: task, Status: StatusNotRun}
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	summary, ok := s.summaries[testType]
+	summary, ok := s.summaries[task]
 	if !ok {
-		return Summary{Type: testType, Status: StatusNotRun}
+		return Summary{Task: task, Status: StatusNotRun}
 	}
 	return summary
 }
 
-func (s *Session) SetSummary(testType Type, summary Summary) {
+func (s *Session) SetSummary(task string, summary Summary) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.summaries == nil {
-		s.summaries = make(map[Type]Summary)
+		s.summaries = make(map[string]Summary)
 	}
-	summary.Type = testType
-	s.summaries[testType] = summary
+	summary.Task = task
+	s.summaries[task] = summary
 }
 
 func (s *Session) Keep(suites []Suite) {

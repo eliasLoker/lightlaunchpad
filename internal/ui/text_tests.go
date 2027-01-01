@@ -14,10 +14,6 @@ const (
 	tileStatusTestsNotRun = "○ not run"
 	tileStatusTestsPassed = "✓ passed"
 
-	testsTypeUnit        = "Unit"
-	testsTypeIntegration = "Integration"
-	testsTypeViewModel   = "ViewModel"
-
 	testsSummaryTitle       = "Last run"
 	testsSummaryNotRun      = "○ not run"
 	testsSummarySuitesLabel = "Suites"
@@ -47,27 +43,27 @@ const (
 	testsDiscoveryRescan     = "Test discovery is already running"
 
 	testsEmptyTitle       = "No tests found"
-	testsEmptyExplanation = "No Unit, Integration or ViewModel test suites were discovered in this project."
-	testsEmptyHint        = "Add tests following the project convention, then press [R] to rescan."
+	testsEmptyExplanation = "No test tasks were discovered in this project."
+	testsEmptyHint        = "Add tests or test tasks, then press [R] to rescan."
 
 	testsRunSuiteHint = "run suite"
 	testsRunAllHint   = "run all"
-	testsTypeHint     = "type"
+	testsTaskHint     = "task"
 	testsRescanHint   = "rescan"
 
 	testsUnavailableTitle = "Tests unavailable"
 	testsBlockedTitle     = "Tests blocked"
 
-	testsTypeSwitchTitle  = "Type switching unavailable"
+	testsTaskSwitchTitle  = "Task switching unavailable"
 	testsLogTitle         = "Test log unavailable"
-	testsReasonSingleType = "Only one test type was discovered"
+	testsReasonSingleTask = "Only one test task was discovered"
 	testsReasonNoOutput   = "No test output is available yet"
-	testsFixSingleType    = "Add tests of another type and press [R] to rescan"
+	testsFixSingleTask    = "Add another test task and press [R] to rescan"
 	testsFixNoOutput      = "Run a test suite with [Enter] or [A], then open the log with [L]"
 
 	testsReasonEnvCheck    = "Environment check is still running"
 	testsReasonNotProject  = "Not an Android or Gradle project"
-	testsReasonNoSuites    = "No test suites in this type"
+	testsReasonNoSuites    = "No test suites for this task"
 	testsReasonNoSelection = "No test suite is selected"
 	testsReasonDiscovery   = "Test discovery is still running"
 	testsReasonFailed      = "Test discovery failed"
@@ -83,20 +79,8 @@ const (
 	testsRunClosedUnexpected  = "Test run ended unexpectedly"
 )
 
-func testsTypeLabel(testType tests.Type) string {
-	switch testType {
-	case tests.TypeUnit:
-		return testsTypeUnit
-	case tests.TypeIntegration:
-		return testsTypeIntegration
-	case tests.TypeViewModel:
-		return testsTypeViewModel
-	}
-	return string(testType)
-}
-
-func testsTabLabel(testType tests.Type, count int) string {
-	return fmt.Sprintf("[%s %d]", testsTypeLabel(testType), count)
+func testsTabLabel(task string, count int) string {
+	return fmt.Sprintf("[%s %d]", task, count)
 }
 
 func testsProgress(index, total int, taskPath string) string {

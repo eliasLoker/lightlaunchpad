@@ -15,31 +15,31 @@ type testsListEntry struct {
 }
 
 func (m Model) testsTabRows(cw int) []screenRow {
-	types := m.testsTypes()
-	if len(types) < 2 {
+	tasks := m.testsTasks()
+	if len(tasks) < 2 {
 		return nil
 	}
 	var line strings.Builder
 	controls := []controlSpan{}
 	x := 2
-	for _, testType := range types {
+	for _, task := range tasks {
 		if line.Len() > 0 {
 			line.WriteString("  ")
 			x += 2
 		}
-		label := testsTabLabel(testType, m.testsTypeCount(testType))
+		label := testsTabLabel(task, m.testsTaskCount(task))
 		style := TestTab
-		switch visual := m.visualFor(testsTabControlID(testType)); {
+		switch visual := m.visualFor(testsTabControlID(task)); {
 		case visual == controlHovered:
 			style = TestTabHover
 		case visual == controlPressed:
 			style = TestTabPressed
-		case testType == m.testState.activeType:
+		case task == m.testState.activeTask:
 			style = TestTabActive
 		}
 		line.WriteString(style.Render(label))
 		controls = append(controls, controlSpan{
-			id:    testsTabControlID(testType),
+			id:    testsTabControlID(task),
 			x:     x,
 			width: ansi.StringWidth(label),
 		})
@@ -53,11 +53,11 @@ func (m Model) testsTabRows(cw int) []screenRow {
 }
 
 func (m Model) testsSummaryRows(cw int) []screenRow {
-	if m.testState.activeType == "" {
+	if m.testState.activeTask == "" {
 		return nil
 	}
-	summary := m.testSession.Summary(m.testState.activeType)
-	title := testsSummaryTitle + " · " + testsTypeLabel(m.testState.activeType)
+	summary := m.testSession.Summary(m.testState.activeTask)
+	title := testsSummaryTitle + " · " + sanitizeText(m.testState.activeTask)
 	lines := []infoLine{{text: title, kind: textAccent}}
 	if summary.Status == tests.StatusNotRun {
 		lines = append(lines, infoLine{text: testsSummaryNotRun, kind: textMuted})
@@ -145,7 +145,7 @@ func (m Model) testsSuiteRowText(suite tests.Suite, cw int) string {
 	status := testsSuiteStatusText(result)
 	task := sanitizeText(suite.Key.Task)
 	plainText := "  " + task + "  " + status
-	selected := m.testState.selected[suite.Key.Type] == suite.Key.String()
+	selected := m.testState.selected[suite.Key.Task] == suite.Key.String()
 	visual := m.visualFor(testsRowControlID(suite.Key))
 	switch {
 	case visual == controlPressed:
@@ -162,11 +162,11 @@ func (m Model) testsSuiteRowText(suite tests.Suite, cw int) string {
 
 func (m Model) testsListEntries(cw int) []testsListEntry {
 	var entries []testsListEntry
-	active := m.testState.activeType
+	active := m.testState.activeTask
 	for _, module := range m.testsModules() {
 		var moduleSuites []tests.Suite
 		for _, suite := range module.Suites {
-			if suite.Key.Type == active {
+			if suite.Key.Task == active {
 				moduleSuites = append(moduleSuites, suite)
 			}
 		}
@@ -228,7 +228,7 @@ func (m Model) testsListRows(cw, height int) []screenRow {
 		}
 		return rows
 	}
-	selected := m.testState.selected[m.testState.activeType]
+	selected := m.testState.selected[m.testState.activeTask]
 	selectedRow := -1
 	for i, entry := range entries {
 		if entry.keyable && entry.suite.String() == selected {
@@ -308,7 +308,7 @@ func (m Model) testsBodyRows(cw, bodyH int) []screenRow {
 		}
 		appendRows([]screenRow{{kind: rowContent}})
 	}
-	if m.testState.activeType != "" {
+	if m.testState.activeTask != "" {
 		if !appendRows(m.testsSummaryRows(cw)) {
 			return rows
 		}
@@ -357,12 +357,12 @@ func (m Model) testsFooterHints() []hint {
 	hints := []hint{
 		{key: "↑↓", label: hintSelect, priority: 1},
 	}
-	if _, ok := m.selectedTestsSuite(m.testState.activeType); ok {
+	if _, ok := m.selectedTestsSuite(m.testState.activeTask); ok {
 		hints = append(hints, hint{key: "enter", label: testsRunSuiteHint, priority: 1, control: testsKeyControlID("enter")})
 		hints = append(hints, hint{key: "a", label: testsRunAllHint, priority: 2, control: testsKeyControlID("a")})
 	}
-	if len(m.testsTypes()) > 1 {
-		hints = append(hints, hint{key: "Tab", label: testsTypeHint, priority: 2, control: testsKeyControlID("tab")})
+	if len(m.testsTasks()) > 1 {
+		hints = append(hints, hint{key: "Tab", label: testsTaskHint, priority: 2, control: testsKeyControlID("tab")})
 	}
 	hints = append(hints, hint{key: "R", label: testsRescanHint, priority: 2, control: testsKeyControlID("R")})
 	if m.hasOutput() {

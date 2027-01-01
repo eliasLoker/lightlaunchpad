@@ -54,13 +54,13 @@ v1 product is complete and consists of:
   screen usable, shows exit status and can be stopped with `esc` or the
   `Stop app` tile.
 - **Tests** — a secondary `Tests` tile (`T`) after the first Sync opens a
-  framed page with discovered host JVM test types (`Unit`, `Integration`,
-  `ViewModel`), per-type tabs with suite counts, a last-run summary, suites
-  grouped by module and non-selectable module headers. `enter` runs the focused
-  suite and `a` runs all suites of the active type in module order, continuing
+  framed page with discovered host JVM Gradle test tasks, a tab per distinct
+  task name with suite counts, a last-run summary, suites grouped by module
+  and non-selectable module headers. `enter` runs the focused suite and `a`
+  runs all suites on the active tab in module order, continuing
   after failures. Runs use the shared task pipeline with progress, streamed
   Output, cancellation, completion sounds and the shared Output lifecycle;
-  `R` rescans test sources without a new Sync and keeps matching session
+  `R` rescans test tasks without a new Sync and keeps matching session
   results. Discovery and run errors stay visible without hiding other modules.
   Details live in [tests.md](tests.md).
 - **Output lifecycle** — hidden before the first task, compact after success,

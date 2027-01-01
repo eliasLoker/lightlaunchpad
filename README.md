@@ -5,7 +5,7 @@ A terminal launchpad for AI-first Android and desktop development — a lightwei
 - 🔄 **Sync** — single-module and multi-module projects
 - 🛠️ **Build** — tracks variants and builds Android and JVM/Compose Desktop targets
 - 🚀 **Run** — install and launch on Android devices, emulators or desktop
-- 🧪 **Tests** — discover and run host JVM `Unit`, `Integration` and `ViewModel` suites
+- 🧪 **Tests** — discover and run host JVM Gradle test tasks
 - 📸 **Screenshots** — Compose `@Preview` captures through Android CLI
 - ✨ **Create** — an Android project from Android CLI templates when launched in an empty folder
 
@@ -98,7 +98,7 @@ Started in an empty folder, LightLaunchpad offers to create an Android project f
 
 Before the first Sync the screen offers Sync and explains what is missing if the project is not ready. After Sync, `s` syncs the selected target, `b` builds it, `r` runs it, and `d` refreshes its dependencies. `t` opens the target drawer to switch between modules, Android variants and desktop targets, and `R` opens the device drawer to pick a device or AVD. `e` toggles the environment checklist, `l` toggles fullscreen Output, and `esc` cancels a running task. Completion sounds can be toggled for the session with `M`.
 
-After the first Sync, `T` opens the `Tests` page. Switch discovered test types with `Tab`, move through suites with `↑`/`↓`, run the selected suite with `enter`, or run every suite of the active type with `a`; `R` rescans test sources without another Sync, and `l` opens the shared full-screen Output. The page is grouped by module, keeps per-type results and selection in session, and shows discovery failures without hiding suites from other modules. See [docs/specs/tests.md](docs/specs/tests.md) for the classification convention and details.
+After the first Sync, `T` opens the `Tests` page. It discovers host JVM Gradle test tasks per module and shows one tab per distinct task name when more than one exists. Move through suites with `↑`/`↓`, run the selected suite with `enter`, or run every suite on the active tab with `a`; `R` rescans test tasks without another Sync, and `l` opens the shared full-screen Output. The page is grouped by module, keeps per-tab results and selection in session, and shows discovery failures without hiding suites from other modules. It relies only on Gradle test tasks, not on test class names or conventions. See [docs/specs/tests.md](docs/specs/tests.md) for details.
 
 For projects with Android modules, `c` opens `CLI tools`, where `Screenshots` lists Compose `@Preview` functions across the project. Press `enter` on a preview to render it with Android CLI and open the folder with the generated PNGs; `o` reopens a cached folder. Android CLI is optional and never blocks Sync, Build or Run. See [docs/specs/screenshots.md](docs/specs/screenshots.md) for details.
 

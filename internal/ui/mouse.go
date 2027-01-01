@@ -26,7 +26,7 @@ type controlID struct {
 	action    actionKind
 	target    targetKey
 	device    string
-	testsType tests.Type
+	testsTask string
 	suite     string
 	key       string
 }
@@ -77,8 +77,8 @@ func soundControlID() controlID {
 	return controlID{kind: controlSound}
 }
 
-func testsTabControlID(testType tests.Type) controlID {
-	return controlID{kind: controlTestTab, testsType: testType}
+func testsTabControlID(task string) controlID {
+	return controlID{kind: controlTestTab, testsTask: task}
 }
 
 func testsRowControlID(key tests.SuiteKey) controlID {
@@ -425,12 +425,12 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 		if m.page != pageTests {
 			return m, nil
 		}
-		m.selectTestsType(id.testsType)
+		m.selectTestsTask(id.testsTask)
 	case controlTestRow:
 		if m.page != pageTests {
 			return m, nil
 		}
-		for _, suite := range m.testsSuites(m.testState.activeType) {
+		for _, suite := range m.testsSuites(m.testState.activeTask) {
 			if suite.Key.String() == id.suite {
 				m.selectTestsSuite(suite)
 				break

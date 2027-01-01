@@ -61,7 +61,7 @@ func collectRunEvents(t *testing.T, run *Run) []Event {
 }
 
 func TestStartValidatesOptions(t *testing.T) {
-	validSuite := suite(t, ":data", "jvmTest", TypeIntegration, "data.DaoIntegrationTest")
+	validSuite := suite(t, ":data", "jvmTest")
 	valid := Options{
 		Dir:         t.TempDir(),
 		GradlewPath: "/bin/true",
@@ -74,17 +74,14 @@ func TestStartValidatesOptions(t *testing.T) {
 	}{
 		{"dir", func(o *Options) { o.Dir = "" }, "project directory is empty"},
 		{"gradlew", func(o *Options) { o.GradlewPath = "" }, "gradlew path is empty"},
-		{"type", func(o *Options) { o.Plan.Type = "unknown" }, "test type"},
-		{"empty plan", func(o *Options) { o.Plan = Plan{Type: TypeIntegration} }, "no suites to run"},
+		{"task", func(o *Options) { o.Plan.Task = " " }, "task is empty"},
+		{"empty plan", func(o *Options) { o.Plan = Plan{Task: "jvmTest"} }, "no suites to run"},
 		{"invalid key", func(o *Options) {
-			o.Plan = Plan{Type: TypeIntegration, Suites: []Suite{{Key: SuiteKey{}, Classes: []string{"ExampleTest"}}}}
+			o.Plan = Plan{Task: "jvmTest", Suites: []Suite{{Key: SuiteKey{}}}}
 		}, "is invalid"},
-		{"type mismatch", func(o *Options) {
-			o.Plan = Plan{Type: TypeIntegration, Suites: []Suite{suite(t, ":data", "jvmTest", TypeUnit, "data.MapperTest")}}
-		}, "does not match"},
-		{"empty classes", func(o *Options) {
-			o.Plan = Plan{Type: TypeIntegration, Suites: []Suite{{Key: suiteKey(":data", "jvmTest", TypeIntegration)}}}
-		}, "no test classes"},
+		{"task mismatch", func(o *Options) {
+			o.Plan = Plan{Task: "jvmTest", Suites: []Suite{suite(t, ":data", "test")}}
+		}, "does not belong"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -107,7 +104,7 @@ func TestStartRunsSingleSuite(t *testing.T) {
 		discoverShellQuote(marker),
 	))
 	session := NewSession()
-	value := suite(t, ":data", "jvmTest", TypeIntegration, "data.DaoIntegrationTest")
+	value := suite(t, ":data", "jvmTest")
 	run, err := Start(Options{
 		Dir:         t.TempDir(),
 		GradlewPath: script,
@@ -150,7 +147,7 @@ func TestStartRunsSingleSuite(t *testing.T) {
 				t.Fatalf("finished event = %+v", event)
 			}
 			summary := event.Summary
-			if summary.Type != TypeIntegration || summary.Status != StatusPassed || summary.SuitesPassed != 1 || summary.SuitesFailed != 0 || summary.SuitesCancelled != 0 {
+			if summary.Task != "jvmTest" || summary.Status != StatusPassed || summary.SuitesPassed != 1 || summary.SuitesFailed != 0 || summary.SuitesCancelled != 0 {
 				t.Fatalf("summary = %+v", summary)
 			}
 			if summary.TestsPassed != 3 || summary.TestsFailed != 0 || summary.TestsSkipped != 1 || summary.Duration <= 0 {
@@ -162,7 +159,7 @@ func TestStartRunsSingleSuite(t *testing.T) {
 		t.Fatalf("events = started %d, finished %d, done %d", started, finished, done)
 	}
 	joined := strings.Join(lines, "\n")
-	if !strings.Contains(joined, "$ ./gradlew :data:jvmTest --tests data.DaoIntegrationTest --console=plain") {
+	if !strings.Contains(joined, "$ ./gradlew :data:jvmTest --console=plain") {
 		t.Fatalf("output is missing command line: %q", joined)
 	}
 	if !strings.Contains(joined, "BUILD SUCCESSFUL") {
@@ -176,7 +173,7 @@ func TestStartRunsSingleSuite(t *testing.T) {
 	if stored.Status != StatusPassed || stored.Passed != 3 || stored.Skipped != 1 || stored.Duration <= 0 {
 		t.Fatalf("stored result = %+v", stored)
 	}
-	summary := session.Summary(TypeIntegration)
+	summary := session.Summary("jvmTest")
 	if summary.Status != StatusPassed || summary.SuitesPassed != 1 || summary.TestsPassed != 3 || summary.TestsSkipped != 1 || summary.Duration <= 0 {
 		t.Fatalf("stored summary = %+v", summary)
 	}
@@ -194,8 +191,6 @@ func TestStartRunsSingleSuite(t *testing.T) {
 		"",
 		"-PllpTestTaskPath=:data:jvmTest",
 		":data:jvmTest",
-		"--tests",
-		"data.DaoIntegrationTest",
 	}
 	if len(args) != len(want) {
 		t.Fatalf("args = %q, want %q", args, want)
@@ -216,16 +211,16 @@ func TestStartRunsSingleSuite(t *testing.T) {
 	}
 }
 
-func TestStartPlansAllTypeAndContinuesAfterFailure(t *testing.T) {
+func TestStartPlansAllTaskAndContinuesAfterFailure(t *testing.T) {
 	discovery, err := NewDiscovery([]Module{
-		{Path: ":third", Suites: []Suite{suite(t, ":third", "jvmTest", TypeUnit, "third.MapperTest")}},
-		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest", TypeIntegration, "first.FirstIntegrationTest")}},
-		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest", TypeIntegration, "second.SecondIntegrationTest")}},
+		{Path: ":third", Suites: []Suite{suite(t, ":third", "test")}},
+		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest")}},
+		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest")}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := PlanType(discovery, TypeIntegration)
+	plan := PlanTask(discovery, "jvmTest")
 	script := writeRunGradlew(t, fmt.Sprintf(`
 case "$*" in
   *":first:jvmTest"*)
@@ -285,16 +280,16 @@ esac
 	if statuses[0] != StatusFailed || statuses[1] != StatusPassed {
 		t.Fatalf("statuses = %v", statuses)
 	}
-	first := session.Result(suiteKey(":first", "jvmTest", TypeIntegration))
+	first := session.Result(suiteKey(":first", "jvmTest"))
 	if first.Status != StatusFailed || first.Passed != 2 || first.Failed != 1 {
 		t.Fatalf("first result = %+v", first)
 	}
-	second := session.Result(suiteKey(":second", "jvmTest", TypeIntegration))
+	second := session.Result(suiteKey(":second", "jvmTest"))
 	if second.Status != StatusPassed || second.Passed != 3 || second.Failed != 0 {
 		t.Fatalf("second result = %+v", second)
 	}
-	if got := session.Result(suiteKey(":third", "jvmTest", TypeUnit)); got.Status != StatusNotRun {
-		t.Fatalf("suite of another type was run: %+v", got)
+	if got := session.Result(suiteKey(":third", "jvmTest")); got.Status != StatusNotRun {
+		t.Fatalf("suite of another task was run: %+v", got)
 	}
 	if summary == nil || summary.Status != StatusFailed || summary.SuitesPassed != 1 || summary.SuitesFailed != 1 || summary.SuitesCancelled != 0 {
 		t.Fatalf("summary = %+v", summary)
@@ -307,16 +302,16 @@ esac
 func TestCancelStopsCurrentSuiteAndPreservesOtherStates(t *testing.T) {
 	requireRunPOSIXShell(t)
 	discovery, err := NewDiscovery([]Module{
-		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest", TypeIntegration, "first.FirstIntegrationTest")}},
-		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest", TypeIntegration, "second.SecondIntegrationTest")}},
+		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest")}},
+		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest")}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	script := writeRunGradlew(t, "printf 'started\\n'\nsleep 30 &\nwait\n")
 	session := NewSession()
-	firstKey := suiteKey(":first", "jvmTest", TypeIntegration)
-	secondKey := suiteKey(":second", "jvmTest", TypeIntegration)
+	firstKey := suiteKey(":first", "jvmTest")
+	secondKey := suiteKey(":second", "jvmTest")
 	previous := Result{Status: StatusPassed, Passed: 4, Skipped: 1, Duration: 7 * time.Second}
 	session.SetResult(firstKey, previous)
 	session.SetResult(secondKey, previous)
@@ -324,7 +319,7 @@ func TestCancelStopsCurrentSuiteAndPreservesOtherStates(t *testing.T) {
 	run, err := Start(Options{
 		Dir:         t.TempDir(),
 		GradlewPath: script,
-		Plan:        PlanType(discovery, TypeIntegration),
+		Plan:        PlanTask(discovery, "jvmTest"),
 		Session:     session,
 	})
 	if err != nil {
@@ -386,7 +381,7 @@ loop:
 	if got := session.Result(secondKey); got != previous {
 		t.Fatalf("unstarted suite result changed: %+v, want %+v", got, previous)
 	}
-	if got := session.Summary(TypeIntegration); got.Status != StatusCancelled {
+	if got := session.Summary("jvmTest"); got.Status != StatusCancelled {
 		t.Fatalf("stored summary = %+v", got)
 	}
 	if _, err := os.Stat(run.tempDir); !os.IsNotExist(err) {
@@ -396,8 +391,8 @@ loop:
 
 func TestStartFailureMarksSuiteFailedAndContinues(t *testing.T) {
 	discovery, err := NewDiscovery([]Module{
-		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest", TypeIntegration, "first.FirstIntegrationTest")}},
-		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest", TypeIntegration, "second.SecondIntegrationTest")}},
+		{Path: ":first", Suites: []Suite{suite(t, ":first", "jvmTest")}},
+		{Path: ":second", Suites: []Suite{suite(t, ":second", "jvmTest")}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -406,7 +401,7 @@ func TestStartFailureMarksSuiteFailedAndContinues(t *testing.T) {
 	run, err := Start(Options{
 		Dir:         t.TempDir(),
 		GradlewPath: filepath.Join(t.TempDir(), "missing-gradlew"),
-		Plan:        PlanType(discovery, TypeIntegration),
+		Plan:        PlanTask(discovery, "jvmTest"),
 		Session:     session,
 	})
 	if err != nil {
@@ -445,7 +440,7 @@ func TestStartFailureMarksSuiteFailedAndContinues(t *testing.T) {
 	if summary == nil || summary.Status != StatusFailed || summary.SuitesFailed != 2 || summary.SuitesPassed != 0 {
 		t.Fatalf("summary = %+v", summary)
 	}
-	if got := session.Summary(TypeIntegration); got.Status != StatusFailed || got.SuitesFailed != 2 {
+	if got := session.Summary("jvmTest"); got.Status != StatusFailed || got.SuitesFailed != 2 {
 		t.Fatalf("stored summary = %+v", got)
 	}
 }

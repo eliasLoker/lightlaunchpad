@@ -7,7 +7,7 @@ import (
 
 func TestSessionResultDefaultsToNotRun(t *testing.T) {
 	var nilSession *Session
-	key := suiteKey(":data", "jvmTest", TypeIntegration)
+	key := suiteKey(":data", "jvmTest")
 	if got := nilSession.Result(key); got.Status != StatusNotRun {
 		t.Fatalf("nil session result = %+v", got)
 	}
@@ -19,19 +19,19 @@ func TestSessionResultDefaultsToNotRun(t *testing.T) {
 
 func TestSessionSummaryDefaultsToNotRun(t *testing.T) {
 	var nilSession *Session
-	if got := nilSession.Summary(TypeIntegration); got.Type != TypeIntegration || got.Status != StatusNotRun {
+	if got := nilSession.Summary("jvmTest"); got.Task != "jvmTest" || got.Status != StatusNotRun {
 		t.Fatalf("nil session summary = %+v", got)
 	}
 	session := NewSession()
-	if got := session.Summary(TypeIntegration); got.Type != TypeIntegration || got.Status != StatusNotRun {
+	if got := session.Summary("jvmTest"); got.Task != "jvmTest" || got.Status != StatusNotRun {
 		t.Fatalf("empty session summary = %+v", got)
 	}
 }
 
-func TestSessionStoresSummaryPerTypeAndKeepsItOnRescan(t *testing.T) {
+func TestSessionStoresSummaryPerTaskAndKeepsItOnRescan(t *testing.T) {
 	session := NewSession()
 	summary := Summary{
-		Type:         TypeIntegration,
+		Task:         "jvmTest",
 		Status:       StatusFailed,
 		SuitesPassed: 1,
 		SuitesFailed: 1,
@@ -39,31 +39,31 @@ func TestSessionStoresSummaryPerTypeAndKeepsItOnRescan(t *testing.T) {
 		TestsFailed:  1,
 		Duration:     3 * time.Second,
 	}
-	session.SetSummary(TypeIntegration, summary)
-	if got := session.Summary(TypeIntegration); got != summary {
+	session.SetSummary("jvmTest", summary)
+	if got := session.Summary("jvmTest"); got != summary {
 		t.Fatalf("summary = %+v, want %+v", got, summary)
 	}
-	if got := session.Summary(TypeUnit); got.Type != TypeUnit || got.Status != StatusNotRun {
-		t.Fatalf("other type summary = %+v", got)
+	if got := session.Summary("test"); got.Task != "test" || got.Status != StatusNotRun {
+		t.Fatalf("other task summary = %+v", got)
 	}
 	session.Keep(nil)
-	if got := session.Summary(TypeIntegration); got != summary {
+	if got := session.Summary("jvmTest"); got != summary {
 		t.Fatalf("summary after rescan = %+v, want %+v", got, summary)
 	}
 }
 
 func TestSessionKeepsMatchingResultsOnRescan(t *testing.T) {
 	session := NewSession()
-	kept := suiteKey(":data", "jvmTest", TypeIntegration)
-	removed := suiteKey(":data", "jvmTest", TypeUnit)
-	added := suiteKey(":common-presentation", "jvmTest", TypeViewModel)
+	kept := suiteKey(":data", "jvmTest")
+	removed := suiteKey(":data", "test")
+	added := suiteKey(":common-presentation", "jvmTest")
 	result := Result{Status: StatusFailed, Passed: 3, Failed: 1, Skipped: 2, Duration: 2 * time.Second}
 	session.SetResult(kept, result)
 	session.SetResult(removed, Result{Status: StatusPassed})
 
 	session.Keep([]Suite{
-		suite(t, ":data", "jvmTest", TypeIntegration, "CommandsDaoIntegrationTest"),
-		suite(t, ":common-presentation", "jvmTest", TypeViewModel, "HomeViewModelTest"),
+		suite(t, ":data", "jvmTest"),
+		suite(t, ":common-presentation", "jvmTest"),
 	})
 
 	if got := session.Result(kept); got != result {
@@ -79,7 +79,7 @@ func TestSessionKeepsMatchingResultsOnRescan(t *testing.T) {
 
 func TestSessionRescanToEmptyClearsResults(t *testing.T) {
 	session := NewSession()
-	key := suiteKey(":data", "jvmTest", TypeIntegration)
+	key := suiteKey(":data", "jvmTest")
 	session.SetResult(key, Result{Status: StatusPassed, Passed: 3})
 	session.Keep(nil)
 	if got := session.Result(key); got.Status != StatusNotRun {
@@ -89,7 +89,7 @@ func TestSessionRescanToEmptyClearsResults(t *testing.T) {
 
 func TestSessionResetResult(t *testing.T) {
 	session := NewSession()
-	key := suiteKey(":data", "jvmTest", TypeIntegration)
+	key := suiteKey(":data", "jvmTest")
 	session.SetResult(key, Result{Status: StatusRunning})
 	session.ResetResult(key)
 	if got := session.Result(key); got.Status != StatusNotRun {

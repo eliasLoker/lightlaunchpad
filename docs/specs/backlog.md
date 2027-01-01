@@ -8,9 +8,10 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 
 ## Deferred features
 
-- **Broader test support** — the first Tests version runs host JVM suites of
-  the `Unit`, `Integration` and `ViewModel` types through each module's JVM
-  test task. Instrumented and platform UI tests, Compose UI tests, screenshot
+- **Broader test support** — the first Tests version runs each module's host
+  JVM Gradle test tasks as suites. Test framework labels (JUnit 4, JUnit 5,
+  kotlin.test) detected from imports, collapsing Android debug/release variant
+  tasks, instrumented and platform UI tests, Compose UI tests, screenshot
   tests, benchmarks, running an individual test method, filtering by test name,
   multi-select subsets and per-suite log history are deferred. Test results are
   session-only and are not persisted across restarts.
@@ -63,9 +64,9 @@ These are deliberate trade-offs of v1, not planned work:
   running tasks release mouse tracking for native selection.
 - Gradle file changes are not watched: adding a module or variant requires Sync
   (or Refresh dependencies) to rediscover the project; existing targets pick up
-  dependency changes on the next Build, Run or Refresh dependencies. Adding,
-  removing or reclassifying test classes requires `R` on the Tests page, and
-  adding a test module requires a new Sync before its suites can be discovered.
+  dependency changes on the next Build, Run or Refresh dependencies. Adding or
+  removing test tasks requires `R` on the Tests page, and adding a test module
+  requires a new Sync before its suites can be discovered.
 - Startup checks do not run Gradle; discovery and dependency resolution happen
   only inside Sync.
 - Screenshot cache files live outside the project in one folder per source

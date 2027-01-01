@@ -138,7 +138,7 @@ func (r *Run) execute() {
 	defer os.RemoveAll(r.tempDir)
 
 	total := len(r.plan.Suites)
-	summary := Summary{Type: r.plan.Type}
+	summary := Summary{Task: r.plan.Task}
 	var firstErr error
 	canceled := false
 	for index, suite := range r.plan.Suites {
@@ -182,7 +182,7 @@ func (r *Run) execute() {
 	default:
 		summary.Status = StatusPassed
 	}
-	r.session.SetSummary(r.plan.Type, summary)
+	r.session.SetSummary(r.plan.Task, summary)
 	r.emit(Event{Kind: EventFinished, Summary: &summary, Err: firstErr})
 }
 
