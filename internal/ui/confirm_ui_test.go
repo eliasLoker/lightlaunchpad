@@ -53,7 +53,7 @@ func TestRefreshDialogShowsRisksAndFooter(t *testing.T) {
 		}
 	}
 	text := plain(m.View().Content)
-	for _, want := range []string{"Cancel", "Refresh", "enter confirm", "esc cancel"} {
+	for _, want := range []string{"[Esc] Cancel", "[Enter] Refresh", "enter confirm", "esc cancel"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dialog screen missing %q:\n%s", want, text)
 		}
@@ -325,10 +325,22 @@ func TestConfirmNarrowButtonsStackCancelFirst(t *testing.T) {
 	next, _ := m.Update(key("d"))
 	m = next.(Model)
 	text := plain(renderDashboard(m, 24, 24))
-	cancel := strings.LastIndex(text, "Cancel")
-	confirm := strings.LastIndex(text, "Refresh")
+	cancel := strings.LastIndex(text, "[Esc] Cancel")
+	confirm := strings.LastIndex(text, "[Enter] Refresh")
 	if cancel < 0 || confirm < 0 || cancel > confirm {
-		t.Fatalf("narrow dialog should stack Cancel above Refresh:\n%s", text)
+		t.Fatalf("narrow dialog should stack [Esc] Cancel above [Enter] Refresh:\n%s", text)
+	}
+}
+
+func TestConfirmNarrowDaemonButtonKeepsKey(t *testing.T) {
+	m := sizedModel(discoveredAndroidModel(), 24, 24)
+	next, _ := m.Update(key("g"))
+	m = next.(Model)
+	text := plain(renderDashboard(m, 24, 24))
+	for _, want := range []string{"[Esc] Cancel", "[Enter]"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("narrow daemon dialog missing %q:\n%s", want, text)
+		}
 	}
 }
 
@@ -359,6 +371,12 @@ func TestStopDaemonAvailableWithoutTargetAndConfirmation(t *testing.T) {
 	} {
 		if !strings.Contains(m.confirm.message, want) {
 			t.Errorf("daemon risk message missing %q", want)
+		}
+	}
+	text := plain(renderDashboard(m, 120, 40))
+	for _, want := range []string{"[Esc] Cancel", "[Enter] Stop daemons"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("daemon dialog missing %q:\n%s", want, text)
 		}
 	}
 	next, cmd := m.Update(specialKey(tea.KeyEnter))

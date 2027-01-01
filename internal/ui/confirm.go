@@ -132,8 +132,8 @@ func (m Model) confirmMessageLines(cw int) []string {
 
 func (m Model) confirmCardWidth(cw int) int {
 	avail := cw - 4
-	if avail < 8 {
-		avail = max(cw, 1)
+	if avail < 20 {
+		avail = min(max(cw, 1), 20)
 	}
 	if avail > 76 {
 		return 76

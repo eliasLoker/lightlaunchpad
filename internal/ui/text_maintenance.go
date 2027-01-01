@@ -17,9 +17,9 @@ const (
 
 	confirmRefreshTitle   = "Refresh dependencies for "
 	confirmDaemonTitle    = "Stop Gradle daemons?"
-	confirmCancelLabel    = "Cancel"
-	confirmRefreshLabel   = "Refresh"
-	confirmDaemonLabel    = "Stop daemons"
+	confirmCancelLabel    = "[Esc] Cancel"
+	confirmRefreshLabel   = "[Enter] Refresh"
+	confirmDaemonLabel    = "[Enter] Stop daemons"
 	confirmRefreshMessage = "• Gradle re-resolves every dependency of the selected target with --refresh-dependencies.\n" +
 		"• It can take several minutes and downloads artifacts from the network.\n" +
 		"• Dynamic and changing versions may resolve to newer versions.\n" +

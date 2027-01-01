@@ -113,7 +113,8 @@ the only exception to the no-modal-dialogs principle in [common.md](common.md).
   area and adapts its height to the available body without covering the
   outer frame.
 - The card shows a title, the action's full risk message and two buttons:
-  Cancel and the action's confirm label. Risk text wraps instead of
+  `[Esc] Cancel` and the action's confirm label with its key in square
+  brackets (`[Enter]`). Risk text wraps instead of
   truncating. When height is too small for the full card, the message area
   scrolls with `▲`/`▼` markers and the buttons stay pinned and visible. On
   narrow widths the buttons stack vertically, Cancel first.
@@ -148,8 +149,8 @@ The risk message must state all of the following:
 - Cancelling keeps dependencies already refreshed in the Gradle cache and
   leaves the session result as not refreshed.
 
-Buttons: `Cancel` and `Refresh`. Confirming starts the existing Refresh
-pipeline from [sync.md](sync.md) unchanged, including phases, output,
+Buttons: `[Esc] Cancel` and `[Enter] Refresh`. Confirming starts the existing
+Refresh pipeline from [sync.md](sync.md) unchanged, including phases, output,
 cancellation, per-target result and completion sound.
 
 ## Stop Gradle daemon
@@ -190,8 +191,8 @@ The risk message must state all of the following:
 - The next Gradle run starts a cold daemon and is slower.
 - Project files are not modified.
 
-Buttons: `Cancel` and `Stop daemons`. Confirming starts the stop task described
-above.
+Buttons: `[Esc] Cancel` and `[Enter] Stop daemons`. Confirming starts the stop
+task described above.
 
 ## Footer and keys
 
