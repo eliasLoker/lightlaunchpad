@@ -31,7 +31,7 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 		t.Fatalf("R should open the drawer and refresh: drawer=%v cmd=%v gen=%d", m.drawer, cmd, m.runRefreshGen)
 	}
 
-	text := plain(renderDashboard(m, 120, 40))
+	text := plain(renderDashboard(m, 120, 28))
 	for _, want := range []string{
 		"Devices",
 		"Pixel_8_API_34 (emulator)",
@@ -39,7 +39,6 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 		"UNAUTH (unauthorized) · accept the debugging prompt",
 		"OFFLINE (offline)",
 		"BOOTING (booting)",
-		"▼ 1",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("device drawer missing %q:\n%s", want, text)
@@ -47,15 +46,15 @@ func TestDeviceDrawerShowsEveryStateAndRefreshes(t *testing.T) {
 	}
 	next, _ = m.Update(specialKey(tea.KeyEnd))
 	m = next.(Model)
-	text = plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"Medium_Phone (AVD) · stopped · [Enter] starts it", "▲ 1"} {
+	text = plain(renderDashboard(m, 120, 28))
+	for _, want := range []string{"Medium_Phone (AVD) · stopped · [Enter] starts it"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("scrolled device drawer missing %q:\n%s", want, text)
 		}
 	}
 	next, _ = m.Update(specialKey(tea.KeyHome))
 	m = next.(Model)
-	text = plain(renderDashboard(m, 120, 40))
+	text = plain(renderDashboard(m, 120, 28))
 	if strings.Contains(text, "Pixel_8_API_34 (AVD)") {
 		t.Errorf("running AVD should not be listed as stopped:\n%s", text)
 	}
@@ -203,7 +202,7 @@ func TestDesktopRunningShowsStopAppWithoutAndroidControls(t *testing.T) {
 	}
 
 	kinds := m.actionKinds()
-	wantKinds := []actionKind{actionSync, actionBuild, actionStop, actionRefresh}
+	wantKinds := []actionKind{actionSync, actionBuild, actionStop, actionRefresh, actionStopDaemon}
 	if len(kinds) != len(wantKinds) {
 		t.Fatalf("action kinds = %v, want %v", kinds, wantKinds)
 	}

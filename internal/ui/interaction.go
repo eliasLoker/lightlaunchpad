@@ -35,6 +35,7 @@ const (
 	actionStop
 	actionCLITools
 	actionTests
+	actionStopDaemon
 )
 
 type blocker struct {
@@ -60,6 +61,8 @@ func (m Model) activeAction() actionKind {
 		return actionRun
 	case panelTestsRun:
 		return actionTests
+	case panelDaemon:
+		return actionStopDaemon
 	default:
 		return actionNone
 	}
@@ -171,6 +174,18 @@ func (m Model) actionAvailability(a actionKind) (bool, blocker) {
 	block := func(title, reason, fix string) (bool, blocker) {
 		return false, blocker{action: a, title: title, reason: reason, fix: fix}
 	}
+	if a == actionStopDaemon {
+		if !m.envChecked {
+			return block(actionBlockedTitle(a), reasonEnvCheckRunning, fixEnvCheckRunning)
+		}
+		if !m.report.IsProject {
+			return block(actionBlockedTitle(a), reasonNotAndroidProject, fixAndroidProject)
+		}
+		if ok, reason := m.report.GradleReady(); !ok {
+			return block(actionBlockedTitle(a), reason, fixOpenEnvironment)
+		}
+		return true, blocker{}
+	}
 	if !m.envChecked {
 		return block(actionUnavailableTitle(a), reasonEnvCheckRunning, fixEnvCheckRunning)
 	}
@@ -212,6 +227,10 @@ func (m Model) actionAvailability(a actionKind) (bool, blocker) {
 }
 
 func (m *Model) pressAction(a actionKind) tea.Cmd {
+	return m.pressActionFrom(a, false)
+}
+
+func (m *Model) pressActionFrom(a actionKind, byMouse bool) tea.Cmd {
 	if m.running {
 		return nil
 	}
@@ -227,6 +246,10 @@ func (m *Model) pressAction(a actionKind) tea.Cmd {
 	}
 	if a == actionRun {
 		return m.pressRun()
+	}
+	if a == actionRefresh || a == actionStopDaemon {
+		m.openConfirmation(a, byMouse)
+		return nil
 	}
 	m.blocker = nil
 	switch a {

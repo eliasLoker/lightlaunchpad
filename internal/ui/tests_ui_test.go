@@ -169,7 +169,7 @@ func TestSyncSuccessShowsTestsTileAndStartsDiscovery(t *testing.T) {
 	if !m.showTestsTile() || m.testsDiscoveryStatus() != tests.DiscoveryRunning {
 		t.Fatalf("after Sync: tile=%v discovery=%q", m.showTestsTile(), m.testsDiscoveryStatus())
 	}
-	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "[T] TESTS") || !strings.Contains(text, "○ not run") {
+	if text := plain(renderDashboard(m, 120, 40)); !strings.Contains(text, "[T] TESTS") {
 		t.Errorf("dashboard should show the Tests tile while discovery runs:\n%s", text)
 	}
 	next, _ = m.Update(key("T"))

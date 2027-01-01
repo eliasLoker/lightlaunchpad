@@ -42,8 +42,7 @@ func executeSoundCommand(t *testing.T, cmd tea.Cmd, played *[]sound.Kind) {
 }
 
 func finishSyncSound(m Model, startKey string, result sync.Result) (Model, tea.Cmd) {
-	next, _ := m.Update(key(startKey))
-	m = next.(Model)
+	m, _ = startActionKey(m, startKey)
 	m.syncRun = &sync.Run{}
 	next, cmd := m.Update(syncEventMsg{
 		panel: panelSync,
@@ -442,7 +441,7 @@ func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 		}
 	}
 
-	wide := m.layoutHints(m.footerHints(), 120)
+	wide := m.layoutHints(m.footerHints(), 140)
 	wideText := plain(wide.text)
 	if len(wide.controls) != 1 || wide.controls[0].id.kind != controlSound {
 		t.Fatalf("wide footer sound controls = %+v", wide.controls)
@@ -462,7 +461,7 @@ func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 
 	next, _ := m.Update(key("M"))
 	muted := next.(Model)
-	mutedWide := muted.layoutHints(muted.footerHints(), 120)
+	mutedWide := muted.layoutHints(muted.footerHints(), 140)
 	if !strings.HasSuffix(strings.TrimRight(plain(mutedWide.text), " "), "M sound off") {
 		t.Fatalf("muted footer should end with sound off: %q", plain(mutedWide.text))
 	}

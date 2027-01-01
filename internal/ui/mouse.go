@@ -19,6 +19,9 @@ const (
 	controlTestTab
 	controlTestRow
 	controlTestKey
+	controlConfirmCancel
+	controlConfirmConfirm
+	controlConfirmOutside
 )
 
 type controlID struct {
@@ -191,6 +194,30 @@ func (m Model) controlRegions() []controlRegion {
 			idx++
 		}
 	}
+	if m.confirm != nil {
+		if !m.mouseCaptured() {
+			return nil
+		}
+		card := p.confirmCard
+		for i, row := range p.confirmRows {
+			y := card.y + i
+			for _, span := range row.controls {
+				start := max(span.x, 0)
+				end := min(span.x+span.width, card.width)
+				if end <= start {
+					continue
+				}
+				regions = append(regions, controlRegion{
+					id:     span.id,
+					x:      card.x + start,
+					y:      y,
+					width:  end - start,
+					height: 1,
+				})
+			}
+		}
+		return regions
+	}
 	if m.mouseCaptured() {
 		addRows(p.header)
 		addRows(p.body)
@@ -315,6 +342,24 @@ func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
+	if m.confirm != nil {
+		if !m.confirm.mouseArmed {
+			m.clearMouse()
+			return m, nil
+		}
+		if id, ok := m.controlAt(msg.X, msg.Y); ok {
+			m.hoveredControl = id
+			m.pressedControl = id
+			return m, nil
+		}
+		if !m.confirmPointInside(msg.X, msg.Y) {
+			m.hoveredControl = controlID{}
+			m.pressedControl = controlID{kind: controlConfirmOutside}
+			return m, nil
+		}
+		m.clearMouse()
+		return m, nil
+	}
 	id, ok := m.controlAt(msg.X, msg.Y)
 	if !ok {
 		m.clearMouse()
@@ -326,6 +371,15 @@ func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
+	if m.confirm != nil {
+		m.confirm.mouseArmed = true
+		if id, ok := m.controlAt(msg.X, msg.Y); ok {
+			m.hoveredControl = id
+		} else {
+			m.hoveredControl = controlID{}
+		}
+		return m, nil
+	}
 	id, ok := m.controlAt(msg.X, msg.Y)
 	if ok {
 		m.hoveredControl = id
@@ -338,6 +392,31 @@ func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
 		return m, nil
+	}
+	if m.confirm != nil {
+		if !m.confirm.mouseArmed {
+			m.clearMouse()
+			return m, nil
+		}
+		armed := m.pressedControl
+		m.pressedControl = controlID{}
+		if armed.kind == controlConfirmOutside {
+			m.hoveredControl = controlID{}
+			if !m.confirmPointInside(msg.X, msg.Y) {
+				m.cancelConfirmation()
+			}
+			return m, nil
+		}
+		id, ok := m.controlAt(msg.X, msg.Y)
+		if !ok {
+			m.hoveredControl = controlID{}
+			return m, nil
+		}
+		m.hoveredControl = id
+		if armed.kind == controlNone || id != armed {
+			return m, nil
+		}
+		return m.activateControl(id)
 	}
 	armed := m.pressedControl
 	m.pressedControl = controlID{}
@@ -366,6 +445,10 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 	default:
 		return m, nil
 	}
+	if m.confirm != nil {
+		m.scrollConfirmation(key)
+		return m, nil
+	}
 	m.clearMouse()
 	if m.drawer != drawerNone {
 		return m, m.handleDrawerKey(key)
@@ -384,6 +467,14 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch id.kind {
+	case controlConfirmCancel:
+		m.cancelConfirmation()
+		return m, nil
+	case controlConfirmConfirm:
+		if m.confirm == nil || !m.confirm.mouseArmed {
+			return m, nil
+		}
+		return m, m.acceptConfirmation()
 	case controlAction:
 		if m.drawer != drawerNone {
 			return m, nil
@@ -392,7 +483,7 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 			m.stopDesktop()
 			return m, nil
 		}
-		return m, m.pressAction(id.action)
+		return m, m.pressActionFrom(id.action, true)
 	case controlTargetChip:
 		m.toggleTargetDrawer()
 	case controlTargetRow:
@@ -443,4 +534,17 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 		return m, m.handleTestsKey(id.key)
 	}
 	return m, nil
+}
+
+func (m Model) confirmPointInside(x, y int) bool {
+	if m.confirm == nil {
+		return false
+	}
+	w, h := m.screenSize()
+	p := m.computeScreenPlan(w, h)
+	card := p.confirmCard
+	if card.width <= 0 || card.height <= 0 {
+		return false
+	}
+	return x >= card.x && x < card.x+card.width && y >= card.y && y < card.y+card.height
 }

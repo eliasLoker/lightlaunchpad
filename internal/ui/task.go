@@ -160,6 +160,8 @@ func actionName(p panel) string {
 		return createTitle
 	case panelTestsRun:
 		return actionTestsName
+	case panelDaemon:
+		return actionStopDaemonName
 	}
 	return ""
 }
@@ -301,6 +303,13 @@ func (m *Model) startSyncTask(refreshDependencies bool) tea.Cmd {
 func (m *Model) cancelTask() tea.Cmd {
 	if !m.running {
 		return nil
+	}
+	if m.taskPanel == panelDaemon {
+		if m.daemonRun == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelDaemonCmd(m.daemonRun)
 	}
 	if m.taskPanel == panelRun {
 		if m.runRun == nil {

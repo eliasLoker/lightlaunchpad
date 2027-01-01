@@ -56,6 +56,8 @@ func (a actionKind) title() string {
 		return actionRunName
 	case actionStop:
 		return actionStopName
+	case actionStopDaemon:
+		return actionStopDaemonName
 	case actionCLITools:
 		return actionCLIToolsName
 	case actionTests:
@@ -75,6 +77,8 @@ func actionShortLabel(a actionKind) string {
 		return actionRunName
 	case actionStop:
 		return actionStopName
+	case actionStopDaemon:
+		return actionStopDaemonLabel
 	case actionRefresh:
 		return actionRefreshName
 	case actionCLITools:

@@ -22,6 +22,14 @@ var (
 	HoverVioletDeep = lipgloss.Color("#6d3fe0")
 
 	Glow = lipgloss.Color("#c9f7d8")
+
+	GroupPanelTargetBg      = lipgloss.Color("#0a1119")
+	GroupPanelProjectBg     = lipgloss.Color("#080f16")
+	GroupPanelMaintenanceBg = lipgloss.Color("#070c12")
+
+	GroupButtonTargetBg      = lipgloss.Color("#13243a")
+	GroupButtonProjectBg     = lipgloss.Color("#0f1b28")
+	GroupButtonMaintenanceBg = lipgloss.Color("#0b141d")
 )
 
 var (
@@ -555,3 +563,175 @@ func textInputStyles() textinput.Styles {
 		},
 	}
 }
+
+var (
+	ConfirmBase = lipgloss.NewStyle().
+			Foreground(Foreground).
+			Background(Surface)
+
+	ConfirmBorder = lipgloss.NewStyle().
+			Foreground(Border).
+			Background(Background)
+
+	ConfirmTitle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Foreground).
+			Background(Surface)
+
+	ConfirmText = lipgloss.NewStyle().
+			Foreground(Muted).
+			Background(Surface)
+
+	ConfirmMarker = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Orange).
+			Background(Surface)
+
+	ConfirmCancel = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#061018")).
+			Background(Blue)
+
+	ConfirmCancelHover = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Background).
+				Background(HoverViolet)
+
+	ConfirmCancelPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+
+	ConfirmAction = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(Orange).
+			Background(SurfaceAlt)
+
+	ConfirmActionHover = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Background).
+				Background(HoverViolet)
+
+	ConfirmActionPressed = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Foreground).
+				Background(HoverVioletDeep)
+)
+
+var (
+	GroupPanelTarget = lipgloss.NewStyle().
+				Background(GroupPanelTargetBg)
+
+	GroupPanelProject = lipgloss.NewStyle().
+				Background(GroupPanelProjectBg)
+
+	GroupPanelMaintenance = lipgloss.NewStyle().
+				Background(GroupPanelMaintenanceBg)
+
+	GroupButtonTarget = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(GroupButtonTargetBg)
+
+	GroupButtonProject = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(GroupButtonProjectBg)
+
+	GroupButtonMaintenance = lipgloss.NewStyle().
+				Foreground(Foreground).
+				Background(GroupButtonMaintenanceBg)
+
+	GroupLabelTarget = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#f3f8fc")).
+				Background(GroupButtonTargetBg)
+
+	GroupSubtitleTarget = lipgloss.NewStyle().
+				Foreground(Muted).
+				Background(GroupButtonTargetBg)
+
+	GroupStatusTarget = lipgloss.NewStyle().
+				Foreground(Blue).
+				Background(GroupButtonTargetBg)
+
+	GroupFrameTarget = lipgloss.NewStyle().
+				Foreground(Blue).
+				Background(Background)
+
+	GroupFrameProject = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#36546e")).
+				Background(Background)
+
+	GroupFrameMaintenance = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#2b3d4f")).
+				Background(Background)
+
+	GroupTitleTarget = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Blue).
+				Background(Background)
+
+	GroupTitleProject = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(Muted).
+				Background(Background)
+
+	GroupTitleMaintenance = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#607286")).
+				Background(Background)
+
+	TileKeyProject = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#8fa8c0")).
+			Background(SurfaceAlt)
+
+	TileLabelProject = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#b3c7db")).
+				Background(GroupButtonProjectBg)
+
+	TileSubtitleProject = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#7f92a8")).
+				Background(GroupButtonProjectBg)
+
+	TileStatusProject = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#7f92a8")).
+				Background(GroupButtonProjectBg)
+
+	TileKeyMaintenance = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#6d8197")).
+				Background(SurfaceAlt)
+
+	TileLabelMaintenance = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#71859b")).
+				Background(Surface)
+
+	TileSubtitleMaintenance = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#5f7185")).
+				Background(Surface)
+
+	TileStatusMaintenance = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#5f7185")).
+				Background(Surface)
+
+	CompactKeyProject = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#8fa8c0")).
+				Background(Surface)
+
+	CompactBtnProject = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#b3c7db")).
+				Background(SurfaceAlt)
+
+	CompactKeyMaintenance = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#6d8197")).
+				Background(Surface)
+
+	CompactBtnMaintenance = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#6d8197")).
+				Background(Surface)
+)

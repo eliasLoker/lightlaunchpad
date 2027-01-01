@@ -11,6 +11,7 @@ import (
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/androidcli"
 	"lightlaunchpad/internal/build"
+	"lightlaunchpad/internal/daemon"
 	"lightlaunchpad/internal/project"
 	"lightlaunchpad/internal/run"
 	"lightlaunchpad/internal/runner"
@@ -48,6 +49,7 @@ const (
 	panelPreviewRender
 	panelCreate
 	panelTestsRun
+	panelDaemon
 	panelCount
 )
 
@@ -133,6 +135,8 @@ type Model struct {
 	buildRun        *build.Run
 	runRun          *run.Run
 	testRun         *tests.Run
+	daemonRun       *daemon.Run
+	daemonStatus    actionStatus
 	testState       testsState
 	testSession     *tests.Session
 	cancelRequested bool
@@ -150,6 +154,8 @@ type Model struct {
 
 	hoveredControl controlID
 	pressedControl controlID
+
+	confirm *confirmation
 }
 
 func New(projectDir, homeDir string) Model {
@@ -287,6 +293,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleTestsRunStarted(msg)
 	case testsRunEventMsg:
 		return m.handleTestsRunEvent(msg)
+	case daemonStartedMsg:
+		return m.handleDaemonStarted(msg)
+	case daemonStartFailedMsg:
+		return m.handleDaemonStartFailed(msg)
+	case daemonEventMsg:
+		return m.handleDaemonEvent(msg)
 	case desktopStartMsg:
 		return m.handleDesktopStart(msg)
 	case desktopEventMsg:
@@ -339,6 +351,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.phase = phaseDashboard
 		return m, nil
+	}
+
+	if m.confirm != nil {
+		return m.handleConfirmKey(msg)
 	}
 
 	if key == "M" && !(m.page == pageTemplates && m.creation.stage == stageCreateForm) {
@@ -408,6 +424,8 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.pressAction(actionRun)
 	case "d":
 		return m, m.pressAction(actionRefresh)
+	case "g":
+		return m, m.pressAction(actionStopDaemon)
 	case "c":
 		if m.showCLIToolsTile() {
 			return m, m.pressAction(actionCLITools)

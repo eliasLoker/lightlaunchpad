@@ -51,8 +51,7 @@ func TestMainActionKeysStartSelectedTargetTasks(t *testing.T) {
 		{"d", actionRefresh, panelSync},
 	} {
 		m := discoveredAndroidModel()
-		next, cmd := m.Update(key(tt.key))
-		m = next.(Model)
+		m, cmd := startActionKey(m, tt.key)
 		if !m.running || cmd == nil {
 			t.Fatalf("%q should start a task", tt.key)
 		}

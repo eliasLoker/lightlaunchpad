@@ -7,11 +7,13 @@ interaction rules live in [common.md](common.md); Refresh execution lives in
 
 ## Scope
 
-- The dashboard action deck is organized into three fixed groups that also
-  express priority: target pipeline, project pages and maintenance.
-- Wide terminals show the groups as three separate rows.
-- Narrow and short terminals reflow the rows into a column without changing
-  group order or hiding actions that still have room.
+- The dashboard action deck is organized into three fixed framed groups that
+  also express priority: target pipeline, project pages and maintenance.
+- Wide terminals show each group as a labelled frame with full buttons.
+- Narrow and short terminals collapse frames and reflow groups without
+  changing group order or hiding actions that still have room.
+- The three levels use one accent family with decreasing contrast from top to
+  bottom; status colors stay independent of the group tier.
 - Refresh dependencies and Stop Gradle daemon both open a confirmation dialog
   that names every risk before the action starts.
 - Stop Gradle daemon runs `./gradlew --stop` for the project's wrapper version.
@@ -44,38 +46,40 @@ empty; the Maintenance group contains only Stop daemon. Empty groups are
 omitted and never leave a blank row. A group row holds its actions left to
 right in the order above.
 
-Primary target actions keep the blue primary tile style; Project and
-Maintenance actions use the muted secondary style. All existing hover,
-pressed, disabled, running, success, failure and cancellation styles apply
-unchanged.
+The groups are labelled `TARGET`, `PROJECT` and `MAINTENANCE`. Target buttons
+use the bright primary style, Project buttons use a muted blue-gray secondary
+style, and Maintenance buttons use the dimmest slate style. Hover, focus and
+pressed states restore contrast. Status colors for running, success, failure,
+cancellation and blockers override the group tone so state remains readable.
 
 ## Responsive layout
 
 Three rows are the default on wide or full-screen terminals. As space shrinks,
 the layout degrades in steps while keeping group order and meaning.
 
-- **Full tiles** (content width at least 80, height at least 30): each group
-  gets one row of five-line tiles with a keycap and label, a one-line
-  description and a status line. All rows use the same equal-width three-column
-  grid. The Target row fills all three columns. Each of the Project and
-  Maintenance rows holds at most two tiles, aligned to the first two columns,
-  leaving the third column empty. Target tiles stay primary; the other rows
-  stay muted. Descriptions must fit without truncation at the minimum width:
-  Refresh uses `re-resolve deps`, Stop daemon uses `stop gradle daemons`.
+- **Full** (content width at least 80, height at least 30): each group is a
+  five-line frame with its label embedded in the top border. Inside are full
+  buttons with a keycap and label, a one-line description and a status line.
+  All groups use the same equal-width three-column grid. Target fills all three
+  columns. Project and Maintenance hold at most two buttons, aligned to the
+  first two columns and leaving the third empty. Buttons do not repeat the
+  group border; hover and focus highlight their keycap, label and status.
+  Descriptions must fit without truncation at the minimum width: Refresh uses
+  `re-resolve deps`, Stop daemon uses `stop gradle daemons`.
 - **Mixed** (content width at least 72, height at least 22, but not enough for
-  full tiles): the Target row keeps five-line tiles; Project and Maintenance
-  rows use compact single-line buttons, so the deck stays three rows tall and
-  leaves room for Output.
-- **Compact** (everything else): every group uses compact single-line buttons.
-  Each group is still a separate row. A group whose buttons do not fit on one
-  line stacks them one per line in a left-aligned column instead of wrapping
-  across arbitrary columns. Group gaps stay visible, so the three priority
-  levels remain readable.
-- **Very narrow**: below 46 content columns the action indent is removed. A
-  compact button wider than the terminal truncates its label with an ellipsis
-  while keeping its keycap and status marker visible. This repeats the existing
-  behavior below 4 columns or 2 rows, where the frame falls back to a single
-  status line.
+  full layout): Target keeps its five-line frame and full buttons; Project and
+  Maintenance collapse to single-line labelled rows with compact buttons.
+- **Compact** (everything else): frames collapse to labelled rows and every
+  group uses compact single-line buttons. Each group remains a separate row.
+  A group whose buttons do not fit on one line stacks them one per line in a
+  left-aligned column instead of wrapping across arbitrary columns. The group
+  labels and tier colors keep the three priority levels readable.
+- **Very narrow**: below 46 content columns the action indent is removed and
+  group labels move onto their own row above their buttons. A compact button
+  wider than the terminal truncates its label with an ellipsis while keeping
+  its keycap and status marker visible. This repeats the existing behavior
+  below 4 columns or 2 rows, where the frame falls back to a single status
+  line.
 
 Height rules:
 
@@ -86,8 +90,9 @@ Height rules:
   pressed.
 - Within a visible group, actions are never reordered. If even that group's
   last action does not fit, it is dropped from the end of the row.
-- Opening a drawer, Environment or a confirmation dialog replaces the whole
-  action deck; the Output divider does not shift because of action reflow.
+- Opening a drawer or Environment replaces the action deck without moving the
+  Output divider. A confirmation dialog is a modal overlay and leaves the
+  dimmed dashboard, including its Output divider, in place.
 
 In the mixed and compact modes, compact buttons keep their existing compact
 status suffixes (`…`, `✓`, `✗`, `■`) and tone. Full status text remains on
@@ -102,10 +107,11 @@ the only exception to the no-modal-dialogs principle in [common.md](common.md).
   compact button, only while idle and only when the action is available. An
   unavailable action shows its normal readiness blocker instead of a dialog.
   Actions locked by a running task do nothing.
-- The dialog is an in-frame bordered card in the action-and-readiness region.
-  The header stays above it; Output stays below it with the same minimum
-  visibility as drawers; the footer switches to
-  `[Enter] confirm   [Esc] cancel`.
+- The dialog is a bordered modal card floating over the current dashboard.
+  The dashboard remains visible behind it and is dimmed; the footer switches
+  to `[Enter] confirm   [Esc] cancel`. The card is centred within the content
+  area and adapts its height to the available body without covering the
+  outer frame.
 - The card shows a title, the action's full risk message and two buttons:
   Cancel and the action's confirm label. Risk text wraps instead of
   truncating. When height is too small for the full card, the message area
@@ -201,10 +207,11 @@ above.
 
 ## Tests
 
-- Layout: group contents and order; three-row full tile layout at wide/tall
-  sizes; mixed and compact fallback; column stacking within a group; dropping
-  Maintenance then Project rows on short heights; hidden keys still report
-  blockers; Output divider stability.
+- Layout: group contents, labels and order; full framed three-column layout
+  at wide/tall sizes; mixed and compact fallback; collapsing frames; column
+  stacking within a group; very narrow truncation with visible keycap and
+  status; dropping Maintenance then Project rows on short heights; hidden keys
+  still report blockers; Output divider stability under dialogs and drawers.
 - Dialogs: open from key and click; unavailable or locked actions never open a
   dialog; Enter confirms, Esc/ctrl+c/button/outside click cancel; key repeat and
   double-click cannot confirm; background input and hover are blocked; confirm
