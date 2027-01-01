@@ -36,6 +36,8 @@ func actionKey(a actionKind) string {
 		return "d"
 	case actionCLITools:
 		return "c"
+	case actionADBTools:
+		return "a"
 	case actionTests:
 		return "T"
 	case actionStopDaemon:
@@ -53,6 +55,9 @@ func (m Model) actionKinds() []actionKind {
 		if m.showTestsTile() {
 			kinds = append(kinds, actionTests)
 		}
+		if m.showADBToolsTile() {
+			kinds = append(kinds, actionADBTools)
+		}
 		if m.showCLIToolsTile() {
 			kinds = append(kinds, actionCLITools)
 		}
@@ -65,6 +70,9 @@ func (m Model) actionKinds() []actionKind {
 	kinds := []actionKind{actionSync, actionBuild, runAction}
 	if m.showTestsTile() {
 		kinds = append(kinds, actionTests)
+	}
+	if m.showADBToolsTile() {
+		kinds = append(kinds, actionADBTools)
 	}
 	if m.showCLIToolsTile() {
 		kinds = append(kinds, actionCLITools)
@@ -217,6 +225,8 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		return tileStatusNotRefreshed, textMuted
 	case actionCLITools:
 		return m.cliTileStatus()
+	case actionADBTools:
+		return m.adbTileStatus()
 	case actionTests:
 		return tileStatusTestsNotRun, textMuted
 	case actionStopDaemon:

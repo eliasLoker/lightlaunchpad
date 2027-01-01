@@ -230,8 +230,8 @@ func TestSyncFailureAfterDiscoveryShowsAllActions(t *testing.T) {
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &failed}, ok: true})
 	m = next.(Model)
 
-	if kinds := m.actionKinds(); len(kinds) != 6 || kinds[len(kinds)-1] != actionStopDaemon {
-		t.Fatalf("actions after failed discovery = %v, want Sync, Build, Run, Refresh, CLI tools and Stop Gradle daemon", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 7 || kinds[len(kinds)-1] != actionStopDaemon {
+		t.Fatalf("actions after failed discovery = %v, want Sync, Build, Run, Refresh, ADB tools, Android CLI and Stop Gradle daemon", kinds)
 	}
 	text := plain(renderDashboard(m, 120, 40))
 	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH", "SYNC failed", "Dependencies failed"} {
@@ -250,8 +250,8 @@ func TestNoLaunchableTargetsShownExplicitly(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
-	if kinds := m.actionKinds(); len(kinds) != 3 || kinds[0] != actionSync || kinds[1] != actionCLITools || kinds[2] != actionStopDaemon {
-		t.Fatalf("no-launchable-target actions = %v, want Sync, CLI tools and Stop Gradle daemon", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 4 || kinds[0] != actionSync || kinds[1] != actionADBTools || kinds[2] != actionCLITools || kinds[3] != actionStopDaemon {
+		t.Fatalf("no-launchable-target actions = %v, want Sync, ADB tools, Android CLI and Stop Gradle daemon", kinds)
 	}
 	text := plain(renderDashboard(m, 100, 24))
 	for _, want := range []string{"No launchable targets discovered", "Fix:", "Compose Multiplatform", "Sync again"} {

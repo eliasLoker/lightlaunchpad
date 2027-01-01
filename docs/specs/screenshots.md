@@ -1,14 +1,15 @@
 # Screenshots via Android CLI
 
-Plan for a CLI tools screen and project-wide Compose preview screenshots
+Plan for an Android CLI screen and project-wide Compose preview screenshots
 rendered with the `android` CLI (Android CLI), without a device or Android
 Studio. Shared behavior and UI rules live in [common.md](common.md); product
 scope lives in [roadmap.md](roadmap.md); deferred work lives in
-[backlog.md](backlog.md).
+[backlog.md](backlog.md); device and emulator screenshots through `adb` live in
+[adb-tools.md](adb-tools.md).
 
 ## Goal
 
-After the first Sync, a project-level `CLI tools` entry opens a screen where
+After the first Sync, a project-level `Android CLI` entry opens a screen where
 the user can check whether Android CLI is available and render Compose
 `@Preview` functions to PNG files and open the preview folder in the system
 file manager.
@@ -26,7 +27,7 @@ Rules:
 
 ### Entry point
 
-- The dashboard shows a secondary `CLI tools` tile in the action bar (key `c`)
+- The dashboard shows a secondary `Android CLI` tile in the action bar (key `c`)
   after the initial Sync has discovered the project and the project has at
   least one Android module. It stays available regardless of the selected
   target, including when a desktop target is selected.
@@ -34,13 +35,13 @@ Rules:
   tile.
 - The footer includes the `c` key hint under the common footer rules.
 
-### CLI tools screen
+### Android CLI screen
 
 A new framed screen with the familiar header, body and footer:
 
 - The top block reports the Android CLI status: found with path and version, or
   not found. `R` rechecks the CLI status.
-- Below is the list of CLI tools; the first and only v1 tool is
+- Below is the list of Android CLI tools; the first and only v1 tool is
   `Screenshots`.
 - CLI found and supported: `Screenshots` is enabled and `enter` opens the
   preview list.
@@ -64,7 +65,7 @@ session; `R` always forces a fresh check.
   library Android modules. Rendering reuses the same `:module@variant`
   reference.
 - Discovery is a normal task: streamed output, action keys locked, `esc`
-  cancels the whole process group and returns to the CLI tools screen.
+  cancels the whole process group and returns to the Android CLI screen.
 - Progress is determinate by module count (`Scanning 2/5: :feature-login`).
   Inside one module the CLI offers no percentage, so the current module shows
   a spinner and streamed output; the full log is available through `l`.
@@ -109,14 +110,14 @@ The list is a three-level hierarchy `module -> file -> preview`:
   rows, and stale files that no longer match a discovered preview are ignored
   in v1.
 - Footer: `up/down` select, `enter` render and open, `o` open generated,
-  `R` rescan, `esc` back to CLI tools, `l` log. On a generated row the render
+  `R` rescan, `esc` back to Android CLI, `l` log. On a generated row the render
   hint reads `enter regenerate`.
 - `o` opens the cached preview folder for the selected preview without running
   the CLI. If the preview has no generated PNG, the status line explains that
   and points to `enter`; an opener failure shows the reason on the list.
 - `R` restarts discovery, discards the current results and resets the cursor
   to the first preview when the new list is ready.
-- `esc` returns to the CLI tools screen.
+- `esc` returns to the Android CLI screen.
 
 ### Render and open
 
@@ -148,7 +149,7 @@ The list is a three-level hierarchy `module -> file -> preview`:
   folder was opened.
 - A render failure or an opener failure keeps the user on the list, shows the
   failure reason and points to `l` for the full log.
-- `esc` from the list returns to the CLI tools screen; `esc` from CLI tools
+- `esc` from the list returns to the Android CLI screen; `esc` from Android CLI
   returns to the dashboard with its previous state preserved.
 
 ## Technical design
@@ -159,7 +160,7 @@ The list is a three-level hierarchy `module -> file -> preview`:
 - Environment check for the CLI is separate from the required project checks:
   it must not affect `SyncReady`, `FailedChecks`, readiness or blockers for
   Sync, Build and Run.
-- UI adds a CLI tools screen and a previews screen as page-level states, not
+- UI adds an Android CLI screen and a previews screen as page-level states, not
   drawers, with their own key handling, footer hints and strings in a new
   `text_cli.go`; styles live in `theme.go`.
 - Discovery and render reuse the shared `runner` and task pipeline (streaming,
@@ -189,7 +190,7 @@ The list is a three-level hierarchy `module -> file -> preview`:
 
 Spikes S1–S3 are required only for tasks that execute the real Android CLI
 or depend on its output. The missing-CLI slice (detection without a version
-check, dashboard tile, CLI tools screen in the not-found state) is implemented
+check, dashboard tile, Android CLI screen in the not-found state) is implemented
 and tested with a fake environment first and does not wait for S1. Once the
 Android CLI is installed, the spikes unblock the rest.
 
@@ -283,13 +284,13 @@ list; S3 was verified on macOS.
 | 1.4 | Done | Support app and library Android modules from the project model with the default variant; cover empty and partial-failure results |
 | 1.5 | Done | Add unit tests with fake CLI output and failures, including version classification |
 
-### CLI tools screen
+### Android CLI screen
 
 | ID | Status | Task |
 |----|--------|------|
 | 2.1 | Done | Add the optional CLI check and per-OS install hints for the missing-CLI state, excluding it from required readiness checks |
-| 2.2 | Done | Add the `CLI tools` dashboard tile after Sync for projects with Android modules, with key `c` and footer hint |
-| 2.3 | Done | Implement the CLI tools screen for the not-found state: missing status, disabled `Screenshots` entry with reason, per-OS install hint and docs link, `R` recheck and `esc` back |
+| 2.2 | Done | Add the `Android CLI` dashboard tile after Sync for projects with Android modules, with key `c` and footer hint |
+| 2.3 | Done | Implement the Android CLI screen for the not-found state: missing status, disabled `Screenshots` entry with reason, per-OS install hint and docs link, `R` recheck and `esc` back |
 | 2.4 | Done | Add screen navigation state, key handling, footer hints, strings and styles; cover the missing-CLI slice with unit/UI tests using a fake environment |
 | 2.5 | Done | Add the found and unsupported states: path, version, enabled `Screenshots` entry, unsupported reason and per-OS upgrade hint |
 
@@ -324,9 +325,9 @@ list; S3 was verified on macOS.
 
 ## Acceptance
 
-- After the first Sync, a project with Android modules shows the `CLI tools`
+- After the first Sync, a project with Android modules shows the `Android CLI`
   tile; desktop-only projects and projects before Sync do not.
-- With Android CLI absent or unsupported, the CLI tools screen explains why
+- With Android CLI absent or unsupported, the Android CLI screen explains why
   `Screenshots` is unavailable and how to install or upgrade it; `esc` returns
   to the dashboard.
 - With CLI available, `Screenshots` starts project-wide discovery across all

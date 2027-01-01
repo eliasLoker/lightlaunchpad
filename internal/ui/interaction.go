@@ -34,6 +34,7 @@ const (
 	actionRun
 	actionStop
 	actionCLITools
+	actionADBTools
 	actionTests
 	actionStopDaemon
 )
@@ -168,7 +169,7 @@ func (m *Model) handleDrawerKey(key string) tea.Cmd {
 }
 
 func (m Model) actionAvailability(a actionKind) (bool, blocker) {
-	if a == actionNone || a == actionStop || a == actionCLITools || a == actionTests {
+	if a == actionNone || a == actionStop || a == actionCLITools || a == actionADBTools || a == actionTests {
 		return true, blocker{}
 	}
 	block := func(title, reason, fix string) (bool, blocker) {
@@ -240,6 +241,9 @@ func (m *Model) pressActionFrom(a actionKind, byMouse bool) tea.Cmd {
 	}
 	if a == actionCLITools {
 		return m.openCLITools()
+	}
+	if a == actionADBTools {
+		return m.openADBTools()
 	}
 	if a == actionTests {
 		return m.openTestsPage()

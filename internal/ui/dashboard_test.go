@@ -286,7 +286,7 @@ func TestActionTileSubtitlesFitAtEveryWideSize(t *testing.T) {
 	m := richModel()
 	for _, cw := range []int{80, 86, 90, 96, 120} {
 		lines := styledLinesContent(m.actionLines(cw, 30))
-		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps", "stop gradle daemons", "[C] CLI TOOLS"} {
+		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps", "stop gradle daemons", "[C] ANDROID CLI"} {
 			if !strings.Contains(lines, want) {
 				t.Errorf("cw=%d action tiles missing %q:\n%s", cw, want, lines)
 			}
@@ -357,8 +357,8 @@ func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
 	m = next.(Model)
 	m.buildRun = nil
 	specs := m.actionSpecs()
-	if len(specs) != 6 {
-		t.Fatalf("action specs = %d, want 6", len(specs))
+	if len(specs) != 7 {
+		t.Fatalf("action specs = %d, want 7", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.action == actionBuild {
@@ -708,8 +708,8 @@ func TestFooterHeightsAndPriority(t *testing.T) {
 	if strings.Contains(mid, "R device") {
 		t.Errorf("medium footer should drop R device: %q", mid)
 	}
-	wide := plain(m.renderHints(m.footerHints(), 140))
-	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "g daemon", "q quit", "M sound on"} {
+	wide := plain(m.renderHints(m.footerHints(), 160))
+	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "a ADB tools", "g daemon", "q quit", "M sound on"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("wide footer missing %q: %q", want, wide)
 		}

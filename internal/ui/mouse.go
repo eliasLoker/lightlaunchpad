@@ -15,6 +15,7 @@ const (
 	controlTargetRow
 	controlDeviceRow
 	controlCLIScreenshots
+	controlADBScreenshots
 	controlSound
 	controlTestTab
 	controlTestRow
@@ -76,6 +77,10 @@ func cliScreenshotsControlID() controlID {
 	return controlID{kind: controlCLIScreenshots}
 }
 
+func adbScreenshotsControlID() controlID {
+	return controlID{kind: controlADBScreenshots}
+}
+
 func soundControlID() controlID {
 	return controlID{kind: controlSound}
 }
@@ -96,7 +101,7 @@ func (m Model) mouseCaptured() bool {
 	if m.phase != phaseDashboard || m.running {
 		return false
 	}
-	if m.page != pageDashboard && m.page != pageCLITools && m.page != pageTests {
+	if m.page != pageDashboard && m.page != pageCLITools && m.page != pageADBTools && m.page != pageTests {
 		return false
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {
@@ -155,6 +160,12 @@ func (m Model) controlRegions() []controlRegion {
 			return nil
 		}
 		return m.cliControlRegions(w, h)
+	}
+	if m.page == pageADBTools {
+		if !m.mouseCaptured() {
+			return nil
+		}
+		return m.adbControlRegions(w, h)
 	}
 	if m.page == pageTests {
 		if !m.mouseCaptured() {
@@ -241,6 +252,41 @@ func (m Model) controlRegions() []controlRegion {
 
 func (m Model) cliControlRegions(w, h int) []controlRegion {
 	header, body, _, _, _ := m.cliLayout(w, h)
+	innerH := h - 2
+	cw := max(w-4, 2)
+	regions := []controlRegion{}
+	idx := 0
+	addRows := func(rows []screenRow) {
+		for _, row := range rows {
+			if idx >= innerH {
+				break
+			}
+			if row.kind == rowContent {
+				for _, span := range row.controls {
+					start := max(span.x, 0)
+					end := min(span.x+span.width, cw)
+					if end <= start {
+						continue
+					}
+					regions = append(regions, controlRegion{
+						id:     span.id,
+						x:      2 + start,
+						y:      1 + idx,
+						width:  end - start,
+						height: 1,
+					})
+				}
+			}
+			idx++
+		}
+	}
+	addRows(header)
+	addRows(body)
+	return regions
+}
+
+func (m Model) adbControlRegions(w, h int) []controlRegion {
+	header, body, _, _, _ := m.adbLayout(w, h)
 	innerH := h - 2
 	cw := max(w-4, 2)
 	regions := []controlRegion{}
@@ -512,6 +558,11 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.handleCLIKey("enter")
+	case controlADBScreenshots:
+		if m.page != pageADBTools {
+			return m, nil
+		}
+		return m, m.handleADBKey("enter")
 	case controlTestTab:
 		if m.page != pageTests {
 			return m, nil

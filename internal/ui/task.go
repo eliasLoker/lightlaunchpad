@@ -162,6 +162,8 @@ func actionName(p panel) string {
 		return actionTestsName
 	case panelDaemon:
 		return actionStopDaemonName
+	case panelADBCapture:
+		return adbCaptureTaskName
 	}
 	return ""
 }
@@ -355,6 +357,13 @@ func (m *Model) cancelTask() tea.Cmd {
 			return nil
 		}
 		return cancelCreateCmd(m.createRun)
+	}
+	if m.taskPanel == panelADBCapture {
+		if m.adbCapture == nil {
+			m.cancelRequested = true
+			return nil
+		}
+		return cancelADBCaptureCmd(m.adbCapture)
 	}
 	if m.syncRun == nil {
 		m.cancelRequested = true

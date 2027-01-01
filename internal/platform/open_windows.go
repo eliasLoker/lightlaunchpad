@@ -1,6 +1,6 @@
 //go:build windows
 
-package androidcli
+package platform
 
 import (
 	"os/exec"

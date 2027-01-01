@@ -3,7 +3,8 @@
 Product scope of LightLaunchpad v1. Shared behavior and UI rules live in
 [common.md](common.md); feature details live in [sync.md](sync.md),
 [build.md](build.md), [run.md](run.md), [tests.md](tests.md),
-[maintenance.md](maintenance.md) and [templates.md](templates.md); deferred
+[maintenance.md](maintenance.md), [templates.md](templates.md),
+[screenshots.md](screenshots.md) and [adb-tools.md](adb-tools.md); deferred
 work lives in [backlog.md](backlog.md).
 
 ## Current scope (v1)
@@ -14,7 +15,8 @@ v1 product is complete and consists of:
 
 - **Single-frame dashboard** — framed screen with a centered brand header,
   action deck grouped into Target, Project and Maintenance rows (Sync, Build,
-  Run and `Stop app` while a desktop app runs; Tests and CLI tools pages;
+  Run and `Stop app` while a desktop app runs; Tests, ADB tools and Android
+  CLI pages;
   Refresh dependencies and Stop Gradle daemon, both behind confirmation
   dialogs; three rows on wide terminals, column fallback on narrow ones),
   readiness telemetry strip, Output region and priority footer; target, device and
@@ -70,7 +72,7 @@ v1 product is complete and consists of:
   expanded while running and after failure or cancellation, full-screen on `l`;
   streaming, wrapping, auto-follow with scroll detachment, Gradle failure
   highlighting, and scroll preservation across drawers and full-screen.
-- **CLI tools and Screenshots** — optional `CLI tools` (`c`) page after the
+- **Android CLI and Screenshots** — optional `Android CLI` (`c`) page after the
   first Sync for projects with Android modules, reporting Android CLI status
   with per-OS install or upgrade hints and docs link without affecting Sync,
   Build or Run readiness. `Screenshots` discovers Compose `@Preview` functions
@@ -81,6 +83,15 @@ v1 product is complete and consists of:
   generated previews show `✓ generated` (with an image count when several
   configurations exist) and reopen with `o`. Details live in
   [screenshots.md](screenshots.md).
+- **ADB tools and device screenshots** — optional `ADB tools` (`a`) page after
+  the first Sync for projects with Android modules, reporting `adb` status with
+  per-OS install hints and docs link without affecting Sync, Build or Run
+  readiness. `Screenshots` captures the resolved ready device or emulator with
+  `adb -s <serial> exec-out screencap -p` and saves a PNG outside the project in
+  a per-device cache folder, opening the folder on success; `o` reopens it.
+  Device selection reuses Run's state and rules without opening the device
+  drawer or starting an AVD from the page. Captures are cancellable, silent
+  tasks with shared Output. Details live in [adb-tools.md](adb-tools.md).
 - **Update check** — release builds check the latest GitHub release once at
   session start, show an `↑ vX.Y.Z` header badge and a `u copy update` footer
   hint, and copy the installer command to the clipboard; the command is also

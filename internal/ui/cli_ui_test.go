@@ -33,10 +33,10 @@ func applyCLIMsg(t *testing.T, m Model, cmd tea.Cmd) Model {
 func TestCLIToolsTileVisibility(t *testing.T) {
 	before := dashboardModel()
 	if before.showCLIToolsTile() {
-		t.Fatal("CLI tools tile should be hidden before discovery")
+		t.Fatal("Android CLI tile should be hidden before discovery")
 	}
-	if text := plain(renderDashboard(before, 120, 40)); strings.Contains(text, "CLI TOOLS") || strings.Contains(text, "c CLI tools") {
-		t.Errorf("pre-discovery dashboard should not show CLI tools:\n%s", text)
+	if text := plain(renderDashboard(before, 120, 40)); strings.Contains(text, "ANDROID CLI") || strings.Contains(text, "c Android CLI") {
+		t.Errorf("pre-discovery dashboard should not show Android CLI:\n%s", text)
 	}
 
 	desktop := dashboardModel()
@@ -44,10 +44,10 @@ func TestCLIToolsTileVisibility(t *testing.T) {
 		project.NewModule(":desktop", "desktop", project.KindDesktopApp),
 	}))
 	if desktop.showCLIToolsTile() {
-		t.Fatal("desktop-only project should hide the CLI tools tile")
+		t.Fatal("desktop-only project should hide the Android CLI tile")
 	}
-	if text := plain(renderDashboard(desktop, 120, 40)); strings.Contains(text, "CLI TOOLS") {
-		t.Errorf("desktop-only dashboard should not show CLI tools:\n%s", text)
+	if text := plain(renderDashboard(desktop, 120, 40)); strings.Contains(text, "ANDROID CLI") {
+		t.Errorf("desktop-only dashboard should not show Android CLI:\n%s", text)
 	}
 
 	lib := dashboardModel()
@@ -55,12 +55,12 @@ func TestCLIToolsTileVisibility(t *testing.T) {
 		project.NewModule(":lib", "lib", project.KindAndroidLibrary),
 	}))
 	if !lib.showCLIToolsTile() {
-		t.Fatal("Android library module should show the CLI tools tile")
+		t.Fatal("Android library module should show the Android CLI tile")
 	}
 
 	m := richModel()
 	text := plain(renderDashboard(m, 120, 40))
-	for _, want := range []string{"[C] CLI TOOLS", "c CLI tools"} {
+	for _, want := range []string{"[C] ANDROID CLI", "c Android CLI"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("Android dashboard missing %q:\n%s", want, text)
 		}
@@ -73,7 +73,7 @@ func TestCLIToolsMissingStateScreen(t *testing.T) {
 	next, cmd := m.Update(key("c"))
 	m = next.(Model)
 	if m.page != pageCLITools {
-		t.Fatal("c should open the CLI tools page")
+		t.Fatal("c should open the Android CLI page")
 	}
 	if cmd != nil {
 		t.Fatal("already checked CLI should not run another check on entry")
@@ -84,7 +84,7 @@ func TestCLIToolsMissingStateScreen(t *testing.T) {
 	text := plain(content)
 	for _, unwanted := range []string{":app · Debug", "[T]"} {
 		if strings.Contains(text, unwanted) {
-			t.Errorf("CLI tools screen should not show the target drawer control %q:\n%s", unwanted, text)
+			t.Errorf("Android CLI screen should not show the target drawer control %q:\n%s", unwanted, text)
 		}
 	}
 	for _, want := range []string{
@@ -104,7 +104,7 @@ func TestCLIToolsMissingStateScreen(t *testing.T) {
 		"esc back",
 	} {
 		if !strings.Contains(text, want) {
-			t.Errorf("CLI tools screen missing %q:\n%s", want, text)
+			t.Errorf("Android CLI screen missing %q:\n%s", want, text)
 		}
 	}
 

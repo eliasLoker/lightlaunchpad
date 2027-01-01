@@ -269,7 +269,7 @@ func TestPreviewDiscoveryCancelReturnsToCLITools(t *testing.T) {
 	})
 	m = next.(Model)
 	if m.page != pageCLITools || m.running {
-		t.Fatalf("cancel should return to CLI tools: page=%v running=%v", m.page, m.running)
+		t.Fatalf("cancel should return to Android CLI: page=%v running=%v", m.page, m.running)
 	}
 	if len(m.preview.results) != 0 || len(m.preview.entries) != 0 {
 		t.Fatal("cancel should discard discovery results")
@@ -458,7 +458,7 @@ func TestPreviewRenderFailureShowsReasonAndLog(t *testing.T) {
 	next, _ = m.Update(key("esc"))
 	m = next.(Model)
 	if m.page != pageCLITools {
-		t.Fatalf("esc from list should return to CLI tools, page=%v", m.page)
+		t.Fatalf("esc from list should return to Android CLI, page=%v", m.page)
 	}
 }
 

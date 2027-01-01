@@ -30,7 +30,7 @@ func TestActionGroupsOrderAndMembership(t *testing.T) {
 	wantLabels := []string{actionGroupTargetLabel, actionGroupProjectLabel, actionGroupMaintenanceLabel}
 	wantActions := [][]actionKind{
 		{actionSync, actionBuild, actionRun},
-		{actionTests, actionCLITools},
+		{actionTests, actionADBTools, actionCLITools},
 		{actionRefresh, actionStopDaemon},
 	}
 	for i, group := range groups {
@@ -77,7 +77,7 @@ func TestFullGroupLayoutUsesAlignedThreeColumnGrid(t *testing.T) {
 	for _, want := range []string{
 		"TARGET", "PROJECT", "MAINTENANCE",
 		"resolve deps", "assemble app", "launch app",
-		"re-resolve deps", "stop gradle daemons",
+		"device screenshots", "re-resolve deps", "stop gradle daemons",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("full layout missing %q:\n%s", want, text)
@@ -102,11 +102,12 @@ func TestFullGroupLayoutUsesAlignedThreeColumnGrid(t *testing.T) {
 		t.Fatalf("target columns not equal: %d %d %d", syncW, buildW, runW)
 	}
 	testsX, _, _ := actionSpanX(rows, actionTests)
+	adbX, _, _ := actionSpanX(rows, actionADBTools)
 	cliX, _, _ := actionSpanX(rows, actionCLITools)
 	refreshX, _, _ := actionSpanX(rows, actionRefresh)
 	daemonX, _, _ := actionSpanX(rows, actionStopDaemon)
-	if testsX != syncX || cliX != buildX {
-		t.Errorf("project columns are not aligned: tests=%d cli=%d want=%d,%d", testsX, cliX, syncX, buildX)
+	if testsX != syncX || adbX != buildX || cliX != runX {
+		t.Errorf("project columns are not aligned: tests=%d adb=%d cli=%d want=%d,%d,%d", testsX, adbX, cliX, syncX, buildX, runX)
 	}
 	if refreshX != syncX || daemonX != buildX {
 		t.Errorf("maintenance columns are not aligned: refresh=%d daemon=%d want=%d,%d", refreshX, daemonX, syncX, buildX)
@@ -263,31 +264,31 @@ func styledLinesContentFromRows(rows []screenRow) string {
 	return styledLinesContent(lines)
 }
 
-func TestTwoButtonGroupsKeepEmptySlotOutsideButtonBackground(t *testing.T) {
+func TestMaintenanceGroupKeepsEmptySlotOutsideButtonBackground(t *testing.T) {
 	m := discoveredAndroidModel()
 	m.testState.discoveryVisible = true
 	if groupPanelStyle(groupProject).Render("    ") == groupButtonStyle(groupProject).Render("    ") {
 		t.Fatal("panel and button backgrounds must differ")
 	}
-	var project actionGroupSpec
+	var maintenance actionGroupSpec
 	for _, group := range m.actionGroups() {
-		if group.kind == groupProject {
-			project = group
+		if group.kind == groupMaintenance {
+			maintenance = group
 		}
 	}
-	if len(project.specs) != 2 {
-		t.Fatalf("project group specs = %d, want 2", len(project.specs))
+	if len(maintenance.specs) != 2 {
+		t.Fatalf("maintenance group specs = %d, want 2", len(maintenance.specs))
 	}
-	rows := m.framedGroupBlock(project, 80)
-	testsX, _, ok := actionSpanX(rows, actionTests)
+	rows := m.framedGroupBlock(maintenance, 80)
+	refreshX, _, ok := actionSpanX(rows, actionRefresh)
 	if !ok {
-		t.Fatal("tests control missing")
+		t.Fatal("refresh control missing")
 	}
-	cliX, _, ok := actionSpanX(rows, actionCLITools)
-	if !ok || cliX <= testsX {
-		t.Fatal("CLI tools control missing")
+	daemonX, _, ok := actionSpanX(rows, actionStopDaemon)
+	if !ok || daemonX <= refreshX {
+		t.Fatal("daemon control missing")
 	}
-	panelSlot := groupPanelStyle(groupProject).Render(strings.Repeat(" ", 23))
+	panelSlot := groupPanelStyle(groupMaintenance).Render(strings.Repeat(" ", 23))
 	found := false
 	controlsPerRow := 0
 	for _, row := range rows {
@@ -303,5 +304,58 @@ func TestTwoButtonGroupsKeepEmptySlotOutsideButtonBackground(t *testing.T) {
 	}
 	if controlsPerRow != 2 {
 		t.Fatalf("two-button group exposed %d controls per row, want 2", controlsPerRow)
+	}
+}
+
+func TestProjectGroupFillsAllThreeColumns(t *testing.T) {
+	m := discoveredAndroidModel()
+	m.testState.discoveryVisible = true
+	var project actionGroupSpec
+	for _, group := range m.actionGroups() {
+		if group.kind == groupProject {
+			project = group
+		}
+	}
+	if len(project.specs) != 3 {
+		t.Fatalf("project group specs = %d, want 3", len(project.specs))
+	}
+	rows := m.framedGroupBlock(project, 80)
+	spans := make([]controlSpan, 3)
+	for i, action := range []actionKind{actionTests, actionADBTools, actionCLITools} {
+		x, w, ok := actionSpanX(rows, action)
+		if !ok {
+			t.Fatalf("%v control missing", action)
+		}
+		spans[i] = controlSpan{id: actionControlID(action), x: x, width: w}
+	}
+	for i := 1; i < len(spans); i++ {
+		if spans[i].x <= spans[i-1].x || spans[i].width != spans[0].width {
+			t.Fatalf("project columns not equal and ordered: %+v", spans)
+		}
+	}
+	for _, row := range rows {
+		if len(row.controls) != 0 && len(row.controls) != 3 {
+			t.Fatalf("project row exposed %d controls, want 3", len(row.controls))
+		}
+	}
+}
+
+func TestProjectGroupDropsTrailingActionsWhenCompactSpaceRunsOut(t *testing.T) {
+	m := discoveredAndroidModel()
+	m.testState.discoveryVisible = true
+	rows := m.actionRowsFor(50, 24, 24)
+	text := styledLinesContentFromRows(rows)
+	if !strings.Contains(text, "[T] TESTS") || !strings.Contains(text, "[A] ADB TOOLS") {
+		t.Fatalf("compact project row missing leading actions:\n%s", text)
+	}
+	if strings.Contains(text, "[C] ANDROID CLI") {
+		t.Fatalf("compact project row should drop trailing Android CLI:\n%s", text)
+	}
+	if _, _, ok := actionSpanX(rows, actionCLITools); ok {
+		t.Fatal("dropped Android CLI control should not be exposed")
+	}
+	next, _ := m.Update(key("c"))
+	if next.(Model).page != pageCLITools {
+		t.Fatal("hidden Android CLI shortcut should still work")
 	}
 }

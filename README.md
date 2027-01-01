@@ -6,7 +6,8 @@ A terminal launchpad for AI-first Android and desktop development — a lightwei
 - 🛠️ **Build** — tracks variants and builds Android and JVM/Compose Desktop targets
 - 🚀 **Run** — install and launch on Android devices, emulators or desktop
 - 🧪 **Tests** — discover and run host JVM Gradle test tasks
-- 📸 **Screenshots** — Compose `@Preview` captures through Android CLI
+- 📱 **Device screenshots** — capture connected Android devices and emulators through `adb`
+- 📸 **Preview screenshots** — Compose `@Preview` captures through Android CLI
 - ✨ **Create** — an Android project from Android CLI templates when launched in an empty folder
 
 <p align="center">
@@ -14,7 +15,7 @@ A terminal launchpad for AI-first Android and desktop development — a lightwei
   <img src="docs/screenshots/main_screen.png" alt="Main screen" width="49%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/cli_screen.png" alt="CLI tools" width="49%" />
+  <img src="docs/screenshots/cli_screen.png" alt="Android CLI" width="49%" />
   <img src="docs/screenshots/creating_screen.png" alt="Create project" width="49%" />
 </p>
 
@@ -37,7 +38,8 @@ https://github.com/user-attachments/assets/8e2dd2b3-5d66-4baf-ad8d-3ba5dfb8dacf
 - A JDK available through `JAVA_HOME` or `java` on `PATH`; the project's Gradle setup chooses the version it needs
 - Gradle 8.0 or newer through the project's wrapper
 - Android targets: Android Gradle Plugin 8.0 or newer and the Android SDK for the project's compile SDK
-- Compose preview screenshots (optional): Android CLI (`android`) with preview support; without it the `CLI tools` screen explains how to install or upgrade it
+- Device screenshots (optional): `adb` and a ready device or emulator; without `adb` the `ADB tools` screen explains how to install it
+- Compose preview screenshots (optional): Android CLI (`android`) with preview support; without it the `Android CLI` screen explains how to install or upgrade it
 - Desktop targets: a JVM `application` or Compose Desktop setup; desktop targets do not require the Android SDK, `adb`, a device or an AVD
 - Windows: Windows Terminal is required for the TUI
 
@@ -100,7 +102,9 @@ Before the first Sync the screen offers Sync and explains what is missing if the
 
 After the first Sync, `T` opens the `Tests` page. It discovers host JVM Gradle test tasks per module and shows one tab per distinct task name when more than one exists. Move through suites with `↑`/`↓`, run the selected suite with `enter`, or run every suite on the active tab with `a`; `R` rescans test tasks without another Sync, and `l` opens the shared full-screen Output. The page is grouped by module, keeps per-tab results and selection in session, and shows discovery failures without hiding suites from other modules. It relies only on Gradle test tasks, not on test class names or conventions. See [docs/specs/tests.md](docs/specs/tests.md) for details.
 
-For projects with Android modules, `c` opens `CLI tools`, where `Screenshots` lists Compose `@Preview` functions across the project. Press `enter` on a preview to render it with Android CLI and open the folder with the generated PNGs; `o` reopens a cached folder. Android CLI is optional and never blocks Sync, Build or Run. See [docs/specs/screenshots.md](docs/specs/screenshots.md) for details.
+For projects with Android modules, `a` opens `ADB tools`, where `Screenshots` captures the resolved ready device or emulator with `adb` and opens the folder with the PNG in the system file manager; `o` reopens it. Device selection reuses Run's state, and `R` refreshes `adb`, devices and AVDs. Screenshots are saved outside the project and are not pruned. `adb` is optional and never blocks Sync, Build or Run. See [docs/specs/adb-tools.md](docs/specs/adb-tools.md) for details.
+
+Also for projects with Android modules, `c` opens `Android CLI`, where `Screenshots` lists Compose `@Preview` functions across the project. Press `enter` on a preview to render it with Android CLI and open the folder with the generated PNGs; `o` reopens a cached folder. Android CLI is optional and never blocks Sync, Build or Run. See [docs/specs/screenshots.md](docs/specs/screenshots.md) for details.
 
 ## Build from source
 

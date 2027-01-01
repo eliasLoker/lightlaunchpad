@@ -113,6 +113,9 @@ func (m Model) baseFooterHints() []hint {
 		if m.showTestsTile() {
 			hints = append(hints, hint{key: "T", label: hintTests, priority: 3})
 		}
+		if m.showADBToolsTile() {
+			hints = append(hints, hint{key: "a", label: hintADBTools, priority: 3})
+		}
 		if m.showCLIToolsTile() {
 			hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})
 		}
@@ -141,6 +144,9 @@ func (m Model) baseFooterHints() []hint {
 	hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
 	if m.showTestsTile() {
 		hints = append(hints, hint{key: "T", label: hintTests, priority: 3})
+	}
+	if m.showADBToolsTile() {
+		hints = append(hints, hint{key: "a", label: hintADBTools, priority: 3})
 	}
 	if m.showCLIToolsTile() {
 		hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})

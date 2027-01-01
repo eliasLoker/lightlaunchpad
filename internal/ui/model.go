@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"lightlaunchpad/internal/adbtools"
 	"lightlaunchpad/internal/android"
 	"lightlaunchpad/internal/androidcli"
 	"lightlaunchpad/internal/build"
@@ -34,6 +35,7 @@ type pageKind int
 const (
 	pageDashboard pageKind = iota
 	pageCLITools
+	pageADBTools
 	pagePreviews
 	pageTemplates
 	pageTests
@@ -50,6 +52,7 @@ const (
 	panelCreate
 	panelTestsRun
 	panelDaemon
+	panelADBCapture
 	panelCount
 )
 
@@ -71,6 +74,13 @@ type Model struct {
 	cliReport  androidcli.Report
 	detectCLI  func() androidcli.Report
 
+	adbChecked    bool
+	adbReport     adbtools.Report
+	detectADB     func() adbtools.Report
+	adbStatus     string
+	adbStatusKind textKind
+	adbCapture    *adbtools.Capture
+
 	creation    createState
 	createRun   *runner.Session
 	checkCreate func() createCheck
@@ -82,6 +92,7 @@ type Model struct {
 	previewStdout    []string
 	userCacheDir     func() (string, error)
 	openImage        func(string) error
+	openFolder       func(string) error
 
 	runItems     []string
 	runTargets   []runItem
@@ -247,6 +258,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case cliMsg:
 		m.cliReport = msg.report
 		m.cliChecked = true
+	case adbMsg:
+		m.adbReport = msg.report
+		m.adbChecked = true
+	case adbCaptureStartedMsg:
+		return m.handleADBCaptureStarted(msg)
+	case adbCaptureEventMsg:
+		return m.handleADBCaptureEvent(msg)
+	case adbFolderOpenedMsg:
+		return m.handleADBFolderOpened(msg)
 	case createCheckMsg:
 		return m.handleCreateCheck(msg)
 	case createStartedMsg:
@@ -389,6 +409,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.page == pageCLITools {
 		return m, m.handleCLIKey(key)
 	}
+	if m.page == pageADBTools {
+		return m, m.handleADBKey(key)
+	}
 	if m.page == pagePreviews {
 		return m, m.handlePreviewsKey(key)
 	}
@@ -433,6 +456,10 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "T":
 		if m.showTestsTile() {
 			return m, m.pressAction(actionTests)
+		}
+	case "a":
+		if m.showADBToolsTile() {
+			return m, m.pressAction(actionADBTools)
 		}
 	case "t":
 		m.toggleTargetDrawer()
@@ -566,6 +593,8 @@ func (m Model) View() tea.View {
 		content = renderSplash(w, h, m.splashFrame)
 	case m.page == pageCLITools:
 		content = m.renderCLITools(w, h)
+	case m.page == pageADBTools:
+		content = m.renderADBTools(w, h)
 	case m.page == pagePreviews:
 		content = m.renderPreviews(w, h)
 	case m.page == pageTemplates:

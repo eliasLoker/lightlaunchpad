@@ -33,8 +33,8 @@ product scope lives in [roadmap.md](roadmap.md); deferred work lives in
 
 ## States
 
-One full-screen page with the familiar header and footer, styled like the CLI
-tools screen.
+One full-screen page with the familiar header and footer, styled like the
+Android CLI screen.
 
 ### Checking
 

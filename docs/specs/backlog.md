@@ -4,7 +4,8 @@ Deferred work, known gaps and future rework that is out of the current v1
 scope. Shared behavior and UI rules live in [common.md](common.md); product
 scope lives in [roadmap.md](roadmap.md); feature details live in
 [sync.md](sync.md), [build.md](build.md), [run.md](run.md),
-[tests.md](tests.md) and [templates.md](templates.md).
+[tests.md](tests.md), [templates.md](templates.md),
+[screenshots.md](screenshots.md) and [adb-tools.md](adb-tools.md).
 
 ## Deferred features
 
@@ -16,6 +17,12 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
   tests, benchmarks, running an individual test method, filtering by test name,
   multi-select subsets and per-suite log history are deferred. Test results are
   session-only and are not persisted across restarts.
+- **More ADB tools** — ADB tools v1 only captures device and emulator
+  screenshots. Logcat, APK install, shell, reboot, screen recording, a
+  screenshot history screen and device-side file capture are deferred.
+- **Screenshot pruning** — device screenshots accumulate per device in the
+  cache folder and are never pruned or deleted in v1; deleting old captures or
+  offering a retention limit is deferred.
 - **Syncing all launchable modules at once** — Sync resolves only the selected
   target, so a broken dependency in another module or variant is reported only
   after that target is synced. A full project sync would resolve every
@@ -59,10 +66,10 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 These are deliberate trade-offs of v1, not planned work:
 
 - No config file: selections and results are kept in session only.
-- Mouse controls capture terminal drag on the dashboard, CLI tools, the Tests
-  page and selection drawers; selecting text there needs the terminal's
-  selection bypass (usually `Shift` or `Option`). Full-screen Output and
-  running tasks release mouse tracking for native selection.
+- Mouse controls capture terminal drag on the dashboard, Android CLI, ADB
+  tools, the Tests page and selection drawers; selecting text there needs the
+  terminal's selection bypass (usually `Shift` or `Option`). Full-screen Output
+  and running tasks release mouse tracking for native selection.
 - Gradle file changes are not watched: adding a module or variant requires Sync
   (or Refresh dependencies) to rediscover the project; existing targets pick up
   dependency changes on the next Build, Run or Refresh dependencies. Adding or

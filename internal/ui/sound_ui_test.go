@@ -430,7 +430,7 @@ func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 		}
 	}
 
-	regular := m.layoutHints(m.footerHints(), 116)
+	regular := m.layoutHints(m.footerHints(), 132)
 	regularText := plain(regular.text)
 	if len(regular.controls) != 0 || strings.Contains(regularText, "M sound") {
 		t.Fatalf("sound hint must drop before regular hints: %q controls=%+v", regularText, regular.controls)
@@ -441,7 +441,7 @@ func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 		}
 	}
 
-	wide := m.layoutHints(m.footerHints(), 140)
+	wide := m.layoutHints(m.footerHints(), 160)
 	wideText := plain(wide.text)
 	if len(wide.controls) != 1 || wide.controls[0].id.kind != controlSound {
 		t.Fatalf("wide footer sound controls = %+v", wide.controls)
@@ -461,7 +461,7 @@ func TestSoundHintUsesNormalFooterLayout(t *testing.T) {
 
 	next, _ := m.Update(key("M"))
 	muted := next.(Model)
-	mutedWide := muted.layoutHints(muted.footerHints(), 140)
+	mutedWide := muted.layoutHints(muted.footerHints(), 160)
 	if !strings.HasSuffix(strings.TrimRight(plain(mutedWide.text), " "), "M sound off") {
 		t.Fatalf("muted footer should end with sound off: %q", plain(mutedWide.text))
 	}

@@ -34,7 +34,7 @@ func actionGroupOf(a actionKind) actionGroupKind {
 	switch a {
 	case actionSync, actionBuild, actionRun, actionStop:
 		return groupTarget
-	case actionTests, actionCLITools:
+	case actionTests, actionADBTools, actionCLITools:
 		return groupProject
 	default:
 		return groupMaintenance
@@ -340,6 +340,21 @@ func inlineGroupIndent(cw int) string {
 	return "  "
 }
 
+func compactGroupButtons(specs []actionSpec, kind actionGroupKind, budget, gapW int) ([]string, []int, int) {
+	buttons := make([]string, len(specs))
+	widths := make([]int, len(specs))
+	total := 0
+	for i, spec := range specs {
+		buttons[i] = renderCompactButtonForGroup(spec, kind, budget)
+		widths[i] = ansi.StringWidth(buttons[i])
+		total += widths[i]
+	}
+	if len(buttons) > 1 {
+		total += gapW * (len(buttons) - 1)
+	}
+	return buttons, widths, total
+}
+
 func (m Model) inlineGroupBlock(group actionGroupSpec, cw int) []screenRow {
 	indent := inlineGroupIndent(cw)
 	indentW := ansi.StringWidth(indent)
@@ -352,18 +367,15 @@ func (m Model) inlineGroupBlock(group actionGroupSpec, cw int) []screenRow {
 		budget = cw - indentW
 	}
 	budget = max(budget, 8)
-	buttons := make([]string, len(group.specs))
-	widths := make([]int, len(group.specs))
-	total := 0
-	for i, spec := range group.specs {
-		buttons[i] = renderCompactButtonForGroup(spec, group.kind, budget)
-		widths[i] = ansi.StringWidth(buttons[i])
-		total += widths[i]
+	specs := group.specs
+	buttons, widths, total := compactGroupButtons(specs, group.kind, budget, gapW)
+	if group.kind == groupProject {
+		for len(specs) > 1 && total > budget {
+			specs = specs[:len(specs)-1]
+			buttons, widths, total = compactGroupButtons(specs, group.kind, budget, gapW)
+		}
 	}
-	if len(buttons) > 1 {
-		total += gapW * (len(buttons) - 1)
-	}
-	singleLine := total <= budget
+	singleLine := total <= budget || group.kind == groupProject
 	rows := []screenRow{}
 	if separateLabel {
 		rows = append(rows, screenRow{
@@ -385,8 +397,8 @@ func (m Model) inlineGroupBlock(group actionGroupSpec, cw int) []screenRow {
 		prefix, x := linePrefix(true)
 		var b strings.Builder
 		b.WriteString(prefix)
-		controls := make([]controlSpan, 0, len(group.specs))
-		for i, spec := range group.specs {
+		controls := make([]controlSpan, 0, len(specs))
+		for i, spec := range specs {
 			if i > 0 {
 				b.WriteString(Fill.Render(strings.Repeat(" ", gapW)))
 				x += gapW
@@ -402,7 +414,7 @@ func (m Model) inlineGroupBlock(group actionGroupSpec, cw int) []screenRow {
 		rows = append(rows, screenRow{kind: rowContent, text: b.String(), controls: controls})
 		return rows
 	}
-	for i, spec := range group.specs {
+	for i, spec := range specs {
 		prefix, x := linePrefix(i == 0)
 		rows = append(rows, screenRow{
 			kind: rowContent,
@@ -483,7 +495,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 		keyStyle = TileKeyCancel
 		labelStyle = TileLabel
 		statusStyle = TileStatusOrange
-	case spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionTests || spec.action == actionStopDaemon:
+	case spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionADBTools || spec.action == actionTests || spec.action == actionStopDaemon:
 		borderStyle = TileBorderSecondary
 		keyStyle = TileKeySecondary
 		labelStyle = TileLabelSecondary
@@ -493,7 +505,7 @@ func (m Model) renderTile(spec actionSpec, width int) []string {
 	if spec.status != actionRunning && !spec.disabled {
 		statusStyle = tileStatusStyle(tone)
 	}
-	if (spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionTests || spec.action == actionStopDaemon) && spec.status == actionIdle && !spec.disabled {
+	if (spec.action == actionRefresh || spec.action == actionCLITools || spec.action == actionADBTools || spec.action == actionTests || spec.action == actionStopDaemon) && spec.status == actionIdle && !spec.disabled {
 		statusStyle = TileStatusMuted
 	}
 	switch spec.visual {

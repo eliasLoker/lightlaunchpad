@@ -7,14 +7,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"lightlaunchpad/internal/platform"
 )
 
 func CacheRoot(userCacheDir, tempDir string) string {
-	base := userCacheDir
-	if base == "" {
-		base = tempDir
-	}
-	return filepath.Join(base, "lightlaunchpad", "previews")
+	return platform.CacheRoot(userCacheDir, tempDir, "previews")
 }
 
 func projectFolder(projectDir string) string {

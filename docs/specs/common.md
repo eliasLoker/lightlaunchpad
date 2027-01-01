@@ -58,7 +58,7 @@ Output region and footer:
 │   │ resolve deps│  │ assemble app│  │ launch app  │                          │
 │   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │                          │
 │   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯                          │
-│   [T] TESTS ✓ passed   [C] CLI TOOLS ✓ found                                 │
+│   [T] TESTS ✓ passed   [A] ADB TOOLS ✓ found   [C] ANDROID CLI ✓ found       │
 │   [D] REFRESH DEPS ○ not refreshed   [G] STOP DAEMON                         │
 │   ● SYNC synced   ● BUILD 12s   ● RUN Pixel 8                                │
 │                                                                              │
@@ -92,18 +92,19 @@ Output region and footer:
     body rows would remain.
 - **Actions** — only actions are permanently visible. The deck is split into
   three fixed groups that also express priority: Target (Sync, Build and the
-  Run slot), Project (Tests and CLI tools) and Maintenance (Refresh
-  dependencies and Stop daemon, `g`). Group order and layout rules live in
-  [maintenance.md](maintenance.md).
+  Run slot), Project (Tests, ADB tools and Android CLI) and Maintenance
+  (Refresh dependencies and Stop daemon, `g`). Group order and layout rules
+  live in [maintenance.md](maintenance.md).
   - Before a launchable target is discovered the Target group shows only Sync
     and the Maintenance group shows only Stop daemon. After discovery the
     Target group holds Sync, Build and Run as primary actions and Maintenance
     gains Refresh dependencies. After the first successful Sync, the Project
-    group shows `Tests` (`T`) for every project and `CLI tools` (`c`) for
-    projects with Android modules, regardless of the selected target;
-    desktop-only projects hide CLI tools and both stay hidden before Sync. For
-    a running desktop app the Run slot becomes `Stop app` with `esc`; Sync and
-    Build stay available.
+    group shows `Tests` (`T`) for every project, `ADB tools` (`a`) for projects
+    with Android modules and `Android CLI` (`c`) for projects with Android
+    modules, regardless of the selected target; desktop-only projects hide ADB
+    tools and Android CLI, and all three stay hidden before Sync. For a running
+    desktop app the Run slot becomes `Stop app` with `esc`; Sync and Build stay
+    available.
   - Wide terminals show the three groups as three rows. With at least 80
     content columns and 30 rows all groups use five-line tiles: border,
     bracketed single-letter keycap (`[S]`) and uppercase label, a muted
@@ -119,8 +120,9 @@ Output region and footer:
     (`locked` while a task runs).
   - When the terminal is wide but not tall enough for three tile rows, or too
     narrow for tiles, Project and Maintenance collapse to filled one-line
-    buttons (`[T] TESTS`, `[C] CLI TOOLS`, `[D] REFRESH DEPS`,
-    `[G] STOP DAEMON`) while the Target row keeps tiles; smaller terminals use
+    buttons (`[T] TESTS`, `[A] ADB TOOLS`, `[C] ANDROID CLI`,
+    `[D] REFRESH DEPS`, `[G] STOP DAEMON`) while the Target row keeps tiles;
+    smaller terminals use
     compact buttons for every group, including `[S] SYNC`, `[B] BUILD`,
     `[R] RUN`, `ESC STOP APP`. Compact buttons carry no description line.
     Each group stays a separate row; a group whose buttons do not fit on one
@@ -139,7 +141,8 @@ Output region and footer:
     `✓ refreshed`, `✗ failed` or `■ cancelled`; Stop daemon shows `○ idle`,
     `running…`, `✓ done`, `✗ failed` or `■ cancelled`; Tests shows `○ not run`,
     `running…`, `✓ passed`, `✗ failed` or `■ cancelled` for the last run
-    across test tasks.
+    across test tasks; ADB tools shows `○ not checked`, `✓ found` or
+    `✗ not found` from the environment `adb` check.
   - Once a task starts, the action set is frozen until the task finishes; the
     active action shows running and the other actions are locked.
   - Refresh dependencies and Stop daemon open a confirmation dialog with their
@@ -158,7 +161,7 @@ Output region and footer:
     the summary.
   - When no launchable target is selected after discovery, readiness reports
     `! No launchable target selected · press t to choose or Sync again`.
-- **CLI tools** — a framed page opened by `c` from the dashboard after the
+- **Android CLI** — a framed page opened by `c` from the dashboard after the
   first Sync for projects with Android modules. It reports Android CLI status
   (not found, or found with path and version) in a bordered info card whose
   tone follows the status, lists the `Screenshots` tool and
@@ -170,8 +173,28 @@ Output region and footer:
   when it has not been checked in this session; `R` always rechecks,
   `enter` opens `Screenshots` when the CLI is found and supported. The CLI
   check is optional and never changes Sync, Build or Run readiness.
-- **Screenshots (preview list)** — opened by `enter` on `Screenshots` in CLI
-  tools; opening it starts project-wide discovery with
+- **ADB tools** — a framed page opened by `a` from the dashboard after the
+  first successful Sync for projects with Android modules. Its bordered status
+  card reports `adb` status: found with version and path, or missing with the
+  per-OS install hint and a link to the official Android docs. The Tools list
+  contains `Screenshots` (`device & emulator`), enabled only when `adb` is
+  found and otherwise visible but disabled with `adb is not installed`. Device
+  selection reuses Run's state and rules: a single ready device or the shared
+  manual selection resolves automatically, while no ready device or several
+  ready devices without a selection show Run's status and an explanation to
+  choose a device from the dashboard device list. The page never opens the
+  device drawer or starts an AVD. `R` refreshes `adb`, devices and AVDs;
+  entering checks `adb` once per session. `enter` captures the resolved ready
+  device with `adb -s <serial> exec-out screencap -p`; `o` opens that device's
+  screenshots folder without running `adb`; `l` opens full-screen Output;
+  `esc` returns to the dashboard. Capture is a cancellable, silent task whose
+  PNG is written atomically to a per-device cache folder outside the project,
+  streams stderr to Output, opens the folder on success and keeps earlier
+  screenshots on failure or cancellation. Failures show a short reason on the
+  page with full detail in Output, and folder opener failures keep the saved
+  file. See [adb-tools.md](adb-tools.md).
+- **Screenshots (preview list)** — opened by `enter` on `Screenshots` in
+  Android CLI; opening it starts project-wide discovery with
   `android preview list` for every Android module and shows a framed
   `module -> file -> preview` list with a bordered status card above it,
   non-selectable headers, module errors
@@ -181,7 +204,7 @@ Output region and footer:
   `enter render and open` (or `enter regenerate` on a generated row),
   `o open`, `R rescan`, `l log` and `esc back`; discovery and rendering run as
   cancellable tasks with progress and streamed Output, and cancellation returns
-  from discovery to CLI tools and keeps the list during rendering. Rendering
+  from discovery to Android CLI and keeps the list during rendering. Rendering
   writes the configuration PNGs to the cache folder outside the project and
   opens that folder in the system file manager; the list keeps its selection
   afterwards and reports opener failures.
@@ -272,8 +295,8 @@ Output region and footer:
   Android app has been installed and launched, or when a desktop app process has
   started; closing the desktop app later is silent. Cancellation, stopping the
   app, cancelling a confirmation dialog, Stop Gradle daemon, blocked actions,
-  project creation and everything in CLI tools and previews are silent.
-  Sounds are played asynchronously through the system audio player, and a
+  project creation, ADB tools and everything in Android CLI and previews are
+  silent. Sounds are played asynchronously through the system audio player, and a
   missing or failing player is ignored. The `M sound on` / `M sound off` footer
   hint switches all completion sounds for the session; click it when visible or
   press `M`, including while a task is running. Sound is on by default and the
@@ -298,15 +321,15 @@ footer cannot fit.
 | `d` | Ask to confirm, then refresh the selected target's dependencies |
 | `g` | Ask to confirm, then stop the Gradle daemons of the wrapper version |
 | `t` | Open or close the target drawer |
-| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the Tests page, rescan test tasks; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in ADB tools, refresh `adb`, devices and AVDs; in Android CLI, recheck the CLI; on the preview list, rescan previews; on the Tests page, rescan test tasks; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
 | `e` | Open or close Environment details |
-| `c` | Open the CLI tools screen when the project has Android modules after Sync |
+| `c` | Open the Android CLI screen when the project has Android modules after Sync |
 | `T` | Open the Tests page after the first Sync |
-| `enter` | Confirm an open confirmation dialog; in CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the Tests page, run the focused suite; on the creation page, choose a template, start creation or retry a failed creation |
-| `a` | On the Tests page, run every suite of the active task |
+| `enter` | Confirm an open confirmation dialog; in ADB tools, capture the resolved ready device when `adb` is found; in Android CLI, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the Tests page, run the focused suite; on the creation page, choose a template, start creation or retry a failed creation |
+| `a` | On the dashboard, open the ADB tools screen after Sync when the project has Android modules; on the Tests page, run every suite of the active task |
 | `tab` / `shift+tab` | On the Tests page, switch the active task; on the creation form, switch between Name and Application ID |
 | `←` / `→` | On the Tests page, switch the active task to the previous or next tab |
-| `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
+| `o` | In ADB tools, open the screenshots folder for the resolved ready device without running `adb`; on the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output or the creation log; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
 | `M` | Toggle completion sounds for the session; works while a task runs and in full-screen Output |
@@ -317,9 +340,10 @@ footer cannot fit.
 - There is no focus cycle and no permanent panel focus. `tab`, `shift+tab` and
   `enter` on actions are removed; `tab`/`shift+tab` switch fields on the
   creation form or the active task on the Tests page, and `enter` only
-  confirms the highlighted row in a drawer, runs the focused suite on the
-  Tests page, chooses a template or starts creation on the creation page, and
-  retries failed creation.
+  confirms the highlighted row in a drawer, captures a screenshot in ADB tools
+  when a device is resolved, runs the focused suite on the Tests page, chooses
+  a template or starts creation on the creation page, and retries failed
+  creation.
 - `↑`/`↓` move a drawer selection, the Tests suite selection or the creation
   template selection (with `PgUp`/`PgDn`/`Home`/`End` paging and jumping).
   Without a drawer, arrow and paging keys scroll Output; in Environment they
@@ -332,12 +356,12 @@ footer cannot fit.
   mouse controls act; all other keys and background controls are inert
   ([maintenance.md](maintenance.md)).
 - `esc` resolves in this order: cancel an open confirmation dialog, close
-  full-screen Output, close the open drawer or Environment, leave the CLI
-  tools, Screenshots or Tests screen back to its parent (the dashboard, or
-  Tests when closing full-screen Output on Tests), stop a running desktop app.
-  During a running task it cancels the task instead. On the creation page it
-  cancels a running creation, returns from the form to the template list,
-  returns from a failure to the form, or quits on root states.
+  full-screen Output, close the open drawer or Environment, leave the Android
+  CLI, ADB tools, Screenshots or Tests screen back to its parent (the
+  dashboard, or Tests when closing full-screen Output on Tests), stop a running
+  desktop app. During a running task it cancels the task instead. On the
+  creation page it cancels a running creation, returns from the form to the
+  template list, returns from a failure to the form, or quits on root states.
 - Unavailable actions set the readiness blocker instead of starting; `d` before
   discovery explains that Sync must discover the project first. When an action
   that requires confirmation is unavailable, its key shows the blocker and no
@@ -352,9 +376,9 @@ footer cannot fit.
 
 ## Mouse
 
-- Mouse controls are active on the dashboard, CLI tools and the Tests page
-  while idle, except in full-screen Output. During the splash, while a task
-  runs and in full-screen Output the
+- Mouse controls are active on the dashboard, Android CLI, ADB tools and the
+  Tests page while idle, except in full-screen Output. During the splash, while
+  a task runs and in full-screen Output the
   application releases mouse tracking so native terminal selection and copying
   work without modifiers. Closing full-screen Output or finishing the task
   restores mouse controls.
@@ -373,6 +397,9 @@ footer cannot fit.
   and a click outside the card cancels it. While the dialog is open background
   controls are not clickable or hoverable; mouse confirmation stays disarmed
   until the pointer moves so the opening double-click cannot confirm it.
+- On the Android CLI and ADB tools pages, the `Screenshots` tool uses the same
+  hover, pressed and click states as dashboard actions; clicking it runs
+  `enter`, including the no-op state when disabled or unresolved.
 - On the Tests page, task tabs switch the active task, suite rows select on
   click, and clickable footer actions (`enter`, `a`, `Tab`, `R`, `l`, `esc`)
   run their keys with the same hover and pressed states as other controls.
@@ -448,8 +475,9 @@ Pressing an unavailable action points to the missing requirement and its fix
 (`Install platform-tools`, `Set ANDROID_HOME`, `Generate the Gradle wrapper`).
 
 Run requires `adb` for Android targets; starting a stopped AVD also requires
-`emulator`. Desktop targets do not require the Android SDK, `adb`, a device or
-an AVD.
+`emulator`. Device screenshots in ADB tools require `adb` and a resolved ready
+device, never Android CLI, and never affect Sync, Build or Run readiness.
+Desktop targets do not require the Android SDK, `adb`, a device or an AVD.
 
 ## Architecture notes
 

@@ -13,7 +13,7 @@ const (
 	actionBuildName         = "Build"
 	actionRunName           = "Run"
 	actionStopName          = "Stop app"
-	actionCLIToolsName      = "CLI tools"
+	actionCLIToolsName      = "Android CLI"
 	actionScanPreviewsName  = "Scan previews"
 	actionRenderPreviewName = "Render preview"
 	actionDefaultName       = "Action"
@@ -60,6 +60,8 @@ func (a actionKind) title() string {
 		return actionStopDaemonName
 	case actionCLITools:
 		return actionCLIToolsName
+	case actionADBTools:
+		return actionADBToolsName
 	case actionTests:
 		return actionTestsName
 	default:
@@ -83,6 +85,8 @@ func actionShortLabel(a actionKind) string {
 		return actionRefreshName
 	case actionCLITools:
 		return actionCLIToolsName
+	case actionADBTools:
+		return actionADBToolsName
 	case actionTests:
 		return actionTestsName
 	}

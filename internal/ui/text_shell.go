@@ -37,7 +37,7 @@ const (
 	hintRun          = "run"
 	hintTarget       = "target"
 	hintDevice       = "device"
-	hintCLITools     = "CLI tools"
+	hintCLITools     = "Android CLI"
 	hintTests        = "tests"
 	hintBack         = "back"
 	hintWiden        = "widen"
@@ -169,6 +169,8 @@ func (m Model) actionSubtitle(a actionKind) string {
 		return actionSubtitleStopDaemon
 	case actionCLITools:
 		return actionSubtitleCLITools
+	case actionADBTools:
+		return actionADBToolsSubtitle
 	}
 	return ""
 }

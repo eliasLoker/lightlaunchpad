@@ -25,10 +25,10 @@ only collapse their own slot; groups stay in this order:
 
 1. **Target** — actions on the selected target: Sync, Build and Run. For a
    running desktop app the Run slot becomes Stop app and keeps its position.
-2. **Project** — project pages: Tests (`T`) and CLI tools (`c`), with their
-   existing visibility rules: Tests appears after the first successful Sync,
-   CLI tools appears for projects with Android modules after the first
-   successful Sync.
+2. **Project** — project pages: Tests (`T`), ADB tools (`a`) and Android CLI
+   (`c`), with their existing visibility rules: Tests appears after the first
+   successful Sync, while ADB tools and Android CLI appear for projects with
+   Android modules after the first successful Sync.
 3. **Maintenance** — Refresh dependencies (`d`) and Stop Gradle daemon (`g`).
    Refresh is present only when a valid target is selected. Stop Gradle daemon
    is present whenever the dashboard is shown, including before discovery.
@@ -38,7 +38,7 @@ Group membership and order:
 | Group       | Actions in order              |
 |-------------|-------------------------------|
 | Target      | Sync, Build, Run / Stop app   |
-| Project     | Tests, CLI tools              |
+| Project     | Tests, ADB tools, Android CLI |
 | Maintenance | Refresh dependencies, Stop daemon |
 
 Before discovery the Target group contains only Sync and the Project group is
@@ -60,8 +60,8 @@ the layout degrades in steps while keeping group order and meaning.
 - **Full** (content width at least 80, height at least 30): each group is a
   five-line frame with its label embedded in the top border. Inside are full
   buttons with a keycap and label, a one-line description and a status line.
-  All groups use the same equal-width three-column grid. Target fills all three
-  columns. Project and Maintenance hold at most two buttons, aligned to the
+  All groups use the same equal-width three-column grid. Target and Project
+  fill all three columns; Maintenance holds at most two buttons aligned to the
   first two columns and leaving the third empty. Buttons do not repeat the
   group border; hover and focus highlight their keycap, label and status.
   Descriptions must fit without truncation at the minimum width: Refresh uses
@@ -71,9 +71,10 @@ the layout degrades in steps while keeping group order and meaning.
   Maintenance collapse to single-line labelled rows with compact buttons.
 - **Compact** (everything else): frames collapse to labelled rows and every
   group uses compact single-line buttons. Each group remains a separate row.
-  A group whose buttons do not fit on one line stacks them one per line in a
-  left-aligned column instead of wrapping across arbitrary columns. The group
-  labels and tier colors keep the three priority levels readable.
+  When Maintenance does not fit on one line its buttons stack one per line in
+  a left-aligned column instead of wrapping across arbitrary columns; Project
+  drops actions from the end instead. The group labels and tier colors keep the
+  three priority levels readable.
 - **Very narrow**: below 46 content columns the action indent is removed and
   group labels move onto their own row above their buttons. A compact button
   wider than the terminal truncates its label with an ellipsis while keeping
@@ -198,9 +199,10 @@ task described above.
 
 - `d` asks to confirm Refresh dependencies; `g` asks to confirm Stop Gradle
   daemon. Both are ignored while a task runs.
-- Footer hints include `g daemon` in the Maintenance priority tier, after the
-  primary and Project hints and before the sound toggle. In the confirmation
-  dialog the footer shows only `[Enter] confirm` and `[Esc] cancel`.
+- Footer hints include `a ADB tools` and `c Android CLI` in the Project tier
+  after `T tests`, and `g daemon` in the Maintenance priority tier, followed by
+  the sound toggle. In the confirmation dialog the footer shows only
+  `[Enter] confirm` and `[Esc] cancel`.
 - `esc` resolves confirmation dialogs before other esc targets: it cancels the
   open dialog first, then follows the existing order from [common.md](common.md).
 - `ctrl+c` cancels an open confirmation dialog instead of quitting; a second
