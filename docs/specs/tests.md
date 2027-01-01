@@ -111,7 +111,7 @@ A new framed screen with the familiar header, body, Output and footer:
 - No source scanning and no class classification are performed for discovery.
   A module with no host test tasks is omitted.
 - A test task that currently has no tests still appears as a suite after
-  discovery; an empty run is reported by Gradle output.
+  discovery; an empty run finishes as passed with zero tests.
 
 ## Technical design
 

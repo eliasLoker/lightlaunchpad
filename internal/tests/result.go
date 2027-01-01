@@ -69,8 +69,8 @@ func (p *runParser) result(exited runner.Result) (Result, string) {
 		result.Status = StatusFailed
 		return result, failureReasonFromLines(p.lines, exited.ExitCode, "Test run failed")
 	case !p.hasResult:
-		result.Status = StatusFailed
-		return result, "ended without a test result"
+		result.Status = StatusPassed
+		return result, ""
 	case p.failed > 0:
 		result.Status = StatusFailed
 		return result, ""

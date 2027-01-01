@@ -62,14 +62,14 @@ func TestRunParserFailedResultWithoutMarker(t *testing.T) {
 	}
 }
 
-func TestRunParserSuccessWithoutMarkerIsFailure(t *testing.T) {
+func TestRunParserSuccessWithoutMarkerIsEmptyPass(t *testing.T) {
 	parser := newRunParser()
 	parser.addLine("BUILD SUCCESSFUL")
 	result, reason := parser.result(runner.Result{Duration: time.Second})
-	if result.Status != StatusFailed {
+	if result.Status != StatusPassed || result.Passed != 0 || result.Failed != 0 || result.Skipped != 0 {
 		t.Fatalf("result = %+v", result)
 	}
-	if reason != "ended without a test result" {
+	if reason != "" {
 		t.Fatalf("reason = %q", reason)
 	}
 }
