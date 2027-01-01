@@ -83,6 +83,9 @@ func (m Model) actionBlockers() []blocker {
 	kinds := m.actionKinds()
 	out := make([]blocker, 0, len(kinds))
 	for _, a := range kinds {
+		if a == actionStopDaemon {
+			continue
+		}
 		if ok, b := m.actionAvailability(a); !ok {
 			out = append(out, b)
 		}

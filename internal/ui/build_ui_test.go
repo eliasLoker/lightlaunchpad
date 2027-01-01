@@ -26,8 +26,8 @@ func TestBuildRequiresDiscovery(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
-	if kinds := m.actionKinds(); len(kinds) != 1 || kinds[0] != actionSync {
-		t.Fatalf("first-run actions = %v, want only Sync", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 2 || kinds[0] != actionSync || kinds[1] != actionStopDaemon {
+		t.Fatalf("first-run actions = %v, want Sync and Stop Gradle daemon", kinds)
 	}
 	next, cmd := m.Update(key("b"))
 	m = next.(Model)

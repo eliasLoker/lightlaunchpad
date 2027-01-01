@@ -1,0 +1,25 @@
+import groovy.json.JsonOutput
+import org.gradle.api.tasks.testing.Test
+
+def markerPrefix = "@@LIGHLLAUNCHPAD_TESTS_RESULT@@"
+def targetPath = gradle.startParameter.projectProperties.get("llpTestTaskPath")
+def emit = { Map payload ->
+    System.out.println(markerPrefix + JsonOutput.toJson(payload))
+    System.out.flush()
+}
+
+gradle.projectsEvaluated {
+    gradle.rootProject.allprojects.toList().sort { it.path }.each { candidate ->
+        candidate.tasks.withType(Test).configureEach { task ->
+            if (targetPath != null && task.path != targetPath) {
+                return
+            }
+            task.outputs.upToDateWhen { false }
+            task.afterSuite { descriptor, result ->
+                if (descriptor.parent == null) {
+                    emit([type: "result", passed: result.successfulTestCount, failed: result.failedTestCount, skipped: result.skippedTestCount])
+                }
+            }
+        }
+    }
+}

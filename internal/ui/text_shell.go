@@ -38,6 +38,7 @@ const (
 	hintTarget       = "target"
 	hintDevice       = "device"
 	hintCLITools     = "CLI tools"
+	hintTests        = "tests"
 	hintBack         = "back"
 	hintWiden        = "widen"
 	hintWidenArrow   = "◂▸"
@@ -91,11 +92,12 @@ const (
 	readinessAddLaunchableFix     = "Add an Android app, desktop app, or Compose Multiplatform module, then Sync again [S]"
 	readinessNoLaunchableSelected = "! No launchable target selected · press [T] to choose or Sync again"
 
-	readinessTagSync    = "SYNC"
-	readinessTagRefresh = "REFRESH"
-	readinessTagBuild   = "BUILD"
-	readinessTagRun     = "RUN"
-	readinessTagTask    = "TASK"
+	readinessTagSync       = "SYNC"
+	readinessTagRefresh    = "REFRESH"
+	readinessTagBuild      = "BUILD"
+	readinessTagRun        = "RUN"
+	readinessTagTask       = "TASK"
+	readinessTagStopDaemon = "STOP DAEMON"
 
 	readinessSyncNeeded    = "! SYNC needed"
 	readinessSyncSynced    = "● SYNC synced"
@@ -138,6 +140,8 @@ func actionTag(a actionKind) string {
 		return readinessTagSync
 	case actionRefresh:
 		return readinessTagRefresh
+	case actionStopDaemon:
+		return readinessTagStopDaemon
 	case actionBuild:
 		return readinessTagBuild
 	case actionRun:
@@ -161,6 +165,8 @@ func (m Model) actionSubtitle(a actionKind) string {
 		return actionSubtitleStop
 	case actionRefresh:
 		return actionSubtitleRefresh
+	case actionStopDaemon:
+		return actionSubtitleStopDaemon
 	case actionCLITools:
 		return actionSubtitleCLITools
 	}

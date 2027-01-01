@@ -17,6 +17,12 @@ type hint struct {
 }
 
 func (m Model) footerHints() []hint {
+	if m.confirm != nil {
+		return []hint{
+			{key: "enter", label: hintConfirm, priority: 1},
+			{key: "esc", label: hintConfirmationCancel, priority: 2},
+		}
+	}
 	hints := m.baseFooterHints()
 	if m.outputMode == outputFullscreen && m.hasOutput() {
 		return hints
@@ -104,9 +110,13 @@ func (m Model) baseFooterHints() []hint {
 			hints = append(hints, hint{key: "t", label: hintTargets, priority: 3})
 		}
 		hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
+		if m.showTestsTile() {
+			hints = append(hints, hint{key: "T", label: hintTests, priority: 3})
+		}
 		if m.showCLIToolsTile() {
 			hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})
 		}
+		hints = append(hints, hint{key: "g", label: hintDaemon, priority: 5})
 		addUpdate()
 		addLog()
 		addQuit()
@@ -129,9 +139,13 @@ func (m Model) baseFooterHints() []hint {
 		hints = append(hints, hint{key: "R", label: hintDevice, priority: 3})
 	}
 	hints = append(hints, hint{key: "e", label: hintEnv, priority: 3})
+	if m.showTestsTile() {
+		hints = append(hints, hint{key: "T", label: hintTests, priority: 3})
+	}
 	if m.showCLIToolsTile() {
 		hints = append(hints, hint{key: "c", label: hintCLITools, priority: 3})
 	}
+	hints = append(hints, hint{key: "g", label: hintDaemon, priority: 5})
 	addUpdate()
 	addLog()
 	addQuit()
@@ -178,7 +192,19 @@ func (m Model) renderHint(h hint) string {
 	if h.control.kind == controlSound {
 		return m.renderSoundButton()
 	}
-	return FooterKey.Render(h.key) + " " + Hint.Render(h.label)
+	keyStyle := FooterKey
+	labelStyle := Hint
+	if h.control.kind == controlTestKey {
+		switch m.visualFor(h.control) {
+		case controlHovered:
+			keyStyle = TestTabHover
+			labelStyle = TestTabHover
+		case controlPressed:
+			keyStyle = TestTabPressed
+			labelStyle = TestTabPressed
+		}
+	}
+	return keyStyle.Render(h.key) + " " + labelStyle.Render(h.label)
 }
 
 func (m Model) renderHints(hints []hint, cw int) string {

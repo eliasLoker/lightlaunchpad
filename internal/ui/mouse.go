@@ -1,6 +1,10 @@
 package ui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"lightlaunchpad/internal/tests"
+)
 
 type controlKind int
 
@@ -12,13 +16,22 @@ const (
 	controlDeviceRow
 	controlCLIScreenshots
 	controlSound
+	controlTestTab
+	controlTestRow
+	controlTestKey
+	controlConfirmCancel
+	controlConfirmConfirm
+	controlConfirmOutside
 )
 
 type controlID struct {
-	kind   controlKind
-	action actionKind
-	target targetKey
-	device string
+	kind      controlKind
+	action    actionKind
+	target    targetKey
+	device    string
+	testsTask string
+	suite     string
+	key       string
 }
 
 type controlVisual int
@@ -67,11 +80,23 @@ func soundControlID() controlID {
 	return controlID{kind: controlSound}
 }
 
+func testsTabControlID(task string) controlID {
+	return controlID{kind: controlTestTab, testsTask: task}
+}
+
+func testsRowControlID(key tests.SuiteKey) controlID {
+	return controlID{kind: controlTestRow, suite: key.String()}
+}
+
+func testsKeyControlID(key string) controlID {
+	return controlID{kind: controlTestKey, key: key}
+}
+
 func (m Model) mouseCaptured() bool {
 	if m.phase != phaseDashboard || m.running {
 		return false
 	}
-	if m.page != pageDashboard && m.page != pageCLITools {
+	if m.page != pageDashboard && m.page != pageCLITools && m.page != pageTests {
 		return false
 	}
 	if m.outputMode == outputFullscreen && m.hasOutput() {
@@ -131,6 +156,12 @@ func (m Model) controlRegions() []controlRegion {
 		}
 		return m.cliControlRegions(w, h)
 	}
+	if m.page == pageTests {
+		if !m.mouseCaptured() {
+			return nil
+		}
+		return m.testsControlRegions(w, h)
+	}
 	if m.page != pageDashboard {
 		return nil
 	}
@@ -162,6 +193,30 @@ func (m Model) controlRegions() []controlRegion {
 			}
 			idx++
 		}
+	}
+	if m.confirm != nil {
+		if !m.mouseCaptured() {
+			return nil
+		}
+		card := p.confirmCard
+		for i, row := range p.confirmRows {
+			y := card.y + i
+			for _, span := range row.controls {
+				start := max(span.x, 0)
+				end := min(span.x+span.width, card.width)
+				if end <= start {
+					continue
+				}
+				regions = append(regions, controlRegion{
+					id:     span.id,
+					x:      card.x + start,
+					y:      y,
+					width:  end - start,
+					height: 1,
+				})
+			}
+		}
+		return regions
 	}
 	if m.mouseCaptured() {
 		addRows(p.header)
@@ -219,6 +274,61 @@ func (m Model) cliControlRegions(w, h int) []controlRegion {
 	return regions
 }
 
+func (m Model) testsControlRegions(w, h int) []controlRegion {
+	header, body, footer, innerH, cw, footerH := m.testsLayout(w, h)
+	regions := []controlRegion{}
+	idx := 0
+	addRows := func(rows []screenRow) {
+		for _, row := range rows {
+			if idx >= innerH {
+				break
+			}
+			if row.kind == rowContent {
+				for _, span := range row.controls {
+					start := max(span.x, 0)
+					end := min(span.x+span.width, cw)
+					if end <= start {
+						continue
+					}
+					regions = append(regions, controlRegion{
+						id:     span.id,
+						x:      2 + start,
+						y:      1 + idx,
+						width:  end - start,
+						height: 1,
+					})
+				}
+			}
+			idx++
+		}
+	}
+	addRows(header)
+	addRows(body)
+	for idx < innerH-footerH {
+		idx++
+	}
+	if footerH == 2 {
+		idx++
+	}
+	if footerH > 0 {
+		for _, span := range footer.controls {
+			start := max(span.x, 0)
+			end := min(span.x+span.width, cw)
+			if end <= start {
+				continue
+			}
+			regions = append(regions, controlRegion{
+				id:     span.id,
+				x:      2 + start,
+				y:      h - 2,
+				width:  end - start,
+				height: 1,
+			})
+		}
+	}
+	return regions
+}
+
 func (m Model) controlAt(x, y int) (controlID, bool) {
 	for _, region := range m.controlRegions() {
 		if x >= region.x && x < region.x+region.width && y >= region.y && y < region.y+region.height {
@@ -232,6 +342,24 @@ func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
+	if m.confirm != nil {
+		if !m.confirm.mouseArmed {
+			m.clearMouse()
+			return m, nil
+		}
+		if id, ok := m.controlAt(msg.X, msg.Y); ok {
+			m.hoveredControl = id
+			m.pressedControl = id
+			return m, nil
+		}
+		if !m.confirmPointInside(msg.X, msg.Y) {
+			m.hoveredControl = controlID{}
+			m.pressedControl = controlID{kind: controlConfirmOutside}
+			return m, nil
+		}
+		m.clearMouse()
+		return m, nil
+	}
 	id, ok := m.controlAt(msg.X, msg.Y)
 	if !ok {
 		m.clearMouse()
@@ -243,6 +371,15 @@ func (m Model) handleMousePress(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
+	if m.confirm != nil {
+		m.confirm.mouseArmed = true
+		if id, ok := m.controlAt(msg.X, msg.Y); ok {
+			m.hoveredControl = id
+		} else {
+			m.hoveredControl = controlID{}
+		}
+		return m, nil
+	}
 	id, ok := m.controlAt(msg.X, msg.Y)
 	if ok {
 		m.hoveredControl = id
@@ -255,6 +392,31 @@ func (m Model) handleMouseMotion(msg tea.MouseMotionMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleMouseRelease(msg tea.MouseReleaseMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
 		return m, nil
+	}
+	if m.confirm != nil {
+		if !m.confirm.mouseArmed {
+			m.clearMouse()
+			return m, nil
+		}
+		armed := m.pressedControl
+		m.pressedControl = controlID{}
+		if armed.kind == controlConfirmOutside {
+			m.hoveredControl = controlID{}
+			if !m.confirmPointInside(msg.X, msg.Y) {
+				m.cancelConfirmation()
+			}
+			return m, nil
+		}
+		id, ok := m.controlAt(msg.X, msg.Y)
+		if !ok {
+			m.hoveredControl = controlID{}
+			return m, nil
+		}
+		m.hoveredControl = id
+		if armed.kind == controlNone || id != armed {
+			return m, nil
+		}
+		return m.activateControl(id)
 	}
 	armed := m.pressedControl
 	m.pressedControl = controlID{}
@@ -283,6 +445,10 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 	default:
 		return m, nil
 	}
+	if m.confirm != nil {
+		m.scrollConfirmation(key)
+		return m, nil
+	}
 	m.clearMouse()
 	if m.drawer != drawerNone {
 		return m, m.handleDrawerKey(key)
@@ -301,6 +467,14 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch id.kind {
+	case controlConfirmCancel:
+		m.cancelConfirmation()
+		return m, nil
+	case controlConfirmConfirm:
+		if m.confirm == nil || !m.confirm.mouseArmed {
+			return m, nil
+		}
+		return m, m.acceptConfirmation()
 	case controlAction:
 		if m.drawer != drawerNone {
 			return m, nil
@@ -309,7 +483,7 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 			m.stopDesktop()
 			return m, nil
 		}
-		return m, m.pressAction(id.action)
+		return m, m.pressActionFrom(id.action, true)
 	case controlTargetChip:
 		m.toggleTargetDrawer()
 	case controlTargetRow:
@@ -338,6 +512,39 @@ func (m Model) activateControl(id controlID) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.handleCLIKey("enter")
+	case controlTestTab:
+		if m.page != pageTests {
+			return m, nil
+		}
+		m.selectTestsTask(id.testsTask)
+	case controlTestRow:
+		if m.page != pageTests {
+			return m, nil
+		}
+		for _, suite := range m.testsSuites(m.testState.activeTask) {
+			if suite.Key.String() == id.suite {
+				m.selectTestsSuite(suite)
+				break
+			}
+		}
+	case controlTestKey:
+		if m.page != pageTests {
+			return m, nil
+		}
+		return m, m.handleTestsKey(id.key)
 	}
 	return m, nil
+}
+
+func (m Model) confirmPointInside(x, y int) bool {
+	if m.confirm == nil {
+		return false
+	}
+	w, h := m.screenSize()
+	p := m.computeScreenPlan(w, h)
+	card := p.confirmCard
+	if card.width <= 0 || card.height <= 0 {
+		return false
+	}
+	return x >= card.x && x < card.x+card.width && y >= card.y && y < card.y+card.height
 }

@@ -1,0 +1,40 @@
+import groovy.json.JsonOutput
+import org.gradle.api.tasks.testing.Test
+
+def markerPrefix = "@@LIGHLLAUNCHPAD_TESTS@@"
+def emit = { Map payload ->
+    System.out.println(markerPrefix + JsonOutput.toJson(payload))
+    System.out.flush()
+}
+
+gradle.rootProject { root ->
+    root.tasks.register("llpDiscoverTests") {
+        doLast {
+            def count = 0
+            root.allprojects.toList().sort { it.path }.each { candidate ->
+                try {
+                    def tasks = []
+                    candidate.tasks.withType(Test).each { task ->
+                        if (!tasks.contains(task.name)) {
+                            tasks << task.name
+                        }
+                    }
+                    if (tasks.isEmpty()) {
+                        return
+                    }
+                    tasks.sort()
+                    emit([type: "module", module: candidate.path, tasks: tasks])
+                    count += 1
+                } catch (Throwable error) {
+                    def message = error.message
+                    if (message == null || message.trim().isEmpty()) {
+                        message = error.class.name
+                    }
+                    emit([type: "module", module: candidate.path, error: message])
+                    count += 1
+                }
+            }
+            emit([type: "done", modules: count])
+        }
+    }
+}

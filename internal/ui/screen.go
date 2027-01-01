@@ -24,16 +24,19 @@ type screenRow struct {
 }
 
 type framePlan struct {
-	w              int
-	h              int
-	header         []screenRow
-	footerH        int
-	footerText     string
-	footerControls []controlSpan
-	body           []screenRow
-	outputViewport int
-	envViewport    int
-	drawerViewport int
+	w                      int
+	h                      int
+	header                 []screenRow
+	footerH                int
+	footerText             string
+	footerControls         []controlSpan
+	body                   []screenRow
+	outputViewport         int
+	envViewport            int
+	drawerViewport         int
+	confirmMessageViewport int
+	confirmCard            controlRegion
+	confirmRows            []screenRow
 }
 
 func (m Model) hasOutput() bool {
@@ -87,6 +90,9 @@ func (m Model) renderDashboard(w, h int) string {
 	}
 	if len(lines) > h {
 		lines = lines[:h]
+	}
+	if len(p.confirmRows) > 0 {
+		applyConfirmOverlay(lines, p)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -143,6 +149,20 @@ func (m Model) computeScreenPlan(w, h int) framePlan {
 	}
 
 	p.body, p.outputViewport = m.planMainBody(cw, bodyH, h)
+	if m.confirm != nil {
+		rows, viewport, cardH := m.planConfirmOverlay(cw, bodyH)
+		cardW := m.confirmCardWidth(cw)
+		if len(rows) > 0 {
+			p.confirmRows = rows
+			p.confirmMessageViewport = viewport
+			p.confirmCard = controlRegion{
+				x:      2 + max((cw-cardW)/2, 0),
+				y:      1 + len(p.header) + max((bodyH-cardH)/2, 0),
+				width:  cardW,
+				height: cardH,
+			}
+		}
+	}
 	return p
 }
 
@@ -160,17 +180,35 @@ func (m Model) planFullscreenBody(cw, bodyH int) ([]screenRow, int) {
 	return rows, viewport
 }
 
-func (m Model) mainContentHeight(cw, bodyH, h int) int {
-	actionsShown := min(len(m.actionRows(cw, h)), bodyH)
-	if actionsShown >= bodyH {
-		return actionsShown
+func (m Model) mainActionRows(cw, bodyH, h int, ready []styledText) []screenRow {
+	reserve := min(len(ready), 3)
+	if m.hasOutput() {
+		reserve += 2
 	}
-	remaining := bodyH - actionsShown
-	ready := m.readinessRows(cw)
-	readyH := min(len(ready), remaining)
-	if m.hasOutput() && remaining-readyH < 2 && remaining >= 3 {
+	actionBudget := bodyH - reserve
+	if actionBudget < 1 {
+		actionBudget = 1
+	}
+	return m.actionRowsFor(cw, h, actionBudget)
+}
+
+func (m Model) mainReadyHeight(remaining, readyLen int, hasOut bool) int {
+	if remaining <= 0 {
+		return 0
+	}
+	readyH := min(readyLen, remaining)
+	if hasOut && remaining-readyH < 2 && remaining >= 3 {
 		readyH = min(1, remaining)
 	}
+	return readyH
+}
+
+func (m Model) mainContentHeight(cw, bodyH, h int) int {
+	ready := m.readinessRows(cw)
+	actions := m.mainActionRows(cw, bodyH, h, ready)
+	actionsShown := min(len(actions), bodyH)
+	remaining := bodyH - actionsShown
+	readyH := m.mainReadyHeight(remaining, len(ready), m.hasOutput())
 	return actionsShown + readyH
 }
 
@@ -195,23 +233,7 @@ func (m Model) planSelectionDrawerBody(cw, bodyH, h int) ([]screenRow, int, int)
 	}
 	outBlock := 0
 	if hasOut {
-		reserve := 2
-		if bodyH >= 6 {
-			reserve = 3
-		}
-		if m.outputMode == outputExpanded && bodyH >= 8 {
-			reserve = max(3, bodyH/2)
-		}
-		maxDrawer := bodyH - reserve
-		if maxDrawer < 2 {
-			maxDrawer = min(bodyH, 2)
-		}
-		if maxDrawer < 1 {
-			maxDrawer = 1
-		}
-		if drawerBlock > maxDrawer {
-			drawerBlock = maxDrawer
-		}
+		drawerBlock = min(drawerBlock, bodyH)
 		if drawerBlock < 1 {
 			drawerBlock = 1
 		}
@@ -327,7 +349,8 @@ func (m Model) planEnvBody(cw, bodyH, h int) ([]screenRow, int, int) {
 	if bodyH <= 0 {
 		return rows, 0, 0
 	}
-	actions := m.actionRows(cw, h)
+	ready := m.readinessRows(cw)
+	actions := m.mainActionRows(cw, bodyH, h, ready)
 	actionsShown := min(len(actions), bodyH)
 	for i := 0; i < actionsShown; i++ {
 		row := actions[i]
@@ -420,7 +443,16 @@ func (m Model) planMainBody(cw, bodyH, h int) ([]screenRow, int) {
 	if bodyH <= 0 {
 		return rows, 0
 	}
-	actions := m.actionRows(cw, h)
+	ready := m.readinessRows(cw)
+	reserve := min(len(ready), 3)
+	if m.hasOutput() {
+		reserve += 2
+	}
+	actionBudget := bodyH - reserve
+	if actionBudget < 1 {
+		actionBudget = 1
+	}
+	actions := m.actionRowsFor(cw, h, actionBudget)
 	actionsShown := min(len(actions), bodyH)
 	for i := 0; i < actionsShown; i++ {
 		rows = append(rows, actions[i])
@@ -429,15 +461,11 @@ func (m Model) planMainBody(cw, bodyH, h int) ([]screenRow, int) {
 	if remaining <= 0 {
 		return rows, 0
 	}
-	ready := m.readinessRows(cw)
 	hasOut := m.hasOutput()
 	readyH := 0
 	outBlock := 0
 	if hasOut {
-		readyH = min(len(ready), remaining)
-		if remaining-readyH < 2 && remaining >= 3 {
-			readyH = min(1, remaining)
-		}
+		readyH = m.mainReadyHeight(remaining, len(ready), true)
 		outAvail := remaining - readyH
 		if outAvail >= 2 {
 			if m.outputMode == outputExpanded {
@@ -447,7 +475,7 @@ func (m Model) planMainBody(cw, bodyH, h int) ([]screenRow, int) {
 			}
 		}
 	} else {
-		readyH = min(len(ready), remaining)
+		readyH = m.mainReadyHeight(remaining, len(ready), false)
 	}
 	for i := 0; i < readyH; i++ {
 		rows = append(rows, screenRow{kind: rowContent, text: styleText(ready[i])})

@@ -36,6 +36,10 @@ func actionKey(a actionKind) string {
 		return "d"
 	case actionCLITools:
 		return "c"
+	case actionTests:
+		return "T"
+	case actionStopDaemon:
+		return "g"
 	}
 	return ""
 }
@@ -46,20 +50,26 @@ func (m Model) actionKinds() []actionKind {
 	}
 	if !m.projectModel.TargetValid(m.selection) {
 		kinds := []actionKind{actionSync}
+		if m.showTestsTile() {
+			kinds = append(kinds, actionTests)
+		}
 		if m.showCLIToolsTile() {
 			kinds = append(kinds, actionCLITools)
 		}
-		return kinds
+		return append(kinds, actionStopDaemon)
 	}
 	runAction := actionRun
 	if m.selection.Platform == project.PlatformDesktop && m.desktopRunning() {
 		runAction = actionStop
 	}
-	kinds := []actionKind{actionSync, actionBuild, runAction, actionRefresh}
+	kinds := []actionKind{actionSync, actionBuild, runAction}
+	if m.showTestsTile() {
+		kinds = append(kinds, actionTests)
+	}
 	if m.showCLIToolsTile() {
 		kinds = append(kinds, actionCLITools)
 	}
-	return kinds
+	return append(kinds, actionRefresh, actionStopDaemon)
 }
 
 func (m *Model) freezeActions() {
@@ -93,6 +103,10 @@ func (m Model) actionState(a actionKind) (actionStatus, string) {
 		}
 	case actionStop:
 		return actionRunning, actionStopRunningSummary
+	case actionTests:
+		return testsActionStatus(m.testState.lastStatus), ""
+	case actionStopDaemon:
+		return m.daemonStatus, ""
 	}
 	return actionIdle, ""
 }
@@ -129,221 +143,6 @@ func (m Model) actionSpecs() []actionSpec {
 		specs = append(specs, spec)
 	}
 	return specs
-}
-
-func (m Model) actionLines(cw, h int) []string {
-	rows := m.actionRows(cw, h)
-	lines := make([]string, len(rows))
-	for i, row := range rows {
-		lines[i] = row.text
-	}
-	return lines
-}
-
-func (m Model) actionRows(cw, h int) []screenRow {
-	if h >= 16 && cw >= 72 {
-		return m.actionTileRows(cw)
-	}
-	return m.actionCompactRows(cw)
-}
-
-func (m Model) actionTileRows(cw int) []screenRow {
-	specs := m.actionSpecs()
-	if len(specs) == 1 {
-		return m.singleTileRows(specs[0], actionControlID(specs[0].action), cw)
-	}
-	if len(specs) != 4 && len(specs) != 5 {
-		return m.actionCompactRows(cw)
-	}
-	secondary := len(specs) - 3
-	secW := 23
-	if cw < 76 || secondary > 1 {
-		secW = 19
-	}
-	primaryW := (cw - 2 - (len(specs)-1)*2 - secondary*secW) / 3
-	if len(specs) == 5 && primaryW < 16 {
-		secW4 := 23
-		if cw < 76 {
-			secW4 = 19
-		}
-		primaryW4 := (cw - 2 - 3*2 - secW4) / 3
-		leftover := cw - 2 - 3*2 - secW4 - 3*primaryW4
-		if leftover > 0 {
-			secW4 += leftover
-		}
-		rows := m.tileGrid(specs[:4], primaryW4, primaryW4, primaryW4, secW4)
-		spec := specs[4]
-		button := renderCompactButton(spec)
-		indent := "  "
-		rows = append(rows, screenRow{
-			kind: rowContent,
-			text: indent + button,
-			controls: []controlSpan{{
-				id:    actionControlID(spec.action),
-				x:     ansi.StringWidth(indent),
-				width: ansi.StringWidth(button),
-			}},
-		})
-		return rows
-	}
-	if primaryW < 16 {
-		return m.actionCompactRows(cw)
-	}
-	leftover := cw - 2 - (len(specs)-1)*2 - secondary*secW - 3*primaryW
-	if leftover > 0 {
-		secW += leftover / secondary
-	}
-	widths := []int{primaryW, primaryW, primaryW}
-	for i := 0; i < secondary; i++ {
-		widths = append(widths, secW)
-	}
-	return m.tileGrid(specs, widths...)
-}
-
-func (m Model) singleTileRows(spec actionSpec, id controlID, cw int) []screenRow {
-	indent := "  "
-	tw := min(26, cw-2)
-	if tw < 10 {
-		indent = ""
-		tw = max(cw, 8)
-	}
-	indentW := ansi.StringWidth(indent)
-	tile := m.renderTile(spec, tw)
-	rows := make([]screenRow, len(tile))
-	for i := range tile {
-		rows[i] = screenRow{
-			kind:     rowContent,
-			text:     indent + tile[i],
-			controls: []controlSpan{{id: id, x: indentW, width: tw}},
-		}
-	}
-	return rows
-}
-
-func (m Model) tileGrid(specs []actionSpec, widths ...int) []screenRow {
-	indent := "  "
-	gap := "  "
-	gapW := 2
-	tiles := make([][]string, len(specs))
-	height := 0
-	for i, spec := range specs {
-		tiles[i] = m.renderTile(spec, widths[i])
-		if len(tiles[i]) > height {
-			height = len(tiles[i])
-		}
-	}
-	indentW := ansi.StringWidth(indent)
-	rows := make([]screenRow, height)
-	for row := 0; row < height; row++ {
-		line := indent
-		x := indentW
-		controls := []controlSpan{}
-		for i := range tiles {
-			if i > 0 {
-				line += Fill.Render(gap)
-				x += gapW
-			}
-			content := ""
-			if row < len(tiles[i]) {
-				content = tiles[i][row]
-				controls = append(controls, controlSpan{
-					id:    actionControlID(specs[i].action),
-					x:     x,
-					width: widths[i],
-				})
-			}
-			line += fitLine(content, widths[i])
-			x += widths[i]
-		}
-		rows[row] = screenRow{kind: rowContent, text: line, controls: controls}
-	}
-	return rows
-}
-
-func (m Model) renderTile(spec actionSpec, width int) []string {
-	if width < 8 {
-		return []string{renderCompactButton(spec)}
-	}
-	innerW := width - 2
-	borderStyle := TileBorderPrimary
-	baseStyle := TileBase
-	keyStyle := TileKeyPrimary
-	labelStyle := TileLabel
-	subtitleStyle := TileSubtitle
-	statusStyle := TileStatusBlue
-
-	switch {
-	case spec.disabled:
-		borderStyle = TileBorderDisabled
-		keyStyle = TileKeyDisabled
-		labelStyle = TileLabelDisabled
-		subtitleStyle = TileSubtitleDisabled
-		statusStyle = TileStatusDisabled
-	case spec.status == actionRunning:
-		borderStyle = TileBorderRunning
-		baseStyle = TileRunning
-		keyStyle = TileRunningKey
-		labelStyle = TileRunning
-		subtitleStyle = TileSubtitleRunning
-		statusStyle = TileRunningStatus
-	case spec.status == actionSuccess:
-		borderStyle = TileBorderSuccess
-		keyStyle = TileKeySuccess
-		labelStyle = TileLabel
-		statusStyle = TileStatusGreen
-	case spec.status == actionFailure:
-		borderStyle = TileBorderFail
-		keyStyle = TileKeyFail
-		labelStyle = TileLabel
-		statusStyle = TileStatusRed
-	case spec.status == actionCanceled:
-		borderStyle = TileBorderCancel
-		keyStyle = TileKeyCancel
-		labelStyle = TileLabel
-		statusStyle = TileStatusOrange
-	case spec.action == actionRefresh || spec.action == actionCLITools:
-		borderStyle = TileBorderSecondary
-		keyStyle = TileKeySecondary
-		labelStyle = TileLabelSecondary
-		statusStyle = TileStatusMuted
-	}
-	status, tone := m.actionStatusLine(spec)
-	if spec.status != actionRunning && !spec.disabled {
-		statusStyle = tileStatusStyle(tone)
-	}
-	if (spec.action == actionRefresh || spec.action == actionCLITools) && spec.status == actionIdle && !spec.disabled {
-		statusStyle = TileStatusMuted
-	}
-	switch spec.visual {
-	case controlHovered:
-		borderStyle = TileBorderHover
-		keyStyle = TileKeyHover
-		labelStyle = TileLabelHover
-		subtitleStyle = TileSubtitleHover
-		statusStyle = TileStatusHover
-	case controlPressed:
-		borderStyle = TileBorderPressed
-		keyStyle = TileKeyPressed
-		labelStyle = TileLabelPressed
-		subtitleStyle = TileSubtitlePressed
-		statusStyle = TileStatusPressed
-	}
-
-	keycap := tileKeycap(spec.key)
-	label := strings.ToUpper(spec.label)
-	row1 := " " + keyStyle.Render(keycap) + " " + labelStyle.Render(label)
-	row2 := " " + subtitleStyle.Render(spec.subtitle)
-	row3 := " " + statusStyle.Render(status)
-	borderTop := borderStyle.Render("╭" + strings.Repeat("─", innerW) + "╮")
-	borderBottom := borderStyle.Render("╰" + strings.Repeat("─", innerW) + "╯")
-	borderSide := borderStyle.Render("│")
-	return []string{
-		borderTop,
-		borderSide + fillTile(row1, innerW, baseStyle) + borderSide,
-		borderSide + fillTile(row2, innerW, baseStyle) + borderSide,
-		borderSide + fillTile(row3, innerW, baseStyle) + borderSide,
-		borderBottom,
-	}
 }
 
 func tileKeycap(key string) string {
@@ -393,6 +192,10 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 			return tileStatusLaunched, textOK
 		case actionRefresh:
 			return tileStatusRefreshed, textOK
+		case actionTests:
+			return tileStatusTestsPassed, textOK
+		case actionStopDaemon:
+			return tileStatusDone, textOK
 		}
 		return tileStatusDone, textOK
 	case actionFailure:
@@ -414,6 +217,10 @@ func (m Model) actionStatusLine(spec actionSpec) (string, textKind) {
 		return tileStatusNotRefreshed, textMuted
 	case actionCLITools:
 		return m.cliTileStatus()
+	case actionTests:
+		return tileStatusTestsNotRun, textMuted
+	case actionStopDaemon:
+		return tileStatusDaemonIdle, textMuted
 	}
 	return tileStatusReady, textAccent
 }
@@ -464,59 +271,21 @@ func fillTile(text string, width int, base lipgloss.Style) string {
 	return text + base.Render(strings.Repeat(" ", gap))
 }
 
-func (m Model) actionCompactRows(cw int) []screenRow {
-	specs := m.actionSpecs()
-	indent := "  "
-	gap := "  "
-	if cw < 46 {
-		indent = ""
-	}
-	indentW := ansi.StringWidth(indent)
-	gapW := ansi.StringWidth(gap)
-	rows := []screenRow{}
-	controls := []controlSpan{}
-	cur := indent
-	curW := indentW
-	has := false
-	flush := func() {
-		rows = append(rows, screenRow{kind: rowContent, text: cur, controls: controls})
-		cur = indent
-		curW = indentW
-		has = false
-		controls = nil
-	}
-	for _, spec := range specs {
-		btn := renderCompactButton(spec)
-		bw := ansi.StringWidth(btn)
-		if has && curW+gapW+bw > cw {
-			flush()
-		}
-		if has {
-			cur += Fill.Render(gap)
-			curW += gapW
-		}
-		controls = append(controls, controlSpan{
-			id:    actionControlID(spec.action),
-			x:     curW,
-			width: bw,
-		})
-		cur += btn
-		curW += bw
-		has = true
-	}
-	if has {
-		flush()
-	}
-	if len(rows) == 0 {
-		rows = append(rows, screenRow{kind: rowContent})
-	}
-	return rows
+func renderCompactButton(spec actionSpec) string {
+	return renderCompactButtonForGroup(spec, actionGroupOf(spec.action), 0)
 }
 
-func renderCompactButton(spec actionSpec) string {
+func compactStyles(spec actionSpec, group actionGroupKind) (lipgloss.Style, lipgloss.Style) {
 	keyStyle := CompactKeyPrimary
 	btnStyle := CompactBtnPrimary
-	label := compactButtonLabel(spec)
+	switch group {
+	case groupProject:
+		keyStyle = CompactKeyProject
+		btnStyle = CompactBtnProject
+	case groupMaintenance:
+		keyStyle = CompactKeyMaintenance
+		btnStyle = CompactBtnMaintenance
+	}
 	switch {
 	case spec.disabled:
 		keyStyle = CompactKeyDisabled
@@ -536,9 +305,6 @@ func renderCompactButton(spec actionSpec) string {
 	case spec.status == actionCanceled:
 		keyStyle = CompactKeyCancel
 		btnStyle = CompactBtnCancel
-	case spec.action == actionRefresh || spec.action == actionCLITools:
-		keyStyle = CompactKeySecondary
-		btnStyle = CompactBtnSecondary
 	}
 	if spec.visual == controlHovered {
 		keyStyle = CompactKeyHover
@@ -548,10 +314,43 @@ func renderCompactButton(spec actionSpec) string {
 		keyStyle = CompactKeyPressed
 		btnStyle = CompactBtnPressed
 	}
-	return keyStyle.Render(tileKeycap(spec.key)) + btnStyle.Render(" "+label+" ")
+	return keyStyle, btnStyle
 }
 
-func compactButtonLabel(spec actionSpec) string {
+func renderCompactButtonForGroup(spec actionSpec, group actionGroupKind, maxWidth int) string {
+	keycap := tileKeycap(spec.key)
+	base := compactButtonBase(spec)
+	suffix := compactButtonSuffix(spec)
+	btnText := " " + base + suffix + " "
+	if maxWidth > 0 {
+		btnW := maxWidth - ansi.StringWidth(keycap)
+		if btnW < 1 {
+			btnW = 1
+		}
+		if ansi.StringWidth(btnText) > btnW {
+			labelW := btnW - 2 - ansi.StringWidth(suffix)
+			if suffix == "…" {
+				labelW = btnW - 2
+			}
+			if labelW < 1 {
+				labelW = 1
+			}
+			base = ansi.Truncate(base, labelW, "…")
+			suffixText := suffix
+			if suffix == "…" {
+				suffixText = ""
+			}
+			btnText = " " + base + suffixText + " "
+			if ansi.StringWidth(btnText) > maxWidth-ansi.StringWidth(keycap) {
+				btnText = base + suffixText
+			}
+		}
+	}
+	keyStyle, btnStyle := compactStyles(spec, group)
+	return keyStyle.Render(keycap) + btnStyle.Render(btnText)
+}
+
+func compactButtonBase(spec actionSpec) string {
 	base := strings.ToUpper(spec.label)
 	switch spec.action {
 	case actionRefresh:
@@ -560,19 +359,29 @@ func compactButtonLabel(spec actionSpec) string {
 		base = compactRunLabel
 	case actionStop:
 		return compactStopLabel
+	case actionStopDaemon:
+		base = actionStopDaemonShort
 	}
-	if spec.disabled {
-		return base
+	return base
+}
+
+func compactButtonSuffix(spec actionSpec) string {
+	if spec.disabled || spec.action == actionStop {
+		return ""
 	}
 	switch spec.status {
 	case actionRunning:
-		return base + "…"
+		return "…"
 	case actionSuccess:
-		return base + " ✓"
+		return " ✓"
 	case actionFailure:
-		return base + " ✗"
+		return " ✗"
 	case actionCanceled:
-		return base + " ■"
+		return " ■"
 	}
-	return base
+	return ""
+}
+
+func compactButtonLabel(spec actionSpec) string {
+	return compactButtonBase(spec) + compactButtonSuffix(spec)
 }

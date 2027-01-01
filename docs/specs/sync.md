@@ -62,12 +62,16 @@ deferred work lives in [backlog.md](backlog.md).
   session is shown as `Sync needed`.
 - Sync is not a hard gate for Build and Run: those actions may resolve
   dependencies themselves later.
-- Refresh dependencies (`d`) runs the same pipeline for the selected target
-  with Gradle `--refresh-dependencies`, so changing and dynamic dependency
-  versions are re-resolved instead of served from Gradle's cache. It uses the
-  same preconditions, phases, output and cancellation as Sync; success is shown
-  as `Dependencies refreshed · <duration>` in its own result, separate from
-  Sync's. Other targets keep their session state.
+- Refresh dependencies (`d`) asks for confirmation in an in-frame dialog that
+  names the selected target and all risks (network access, duration, dynamic
+  and changing versions, unchanged project files, partial cache refresh on
+  cancel) before it starts
+  ([maintenance.md](maintenance.md)). Confirming runs the same pipeline for the
+  selected target with Gradle `--refresh-dependencies`, so changing and dynamic
+  dependency versions are re-resolved instead of served from Gradle's cache. It
+  uses the same preconditions, phases, output and cancellation as Sync; success
+  is shown as `Dependencies refreshed · <duration>` in its own result, separate
+  from Sync's. Other targets keep their session state.
 - Successful and failed Sync or Refresh play the corresponding completion
   sound; cancellation is silent. See [common.md](common.md).
 

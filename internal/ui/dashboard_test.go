@@ -145,7 +145,7 @@ func TestHeaderReservesMetaRowBeforeTarget(t *testing.T) {
 		if !strings.Contains(after[tt.meta], ":app · Debug") {
 			t.Fatalf("height %d: target chip should use the reserved row: %q", tt.height, after[tt.meta])
 		}
-		if !strings.Contains(after[tt.meta+1], "╭") {
+		if !strings.Contains(after[tt.meta+1], "╭") && !strings.Contains(after[tt.meta+1], "TARGET") {
 			t.Fatalf("height %d: actions shifted after selecting a target: %q", tt.height, after[tt.meta+1])
 		}
 	}
@@ -219,47 +219,49 @@ func TestShortTerminalKeepsBlockerVisible(t *testing.T) {
 	}
 }
 
-func TestActionBarTilesAndCompactButtons(t *testing.T) {
+func TestActionGroupsRenderAndCompress(t *testing.T) {
 	m := richModel()
-	tiles := styledLinesContent(m.actionLines(96, 24))
+	full := styledLinesContent(m.actionLines(96, 30))
 	for _, want := range []string{
+		"TARGET", "PROJECT", "MAINTENANCE",
 		"[S] SYNC", "resolve deps",
 		"[B] BUILD", "assemble app",
 		"[R] RUN", "launch app",
 		"[D] REFRESH", "re-resolve deps",
-		"○ not refreshed",
+		"[G] STOP DAEMON", "stop gradle daemons",
+		"○ not refreshed", "○ idle",
 	} {
-		if !strings.Contains(tiles, want) {
-			t.Errorf("wide action tiles missing %q:\\n%s", want, tiles)
+		if !strings.Contains(full, want) {
+			t.Errorf("full group layout missing %q:\n%s", want, full)
 		}
 	}
-	if strings.Count(tiles, "╭") < 4 {
-		t.Errorf("wide screen should render four action tiles:\\n%s", tiles)
+	if strings.Count(full, "╭") < 3 {
+		t.Errorf("full layout should frame each group:\n%s", full)
 	}
 
 	compact := styledLinesContent(m.actionLines(56, 14))
-	for _, want := range []string{"[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS"} {
+	for _, want := range []string{"TARGET", "PROJECT", "MAINTENANCE", "[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS", "[G] STOP DAEMON"} {
 		if !strings.Contains(compact, want) {
-			t.Errorf("compact buttons missing %q:\\n%s", want, compact)
+			t.Errorf("compact group layout missing %q:\n%s", want, compact)
 		}
 	}
 
 	narrow := m.actionLines(26, 24)
-	if len(narrow) < 2 {
-		t.Fatalf("narrow action buttons should wrap: %q", styledLinesContent(narrow))
+	if len(narrow) < 3 {
+		t.Fatalf("narrow groups should stack their buttons: %q", styledLinesContent(narrow))
 	}
 	for _, line := range narrow {
 		if lipgloss.Width(line) > 26 {
 			t.Errorf("narrow action line exceeds width: %q", plain(line))
 		}
-	}
-	if !strings.HasPrefix(plain(narrow[0]), "[S]") || strings.HasPrefix(plain(narrow[0]), "   ") {
-		t.Errorf("action indent should be removed below 46 columns: %q", plain(narrow[0]))
+		if strings.HasPrefix(plain(line), "  ") {
+			t.Errorf("action indent should be removed below 46 columns: %q", plain(line))
+		}
 	}
 	joined := styledLinesContent(narrow)
-	for _, want := range []string{"[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS"} {
+	for _, want := range []string{"TARGET", "PROJECT", "MAINTENANCE", "[S] SYNC", "[B] BUILD", "[R] RUN", "[D] REFRESH DEPS"} {
 		if !strings.Contains(joined, want) {
-			t.Errorf("wrapped compact buttons missing %q:\\n%s", want, joined)
+			t.Errorf("narrow groups missing %q:\n%s", want, joined)
 		}
 	}
 }
@@ -282,9 +284,9 @@ func TestTileHoverHighlightsEveryRow(t *testing.T) {
 
 func TestActionTileSubtitlesFitAtEveryWideSize(t *testing.T) {
 	m := richModel()
-	for _, cw := range []int{72, 75, 76, 80, 86, 90, 96, 120} {
-		lines := styledLinesContent(m.actionLines(cw, 24))
-		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps", "[C] CLI TOOLS"} {
+	for _, cw := range []int{80, 86, 90, 96, 120} {
+		lines := styledLinesContent(m.actionLines(cw, 30))
+		for _, want := range []string{"resolve deps", "assemble app", "launch app", "re-resolve deps", "stop gradle daemons", "[C] CLI TOOLS"} {
 			if !strings.Contains(lines, want) {
 				t.Errorf("cw=%d action tiles missing %q:\n%s", cw, want, lines)
 			}
@@ -325,7 +327,7 @@ func TestActionSetFrozenWhileTaskRuns(t *testing.T) {
 	m.syncRun = &sync.Run{}
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventModel, Model: sampleModel()}, ok: true})
 	m = next.(Model)
-	if kinds := m.actionKinds(); len(kinds) != 1 || kinds[0] != actionSync {
+	if kinds := m.actionKinds(); len(kinds) != 2 || kinds[0] != actionSync || kinds[1] != actionStopDaemon {
 		t.Fatalf("action set changed during task: %v", kinds)
 	}
 	text := plain(renderDashboard(m, 120, 40))
@@ -355,8 +357,8 @@ func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
 	m = next.(Model)
 	m.buildRun = nil
 	specs := m.actionSpecs()
-	if len(specs) != 5 {
-		t.Fatalf("action specs = %d, want 5", len(specs))
+	if len(specs) != 6 {
+		t.Fatalf("action specs = %d, want 6", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.action == actionBuild {
@@ -370,7 +372,7 @@ func TestNonActiveActionsDisabledWhileRunning(t *testing.T) {
 		}
 	}
 	text := plain(renderDashboard(m, 100, 24))
-	if !strings.Contains(text, "running…") || strings.Count(text, "locked") < 4 {
+	if !strings.Contains(text, "running…") || strings.Count(text, "locked") < 2 {
 		t.Errorf("running screen should show active task and locked actions:\\n%s", text)
 	}
 }
@@ -457,7 +459,7 @@ func TestOutputRegions(t *testing.T) {
 	content = renderDashboard(m, 80, 24)
 	assertScreenSize(t, content, 80, 24)
 	expanded := plain(content)
-	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 05") || !strings.Contains(expanded, "▲") {
+	if !strings.Contains(expanded, "line 12") || !strings.Contains(expanded, "line 06") || !strings.Contains(expanded, "▲") {
 		t.Errorf("expanded output should scroll to the tail with an overflow marker:\\n%s", expanded)
 	}
 	if !strings.Contains(expanded, "Output [l] full-screen [↑↓] scroll") {
@@ -573,7 +575,7 @@ func outputDividerRow(content string) int {
 
 func TestSelectionDrawersScroll(t *testing.T) {
 	var modules []project.Module
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 20; i++ {
 		name := fmt.Sprintf("mod%02d", i)
 		modules = append(modules, project.NewModule(":"+name, name, project.KindAndroidApp, project.Variant{Name: "debug"}))
 	}
@@ -595,8 +597,8 @@ func TestSelectionDrawersScroll(t *testing.T) {
 	if strings.Contains(start, "mod09") {
 		t.Fatalf("last target should be hidden before scrolling:\\n%s", start)
 	}
-	tall := plain(renderDashboard(m, 100, 36))
-	if !strings.Contains(tall, "mod04") || strings.Contains(tall, "mod05") || !strings.Contains(tall, "▼ 5") {
+	tall := plain(renderDashboard(m, 100, 33))
+	if !strings.Contains(tall, "mod14") || strings.Contains(tall, "mod15") || !strings.Contains(tall, "▼ 5") {
 		t.Fatalf("tall target drawer should match the action block with overflow marker:\\n%s", tall)
 	}
 	next, _ = m.Update(specialKey(tea.KeyEnd))
@@ -604,7 +606,7 @@ func TestSelectionDrawersScroll(t *testing.T) {
 	content = renderDashboard(m, 50, 16)
 	assertScreenSize(t, content, 50, 16)
 	end := plain(content)
-	if !strings.Contains(end, "mod09") || !strings.Contains(end, "▲") {
+	if !strings.Contains(end, "mod19") || !strings.Contains(end, "▲") {
 		t.Fatalf("end should reveal the last target and top marker:\\n%s", end)
 	}
 
@@ -706,8 +708,8 @@ func TestFooterHeightsAndPriority(t *testing.T) {
 	if strings.Contains(mid, "R device") {
 		t.Errorf("medium footer should drop R device: %q", mid)
 	}
-	wide := plain(m.renderHints(m.footerHints(), 120))
-	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "q quit", "M sound on"} {
+	wide := plain(m.renderHints(m.footerHints(), 140))
+	for _, want := range []string{"s sync", "b build", "r run", "t target", "R device", "e env", "g daemon", "q quit", "M sound on"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("wide footer missing %q: %q", want, wide)
 		}

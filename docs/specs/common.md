@@ -14,7 +14,9 @@ environment handling. Feature specs build on this document.
 
 - **Actions first.** The single-frame screen keeps only actions permanently
   visible; readiness, selection, environment details and Output appear when
-  they are needed. There are no modal dialogs.
+  they are needed. There are no general-purpose modal dialogs; only heavy or
+  far-reaching maintenance actions open an in-frame confirmation dialog
+  ([maintenance.md](maintenance.md)).
 - **No dead keys.** An unavailable action still explains why it cannot run and how
   to fix it.
 - **Never mutate the user's project implicitly.** Do not create `local.properties`,
@@ -51,18 +53,20 @@ Output region and footer:
 │                            ▐● ●▌  v0.3.2                                     │
 │                            ▀▀▀▀▀  ~/projects/app                             │
 │                         ↑ v0.4.0  :app · Debug ▾ [T]                         │
-│   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮  ╭─────────────────────╮ │
-│   │ [S] SYNC    │  │ [B] BUILD   │  │ [R] RUN     │  │ [D] REFRESH         │ │
-│   │ resolve deps│  │ assemble app│  │ launch app  │  │ re-resolve deps     │ │
-│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │  │ ○ not refreshed     │ │
-│   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯  ╰─────────────────────╯ │
+│   ╭─────────────╮  ╭─────────────╮  ╭─────────────╮                          │
+│   │ [S] SYNC    │  │ [B] BUILD   │  │ [R] RUN     │                          │
+│   │ resolve deps│  │ assemble app│  │ launch app  │                          │
+│   │ ✓ synced    │  │ ✓ built 12s │  │ ● Pixel 8   │                          │
+│   ╰─────────────╯  ╰─────────────╯  ╰─────────────╯                          │
+│   [T] TESTS ✓ passed   [C] CLI TOOLS ✓ found                                 │
+│   [D] REFRESH DEPS ○ not refreshed   [G] STOP DAEMON                         │
 │   ● SYNC synced   ● BUILD 12s   ● RUN Pixel 8                                │
 │                                                                              │
 ├─ Output ─────────────────────────────────────────────────────────────────────┤
 │   $ ./gradlew :app:assembleDebug                                             │
 │   BUILD SUCCESSFUL in 12s                                                    │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│   s sync   t target   R device   e env   u copy update   l log   q quit      │
+│   s sync   t target   R device   e env   g daemon   l log   q quit           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -86,40 +90,60 @@ Output region and footer:
     as width shrinks. The compact header is hidden when fewer than four body
     rows would remain, and a multi-row header is hidden when fewer than two
     body rows would remain.
-- **Actions** — only actions are permanently visible. Before a launchable
-  target is discovered only Sync is shown. After discovery the deck holds Sync,
-  Build and Run as primary tiles plus Refresh dependencies as a visible
-  secondary tile. After the first Sync, projects with at least one Android
-  module also show a secondary `CLI tools` tile (`c`) regardless of the
-  selected target; desktop-only projects and projects before Sync hide it. For
-  a running desktop app the Run slot becomes `Stop app` with `esc`; Sync and
-  Build stay available.
-  - Wide and tall terminals (height at least 16, content width at least 72)
-    render five-row tiles: border, bracketed single-letter keycap (`[S]`) and
-    uppercase label, a muted
+- **Actions** — only actions are permanently visible. The deck is split into
+  three fixed groups that also express priority: Target (Sync, Build and the
+  Run slot), Project (Tests and CLI tools) and Maintenance (Refresh
+  dependencies and Stop daemon, `g`). Group order and layout rules live in
+  [maintenance.md](maintenance.md).
+  - Before a launchable target is discovered the Target group shows only Sync
+    and the Maintenance group shows only Stop daemon. After discovery the
+    Target group holds Sync, Build and Run as primary actions and Maintenance
+    gains Refresh dependencies. After the first successful Sync, the Project
+    group shows `Tests` (`T`) for every project and `CLI tools` (`c`) for
+    projects with Android modules, regardless of the selected target;
+    desktop-only projects hide CLI tools and both stay hidden before Sync. For
+    a running desktop app the Run slot becomes `Stop app` with `esc`; Sync and
+    Build stay available.
+  - Wide terminals show the three groups as three rows. With at least 80
+    content columns and 30 rows all groups use five-line tiles: border,
+    bracketed single-letter keycap (`[S]`) and uppercase label, a muted
     one-line description of what the action does, status line, border. The
     description is static per action and fits the narrowest tile without
     truncation: Sync shows `discover & resolve` before discovery and
     `resolve deps` after, Build `assemble app`, Run `launch app`, Stop app
-    `close app`, Refresh `re-resolve deps`. Sync, Build and Run use the blue
-    primary border; Refresh is muted. Running fills the tile orange, including
-    the description; success colors border and status green, failure red and
-    cancellation orange. Disabled tiles are dimmed and show `blocked`
+    `close app`, Refresh `re-resolve deps`, Stop daemon `stop gradle daemons`,
+    Tests `run project tests`. Target actions use the blue primary border;
+    Project and Maintenance actions are muted. Running fills the tile orange,
+    including the description; success colors border and status green, failure
+    red and cancellation orange. Disabled tiles are dimmed and show `blocked`
     (`locked` while a task runs).
-  - Narrow or short terminals use filled one-line buttons (`[S] SYNC`, `[B] BUILD`,
-    `[R] RUN`, `[D] REFRESH DEPS`, `ESC STOP APP`) that wrap across lines and
-    carry no description line. Single-letter keycaps are bracketed so the key
-    does not read as the first letter of the label; multi-letter keys such as
-    `ESC` stay bare. Below 46 content columns the action indent is removed.
+  - When the terminal is wide but not tall enough for three tile rows, or too
+    narrow for tiles, Project and Maintenance collapse to filled one-line
+    buttons (`[T] TESTS`, `[C] CLI TOOLS`, `[D] REFRESH DEPS`,
+    `[G] STOP DAEMON`) while the Target row keeps tiles; smaller terminals use
+    compact buttons for every group, including `[S] SYNC`, `[B] BUILD`,
+    `[R] RUN`, `ESC STOP APP`. Compact buttons carry no description line.
+    Each group stays a separate row; a group whose buttons do not fit on one
+    line stacks them in a left-aligned column. Single-letter keycaps are
+    bracketed so the key does not read as the first letter of the label;
+    multi-letter keys such as `ESC` stay bare. Below 46 content columns the
+    action indent is removed. When height is tight the Maintenance row drops
+    first, then Project, then trailing actions; hidden actions keep their keys
+    and blockers.
   - Tile and button statuses: Sync shows `● discover` before discovery,
     `! needs sync`, `running…`, `✓ synced`, `✗ failed` or `■ cancelled`; Build
     shows `○ not built`, `✓ built`, `✗ failed` or `■ cancelled`; Run shows the
     ready device name, `! choose device`, `! no ready device`, `✗ no device`,
     `● ready` for a desktop target, `running…`, `✓ launched` or `✓ exited`;
     Stop app shows `● running`; Refresh shows `○ not refreshed`, `running…`,
-    `✓ refreshed`, `✗ failed` or `■ cancelled`.
+    `✓ refreshed`, `✗ failed` or `■ cancelled`; Stop daemon shows `○ idle`,
+    `running…`, `✓ done`, `✗ failed` or `■ cancelled`; Tests shows `○ not run`,
+    `running…`, `✓ passed`, `✗ failed` or `■ cancelled` for the last run
+    across test tasks.
   - Once a task starts, the action set is frozen until the task finishes; the
     active action shows running and the other actions are locked.
+  - Refresh dependencies and Stop daemon open a confirmation dialog with their
+    full risks before starting ([maintenance.md](maintenance.md)).
 - **Readiness** — a compact telemetry strip under the action bar, for example
   `● SYNC synced 1.5s   ● BUILD 12s   ● RUN Pixel 8`. Markers are `●` for ready
   or successful, `!` for needed or warning, `✗` for blocked or failed and `■`
@@ -162,6 +186,23 @@ Output region and footer:
   opens that folder in the system file manager; the list keeps its selection
   afterwards and reports opener failures.
   See [screenshots.md](screenshots.md).
+- **Tests** — a framed page opened by `T` from the dashboard after the first
+  Sync. Suites are Gradle host JVM test tasks discovered per module and
+  rescanned with `R`; each distinct task name gets a tab with a suite count,
+  and a single discovered task name hides the tab strip. Each tab keeps its
+  own summary, list, selection and results. A bordered summary card reports
+  the last run for the active tab with suite and test counts, duration and
+  outcome tone. Suites are grouped by project model module order with
+  non-selectable module headers; module discovery errors stay under their
+  headers and do not hide other modules. The footer offers `↑↓ select`,
+  `enter run suite`, `a run all`, `←→ task`, `R rescan`, `l log` and
+  `esc back`. `enter` runs the focused suite and `a` runs every suite on the
+  active tab in module order, continuing
+  after failures. Runs show `Running N/M · :module:task` progress, stream
+  Output below the list, use the shared task and Output rules and play the
+  completion click or thump; cancellation is silent. Unavailable actions
+  explain the reason and fix in the summary area. An empty project or task
+  explains how to add tests and rescan. See [tests.md](tests.md).
 - **Project creation** — when the working folder is empty (nothing except
   `.git` and `.DS_Store`) and has no settings file, a full-screen creation page
   opens instead of the dashboard. It checks the Android CLI, lists templates
@@ -216,9 +257,12 @@ Output region and footer:
   hidden, `M` still works. When at least one hint is hidden by the
   width, the hint group ends with a `◂▸ widen` indicator (`◂▸` only when even
   the full label does not fit); it is not a key and only reminds that a wider
-  window reveals the missing hints. During a task it shows `esc cancel` plus
-  Output hints; in a selection drawer it shows `esc close`; in Environment it
-  shows scrolling and `R recheck`. The footer uses one hint row plus a divider
+  window reveals the missing hints. Maintenance hints such as `g daemon` sit
+  after primary and Project hints in the maintenance priority tier. During a
+  task it shows `esc cancel` plus Output hints; in a selection drawer it shows
+  `esc close`; in Environment it shows scrolling and `R recheck`; in a
+  confirmation dialog it shows only `[Enter] confirm` and `[Esc] cancel`. The
+  footer uses one hint row plus a divider
   when inner height is at least 9, one hint row when inner height is at least
   4, and is hidden below that.
 - **Completion sounds** — successful and failed Sync, Refresh dependencies,
@@ -227,8 +271,8 @@ Output region and footer:
   click on failure. Run succeeds when an
   Android app has been installed and launched, or when a desktop app process has
   started; closing the desktop app later is silent. Cancellation, stopping the
-  app, blocked actions, project creation and everything in CLI tools and
-  previews are silent.
+  app, cancelling a confirmation dialog, Stop Gradle daemon, blocked actions,
+  project creation and everything in CLI tools and previews are silent.
   Sounds are played asynchronously through the system audio player, and a
   missing or failing player is ignored. The `M sound on` / `M sound off` footer
   hint switches all completion sounds for the session; click it when visible or
@@ -251,42 +295,53 @@ footer cannot fit.
 | `s` | Sync the selected target |
 | `b` | Build the selected target |
 | `r` | Run the selected target |
-| `d` | Refresh the selected target's dependencies |
+| `d` | Ask to confirm, then refresh the selected target's dependencies |
+| `g` | Ask to confirm, then stop the Gradle daemons of the wrapper version |
 | `t` | Open or close the target drawer |
-| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
+| `R` | On the main screen for Android, open the device drawer and refresh devices and AVDs; inside Environment, recheck the environment; in CLI tools, recheck Android CLI; on the preview list, rescan previews; on the Tests page, rescan test tasks; on the creation page, recheck the CLI, reload templates or retry a failed probe or creation |
 | `e` | Open or close Environment details |
 | `c` | Open the CLI tools screen when the project has Android modules after Sync |
-| `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the creation page, choose a template, start creation or retry a failed creation |
-| `tab` / `shift+tab` | On the creation form, switch between Name and Application ID |
+| `T` | Open the Tests page after the first Sync |
+| `enter` | Confirm an open confirmation dialog; in CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the Tests page, run the focused suite; on the creation page, choose a template, start creation or retry a failed creation |
+| `a` | On the Tests page, run every suite of the active task |
+| `tab` / `shift+tab` | On the Tests page, switch the active task; on the creation form, switch between Name and Application ID |
+| `←` / `→` | On the Tests page, switch the active task to the previous or next tab |
 | `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output or the creation log; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |
 | `M` | Toggle completion sounds for the session; works while a task runs and in full-screen Output |
-| `esc` | Cancel a running task (including creation), close full-screen Output, close a drawer or Environment, stop a running desktop app; on the creation page, return to the template list from the form, return to the form from a failure, or quit on root states |
+| `esc` | Cancel a confirmation dialog, cancel a running task (including creation), close full-screen Output, close a drawer or Environment, stop a running desktop app; on the creation page, return to the template list from the form, return to the form from a failure, or quit on root states |
 | `q` | Quit while idle (and on creation root states); ignored while a task runs; types text on the creation form |
-| `ctrl+c` | Cancel a running task; quit while idle |
+| `ctrl+c` | Cancel a confirmation dialog or a running task; quit while idle |
 
 - There is no focus cycle and no permanent panel focus. `tab`, `shift+tab` and
-  `enter` on actions are removed; the only use of `tab`/`shift+tab` is switching
-  fields on the creation form, and `enter` only confirms the highlighted row in
-  a drawer, chooses a template or starts creation on the creation page, and
+  `enter` on actions are removed; `tab`/`shift+tab` switch fields on the
+  creation form or the active task on the Tests page, and `enter` only
+  confirms the highlighted row in a drawer, runs the focused suite on the
+  Tests page, chooses a template or starts creation on the creation page, and
   retries failed creation.
-- `↑`/`↓` move a drawer selection or the creation template selection (with
-  `PgUp`/`PgDn`/`Home`/`End` paging and jumping). Without a drawer, arrow and
-  paging keys scroll Output; in Environment they scroll the checklist; on the
-  creation page they scroll the probe or failure output. Drawers and Environment scroll their
-  own content first, and Output keeps its scroll position when a drawer opens
-  or closes.
+- `↑`/`↓` move a drawer selection, the Tests suite selection or the creation
+  template selection (with `PgUp`/`PgDn`/`Home`/`End` paging and jumping).
+  Without a drawer, arrow and paging keys scroll Output; in Environment they
+  scroll the checklist; on the creation page they scroll the probe or failure
+  output. Drawers, the Tests list and Environment scroll their own content
+  first, and Output keeps its scroll position when a drawer opens or closes.
 - While a task runs, action keys, drawers and Environment are locked. Output
   scrolling, full-screen Output and cancellation stay available.
-- `esc` resolves in this order: close full-screen Output, close the open
-  drawer or Environment, leave the CLI tools screen back to the dashboard, stop
-  a running desktop app. During a running task it cancels the task instead.
-  On the creation page it cancels a running creation, returns from the form to
-  the template list, returns from a failure to the form, or quits on root
-  states.
+- While a confirmation dialog is open, only `enter`, `esc`, `ctrl+c` and dialog
+  mouse controls act; all other keys and background controls are inert
+  ([maintenance.md](maintenance.md)).
+- `esc` resolves in this order: cancel an open confirmation dialog, close
+  full-screen Output, close the open drawer or Environment, leave the CLI
+  tools, Screenshots or Tests screen back to its parent (the dashboard, or
+  Tests when closing full-screen Output on Tests), stop a running desktop app.
+  During a running task it cancels the task instead. On the creation page it
+  cancels a running creation, returns from the form to the template list,
+  returns from a failure to the form, or quits on root states.
 - Unavailable actions set the readiness blocker instead of starting; `d` before
-  discovery explains that Sync must discover the project first.
+  discovery explains that Sync must discover the project first. When an action
+  that requires confirmation is unavailable, its key shows the blocker and no
+  dialog opens.
 - With one ready Android device, Run launches immediately and readiness names
   that device. With several ready devices or no valid manual selection, Run
   opens the device drawer; selecting a ready device there makes it the manual
@@ -297,8 +352,9 @@ footer cannot fit.
 
 ## Mouse
 
-- Mouse controls are active on the dashboard while idle, except in full-screen
-  Output. During the splash, while a task runs and in full-screen Output the
+- Mouse controls are active on the dashboard, CLI tools and the Tests page
+  while idle, except in full-screen Output. During the splash, while a task
+  runs and in full-screen Output the
   application releases mouse tracking so native terminal selection and copying
   work without modifiers. Closing full-screen Output or finishing the task
   restores mouse controls.
@@ -311,7 +367,16 @@ footer cannot fit.
   away cancels.
 - Action tiles and compact action buttons activate the same actions as their
   keys, including blocker feedback for unavailable actions and task locking.
-  The Stop app tile cancels the running desktop app.
+  The Stop app tile cancels the running desktop app. Refresh dependencies and
+  Stop daemon open their confirmation dialog instead of starting immediately.
+- Confirmation dialog buttons follow the same hover, pressed and release rules,
+  and a click outside the card cancels it. While the dialog is open background
+  controls are not clickable or hoverable; mouse confirmation stays disarmed
+  until the pointer moves so the opening double-click cannot confirm it.
+- On the Tests page, task tabs switch the active task, suite rows select on
+  click, and clickable footer actions (`enter`, `a`, `Tab`, `R`, `l`, `esc`)
+  run their keys with the same hover and pressed states as other controls.
+  Module headers and discovery errors are not clickable.
 - The target chip toggles the target drawer like `t` and shows the open state
   (`▴`) while the drawer is expanded. Selectable target rows and
   device rows are chosen on click like `enter`; clicking an unauthorized or
@@ -325,7 +390,9 @@ footer cannot fit.
 
 ## Execution model
 
-- One task at a time. Actions are locked while a task runs.
+- One task at a time. Actions are locked while a task runs, including focused
+  and all-suite test runs; test discovery runs after Sync and can be rescanned
+  without starting another Sync.
 - Subprocesses stream stdout/stderr line by line into Output through Bubble Tea
   messages. Gradle runs with `--console=plain`.
 - Cancelling kills the whole process group so no child processes survive.

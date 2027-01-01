@@ -269,8 +269,7 @@ func TestRefreshDependenciesStartsSyncWithRefreshFlag(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
-	next, cmd := m.Update(key("d"))
-	m = next.(Model)
+	m, cmd := startActionKey(m, "d")
 	if !m.running || cmd == nil {
 		t.Fatal("refresh dependencies should start")
 	}

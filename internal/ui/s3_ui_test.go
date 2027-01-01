@@ -57,8 +57,8 @@ func TestFirstRunScreenShowsOnlySyncWithoutOutput(t *testing.T) {
 			t.Errorf("first-run screen should not show %q:\n%s", unwanted, text)
 		}
 	}
-	if kinds := m.actionKinds(); len(kinds) != 1 || kinds[0] != actionSync {
-		t.Fatalf("first-run actions = %v, want only Sync", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 2 || kinds[0] != actionSync || kinds[1] != actionStopDaemon {
+		t.Fatalf("first-run actions = %v, want Sync and Stop Gradle daemon", kinds)
 	}
 }
 
@@ -230,8 +230,8 @@ func TestSyncFailureAfterDiscoveryShowsAllActions(t *testing.T) {
 	next, _ = m.Update(syncEventMsg{panel: panelSync, event: sync.Event{Kind: sync.EventFinished, Result: &failed}, ok: true})
 	m = next.(Model)
 
-	if kinds := m.actionKinds(); len(kinds) != 5 {
-		t.Fatalf("actions after failed discovery = %v, want Sync, Build, Run, Refresh and CLI tools", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 6 || kinds[len(kinds)-1] != actionStopDaemon {
+		t.Fatalf("actions after failed discovery = %v, want Sync, Build, Run, Refresh, CLI tools and Stop Gradle daemon", kinds)
 	}
 	text := plain(renderDashboard(m, 120, 40))
 	for _, want := range []string{"SYNC", "BUILD", "RUN", "REFRESH", "SYNC failed", "Dependencies failed"} {
@@ -250,8 +250,8 @@ func TestNoLaunchableTargetsShownExplicitly(t *testing.T) {
 	next, _ := m.Update(envMsg{report: readyReport()})
 	m = next.(Model)
 
-	if kinds := m.actionKinds(); len(kinds) != 2 || kinds[0] != actionSync || kinds[1] != actionCLITools {
-		t.Fatalf("no-launchable-target actions = %v, want Sync and CLI tools", kinds)
+	if kinds := m.actionKinds(); len(kinds) != 3 || kinds[0] != actionSync || kinds[1] != actionCLITools || kinds[2] != actionStopDaemon {
+		t.Fatalf("no-launchable-target actions = %v, want Sync, CLI tools and Stop Gradle daemon", kinds)
 	}
 	text := plain(renderDashboard(m, 100, 24))
 	for _, want := range []string{"No launchable targets discovered", "Fix:", "Compose Multiplatform", "Sync again"} {

@@ -46,8 +46,7 @@ func TestRefreshResultIsSeparateFromSync(t *testing.T) {
 		}
 	}
 
-	next, _ = m.Update(key("d"))
-	m = next.(Model)
+	m, _ = startActionKey(m, "d")
 	m.syncRun = &sync.Run{}
 	m = finishSyncTask(m, sync.Result{Succeeded: true, Duration: 1700 * time.Millisecond, Target: target})
 
@@ -94,8 +93,7 @@ func TestRefreshFailureAndCancellationStates(t *testing.T) {
 	target := m.selection
 	tk := keyForSelection(target)
 
-	next, _ := m.Update(key("d"))
-	m = next.(Model)
+	m, _ = startActionKey(m, "d")
 	m.syncRun = &sync.Run{}
 	m = finishSyncTask(m, sync.Result{
 		ExitCode:    1,
@@ -118,7 +116,7 @@ func TestRefreshFailureAndCancellationStates(t *testing.T) {
 		t.Errorf("refresh failure must be attributed to Refresh:\n%s", text)
 	}
 
-	next, _ = m.Update(key("s"))
+	next, _ := m.Update(key("s"))
 	m = next.(Model)
 	m.syncRun = &sync.Run{}
 	m = finishSyncTask(m, sync.Result{Succeeded: true, Duration: 1300 * time.Millisecond, Target: target})
@@ -128,8 +126,7 @@ func TestRefreshFailureAndCancellationStates(t *testing.T) {
 	}
 
 	canceled := richModel()
-	next, _ = canceled.Update(key("d"))
-	canceled = next.(Model)
+	canceled, _ = startActionKey(canceled, "d")
 	canceled.syncRun = &sync.Run{}
 	canceled = finishSyncTask(canceled, sync.Result{Canceled: true, Target: canceled.selection})
 	refresh = canceled.refreshStates[keyForSelection(canceled.selection)]
@@ -173,7 +170,7 @@ func TestActionBarStatesAcrossSizes(t *testing.T) {
 	m.buildStates[tk] = &buildState{status: actionSuccess, summary: "Built · 1.5s", duration: 1500 * time.Millisecond}
 	m.runStates[tk] = &runState{status: actionSuccess, summary: "Launched · 1.5s", duration: 1500 * time.Millisecond}
 
-	wide := styledLinesContent(m.actionLines(96, 24))
+	wide := styledLinesContent(m.actionLines(100, 30))
 	for _, want := range []string{"SYNC", "✓ synced", "BUILD", "✓ built", "RUN", "✓ launched", "REFRESH", "✓ refreshed"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("wide action tiles missing %q:\n%s", want, wide)
@@ -253,10 +250,9 @@ func TestRunningReadinessShowsPhaseStageAndElapsed(t *testing.T) {
 	t.Run("refresh phase and elapsed", func(t *testing.T) {
 		m := richModel()
 		m.now = func() time.Time { return base }
-		next, _ := m.Update(key("d"))
-		m = next.(Model)
+		m, _ = startActionKey(m, "d")
 		m.syncRun = &sync.Run{}
-		next, _ = m.Update(syncEventMsg{
+		next, _ := m.Update(syncEventMsg{
 			panel: panelSync,
 			event: sync.Event{Kind: sync.EventPhase, Phase: sync.PhaseUpdate{Phase: sync.PhaseConfigure, Status: sync.PhaseDone}},
 			ok:    true,
@@ -320,7 +316,7 @@ func TestRefreshStateUsesTargetKey(t *testing.T) {
 	tk := keyForSelection(m.selection)
 	m.targetStates[tk] = &targetState{status: actionSuccess, summary: "Dependencies refreshed · 1s", duration: time.Second, action: actionRefresh}
 	m.refreshStates[tk] = &refreshState{status: actionSuccess, summary: "Dependencies refreshed · 1s", duration: time.Second}
-	text := plain(renderDashboard(m, 100, 24))
+	text := plain(renderDashboard(m, 100, 30))
 	if !strings.Contains(text, "Dependencies refreshed · 1s") || !strings.Contains(text, "✓ refreshed") {
 		t.Errorf("desktop refresh result missing:\n%s", text)
 	}
