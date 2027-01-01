@@ -57,9 +57,9 @@ A new framed screen with the familiar header, body, Output and footer:
 - A tab strip at the top lists discovered task names with suite counts, for
   example `[jvmTest 2] [integrationTest 1]`; tasks without suites are omitted
   and the strip is hidden when only one task name exists.
-- `Tab` or clicking a tab switches the active task. Each tab is its own
-  screen: its own summary, list, actions and state. The active tab defaults to
-  the first discovered task and is remembered in session.
+- `Tab`, `Shift+Tab`, `←`/`→` or clicking a tab switches the active task. Each
+  tab is its own screen: its own summary, list, actions and state. The active
+  tab defaults to the first discovered task and is remembered in session.
 - A bordered summary card above the list reports the last run for the active
   tab: passed and failed suite counts, test counts when available, total
   duration, and the tone matching the outcome.
@@ -72,7 +72,7 @@ A new framed screen with the familiar header, body, Output and footer:
 - Discovery errors for a module stay visible under that module header; they do
   not hide suites from other modules.
 - Footer: `up/down` select, `enter` run selected suite, `a` run all suites of
-  the active tab, `Tab` task, `R` rescan, `l` log, `esc` back to the
+  the active tab, `←→` task, `R` rescan, `l` log, `esc` back to the
   dashboard.
 - Mouse: tabs switch the task, rows select like other lists, and footer
   actions activate their keys; hover and press states follow common mouse
@@ -104,10 +104,10 @@ A new framed screen with the familiar header, body, Output and footer:
 - Discovery runs after Sync and can be refreshed with `R` on the Tests screen
   to pick up newly added tests or tasks. Adding a test does not require a new
   Sync.
-- The Gradle init script reports every host JVM `Test` task per module. Device,
-  connected, instrumented, UI, iOS/macOS/Windows-native and non-host tasks are
-  skipped with the existing rules. Android variant tasks may produce separate
-  suites; collapsing variants is out of scope.
+- The Gradle init script reports every host JVM `Test` task per module. Native
+  iOS/macOS/Windows platform tasks are skipped by name; device and instrumented
+  tasks are not `Test` tasks and are not reported. Android variant tasks may
+  produce separate suites; collapsing variants is out of scope.
 - No source scanning and no class classification are performed for discovery.
   A module with no host test tasks is omitted.
 - A test task that currently has no tests still appears as a suite after
@@ -177,7 +177,7 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 | 3.2 | Done | Change the Tests page to task-name tabs, summary card and per-tab suite list grouped by modules with non-selectable headers; hide strip for one task |
 | 3.3 | Done | Keep suite statuses, progress line and selection preservation after runs and `R` rescan, keyed by `(module, task)` |
 | 3.4 | Done | Keep the shared Output lifecycle on the Tests page: expanded while running and after failure or cancellation, compact after success, full-screen `l` returning to Tests |
-| 3.5 | Done | Update keys and mouse controls (`enter`, `a`, `Tab`, `R`, `l`, `esc`), footer hints, empty states and blocker messages |
+| 3.5 | Done | Update keys and mouse controls (`enter`, `a`, `Tab`, `←`/`→`, `R`, `l`, `esc`), footer hints, empty states and blocker messages |
 | 3.6 | Done | Update strings in `text_tests.go`, styles in `theme.go` and UI tests for task tabs, lists, states, keys and Output |
 
 ### Verification and docs
@@ -195,6 +195,7 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 - A suite is a module plus test task; a module with several tasks shows one
   suite per task.
 - Tabs are distinct task names; a single task name hides the tab strip.
+- `Tab`/`Shift+Tab`, `←`/`→`, and tab clicks switch the active task.
 - Suites are grouped by module with non-selectable headers; switching tabs
   keeps each tab's own list, selection and results.
 - `enter` runs only the focused suite and `a` runs all suites on the active

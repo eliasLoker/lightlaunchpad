@@ -362,7 +362,7 @@ func (m Model) testsFooterHints() []hint {
 		hints = append(hints, hint{key: "a", label: testsRunAllHint, priority: 2, control: testsKeyControlID("a")})
 	}
 	if len(m.testsTasks()) > 1 {
-		hints = append(hints, hint{key: "Tab", label: testsTaskHint, priority: 2, control: testsKeyControlID("tab")})
+		hints = append(hints, hint{key: "←→", label: testsTaskHint, priority: 2, control: testsKeyControlID("tab")})
 	}
 	hints = append(hints, hint{key: "R", label: testsRescanHint, priority: 2, control: testsKeyControlID("R")})
 	if m.hasOutput() {

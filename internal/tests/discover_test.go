@@ -74,6 +74,11 @@ func TestEmbeddedDiscoverScriptMatchesProtocol(t *testing.T) {
 			t.Errorf("discover script is missing %q", want)
 		}
 	}
+	for _, unwanted := range []string{"connected", "AndroidTest", "UiTest", "device"} {
+		if strings.Contains(script, unwanted) {
+			t.Errorf("discover script should not filter task names by %q", unwanted)
+		}
+	}
 }
 
 func TestDiscoverRejectsEmptyOptions(t *testing.T) {

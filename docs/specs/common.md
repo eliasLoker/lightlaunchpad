@@ -177,7 +177,7 @@ Output region and footer:
   outcome tone. Suites are grouped by project model module order with
   non-selectable module headers; module discovery errors stay under their
   headers and do not hide other modules. The footer offers `↑↓ select`,
-  `enter run suite`, `a run all`, `Tab task`, `R rescan`, `l log` and
+  `enter run suite`, `a run all`, `←→ task`, `R rescan`, `l log` and
   `esc back`. `enter` runs the focused suite and `a` runs every suite on the
   active tab in module order, continuing
   after failures. Runs show `Running N/M · :module:task` progress, stream
@@ -283,6 +283,7 @@ footer cannot fit.
 | `enter` | In CLI tools, open `Screenshots` when enabled; on the preview list, render and open the selected preview (regenerate on a generated row); on the Tests page, run the focused suite; on the creation page, choose a template, start creation or retry a failed creation |
 | `a` | On the Tests page, run every suite of the active task |
 | `tab` / `shift+tab` | On the Tests page, switch the active task; on the creation form, switch between Name and Application ID |
+| `←` / `→` | On the Tests page, switch the active task to the previous or next tab |
 | `o` | On the preview list, open the cached preview folder for the selected preview without rendering |
 | `l` | Toggle full-screen Output or the creation log; from a drawer, open Output full-screen |
 | `u` | Copy the update command when an update is available |

@@ -212,7 +212,7 @@ func TestTestsPageTabsSummaryAndSelection(t *testing.T) {
 		"Last run · jvmTest", "○ not run",
 		":data", "jvmTest", "○ not run",
 		":broken", "failed to inspect test tasks",
-		"enter run suite", "a run all", "Tab task", "R rescan", "esc back",
+		"enter run suite", "a run all", "←→ task", "R rescan", "esc back",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("Tests page missing %q:\n%s", want, text)
@@ -265,6 +265,40 @@ func TestTestsPageTabsSummaryAndSelection(t *testing.T) {
 	featureKey := tests.SuiteKey{Module: ":feature", Task: "jvmTest"}
 	if selected, _ := m.selectedTestsSuite("jvmTest"); selected.Key != featureKey {
 		t.Fatalf("down should select the next suite, got %+v", selected.Key)
+	}
+}
+
+func TestTestsArrowKeysSwitchTabs(t *testing.T) {
+	m := openTestsFixture(t)
+	next, _ := m.Update(key("right"))
+	m = next.(Model)
+	if m.testState.activeTask != "integrationTest" {
+		t.Fatalf("right should select integrationTest, got %q", m.testState.activeTask)
+	}
+	next, _ = m.Update(key("right"))
+	m = next.(Model)
+	if m.testState.activeTask != "jvmTest" {
+		t.Fatalf("right should wrap to jvmTest, got %q", m.testState.activeTask)
+	}
+	next, _ = m.Update(key("left"))
+	m = next.(Model)
+	if m.testState.activeTask != "integrationTest" {
+		t.Fatalf("left should wrap to integrationTest, got %q", m.testState.activeTask)
+	}
+	next, _ = m.Update(key("left"))
+	m = next.(Model)
+	if m.testState.activeTask != "jvmTest" {
+		t.Fatalf("left should select jvmTest, got %q", m.testState.activeTask)
+	}
+
+	singleTask := installTestsDiscovery(testsFixture(t), mustTestsDiscovery(t, []tests.Module{
+		{Path: ":data", Suites: []tests.Suite{mustTestSuite(t, ":data", "jvmTest")}},
+	}))
+	singleTask.openTestsPage()
+	next, _ = singleTask.Update(key("right"))
+	singleTask = next.(Model)
+	if !strings.Contains(plain(singleTask.renderTests(120, 40)), "Only one test task was discovered") {
+		t.Error("right with one task should explain why switching is unavailable")
 	}
 }
 

@@ -11,17 +11,11 @@ gradle.rootProject { root ->
     root.tasks.register("llpDiscoverTests") {
         doLast {
             def isHostTestTask = { String name ->
-                if (name.startsWith("connected") || name.startsWith("device")) {
-                    return false
-                }
-                if (name.contains("AndroidTest") || name.contains("UiTest")) {
-                    return false
-                }
                 def lower = name.toLowerCase()
                 if (lower.contains("ios") || lower.contains("macos") || lower.contains("mingw")) {
                     return false
                 }
-                return name == "test" || name == "jvmTest" || name.endsWith("Test")
+                return true
             }
 
             def count = 0

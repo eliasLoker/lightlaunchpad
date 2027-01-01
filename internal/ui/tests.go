@@ -534,6 +534,10 @@ func (m *Model) handleTestsKey(key string) tea.Cmd {
 		m.pressTestsTaskSwitch(false)
 	case "shift+tab":
 		m.pressTestsTaskSwitch(true)
+	case "right":
+		m.pressTestsTaskSwitch(false)
+	case "left":
+		m.pressTestsTaskSwitch(true)
 	case "up":
 		m.moveTestsSelection(-1)
 	case "down":
