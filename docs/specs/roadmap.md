@@ -2,8 +2,9 @@
 
 Product scope of LightLaunchpad v1. Shared behavior and UI rules live in
 [common.md](common.md); feature details live in [sync.md](sync.md),
-[build.md](build.md), [run.md](run.md), [tests.md](tests.md) and
-[templates.md](templates.md); deferred work lives in [backlog.md](backlog.md).
+[build.md](build.md), [run.md](run.md), [tests.md](tests.md),
+[maintenance.md](maintenance.md) and [templates.md](templates.md); deferred
+work lives in [backlog.md](backlog.md).
 
 ## Current scope (v1)
 
@@ -12,9 +13,11 @@ syncs, builds, installs and launches apps without opening Android Studio. The
 v1 product is complete and consists of:
 
 - **Single-frame dashboard** — framed screen with a centered brand header,
-  action bar (Sync, Build, Run and a secondary Refresh dependencies tile; only
-  Sync before discovery; `Stop app` while a desktop app runs), readiness
-  telemetry strip, Output region and priority footer; target, device and
+  action deck grouped into Target, Project and Maintenance rows (Sync, Build,
+  Run and `Stop app` while a desktop app runs; Tests and CLI tools pages;
+  Refresh dependencies and Stop Gradle daemon, both behind confirmation
+  dialogs; three rows on wide terminals, column fallback on narrow ones),
+  readiness telemetry strip, Output region and priority footer; target, device and
   Environment drawers in place of permanent panels; splash on launch; in-session
   memory of selections and last results.
 - **Environment and project model** — startup detection of the project root,
