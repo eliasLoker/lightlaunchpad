@@ -18,7 +18,6 @@ var discoverScript []byte
 
 const (
 	discoverMarkerPrefix = "@@LIGHLLAUNCHPAD_TESTS@@"
-	maxDiscoveryOutput   = 1000
 )
 
 type DiscoverOptions struct {
@@ -71,32 +70,14 @@ func (p *discoveryParser) addLine(line string) {
 		}
 		return
 	}
-	if len(p.lines) >= maxDiscoveryOutput {
-		p.lines = p.lines[len(p.lines)-maxDiscoveryOutput+1:]
+	if len(p.lines) >= maxCapturedOutput {
+		p.lines = p.lines[len(p.lines)-maxCapturedOutput+1:]
 	}
 	p.lines = append(p.lines, line)
 }
 
 func (p *discoveryParser) failureReason(exitCode int) string {
-	for i, line := range p.lines {
-		if !strings.Contains(line, "What went wrong") {
-			continue
-		}
-		for j := i + 1; j < len(p.lines); j++ {
-			trimmed := strings.TrimSpace(p.lines[j])
-			if trimmed == "" {
-				continue
-			}
-			if strings.HasPrefix(trimmed, "*") {
-				break
-			}
-			return trimmed
-		}
-	}
-	if exitCode != 0 {
-		return fmt.Sprintf("Exit code %d", exitCode)
-	}
-	return "Discovery failed"
+	return failureReasonFromLines(p.lines, exitCode, "Discovery failed")
 }
 
 func (p *discoveryParser) discovery() (Discovery, error) {

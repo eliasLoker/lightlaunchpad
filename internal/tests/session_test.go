@@ -17,6 +17,41 @@ func TestSessionResultDefaultsToNotRun(t *testing.T) {
 	}
 }
 
+func TestSessionSummaryDefaultsToNotRun(t *testing.T) {
+	var nilSession *Session
+	if got := nilSession.Summary(TypeIntegration); got.Type != TypeIntegration || got.Status != StatusNotRun {
+		t.Fatalf("nil session summary = %+v", got)
+	}
+	session := NewSession()
+	if got := session.Summary(TypeIntegration); got.Type != TypeIntegration || got.Status != StatusNotRun {
+		t.Fatalf("empty session summary = %+v", got)
+	}
+}
+
+func TestSessionStoresSummaryPerTypeAndKeepsItOnRescan(t *testing.T) {
+	session := NewSession()
+	summary := Summary{
+		Type:         TypeIntegration,
+		Status:       StatusFailed,
+		SuitesPassed: 1,
+		SuitesFailed: 1,
+		TestsPassed:  5,
+		TestsFailed:  1,
+		Duration:     3 * time.Second,
+	}
+	session.SetSummary(TypeIntegration, summary)
+	if got := session.Summary(TypeIntegration); got != summary {
+		t.Fatalf("summary = %+v, want %+v", got, summary)
+	}
+	if got := session.Summary(TypeUnit); got.Type != TypeUnit || got.Status != StatusNotRun {
+		t.Fatalf("other type summary = %+v", got)
+	}
+	session.Keep(nil)
+	if got := session.Summary(TypeIntegration); got != summary {
+		t.Fatalf("summary after rescan = %+v, want %+v", got, summary)
+	}
+}
+
 func TestSessionKeepsMatchingResultsOnRescan(t *testing.T) {
 	session := NewSession()
 	kept := suiteKey(":data", "jvmTest", TypeIntegration)

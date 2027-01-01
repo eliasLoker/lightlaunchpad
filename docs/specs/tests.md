@@ -144,11 +144,11 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 
 | ID | Status | Task |
 |----|--------|------|
-| 2.1 | Ready | Plan runs for the focused suite and for all suites of the active type: module order, continue after failures, filter test classes by type when a task mixes types |
-| 2.2 | Ready | Run plans through the shared runner with streamed output, process-group cancellation and one task at a time |
-| 2.3 | Ready | Parse per-suite outcome, passed and failed counts and duration; keep session state and the last-run aggregate per type |
+| 2.1 | Done | Plan runs for the focused suite and for all suites of the active type: module order, continue after failures, filter test classes by type when a task mixes types |
+| 2.2 | Done | Run plans through the shared runner with streamed output, process-group cancellation and one task at a time |
+| 2.3 | Done | Parse per-suite outcome, passed and failed counts and duration; keep session state and the last-run aggregate per type |
 | 2.4 | Ready | Add preconditions and blockers, discovery states and completion sounds for test runs |
-| 2.5 | Ready | Add unit tests for run planning, result parsing, cancellation and failures |
+| 2.5 | Done | Add unit tests for run planning, result parsing, cancellation and failures |
 
 ### Tests screen
 

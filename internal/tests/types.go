@@ -55,6 +55,13 @@ func (k SuiteKey) Valid() bool {
 	return strings.TrimSpace(k.Module) != "" && strings.TrimSpace(k.Task) != "" && k.Type.Valid()
 }
 
+func (k SuiteKey) TaskPath() string {
+	if k.Module == ":" {
+		return ":" + k.Task
+	}
+	return k.Module + ":" + k.Task
+}
+
 type Suite struct {
 	Key     SuiteKey
 	Classes []string
