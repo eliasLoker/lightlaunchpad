@@ -10,25 +10,14 @@ def emit = { Map payload ->
 gradle.rootProject { root ->
     root.tasks.register("llpDiscoverTests") {
         doLast {
-            def isHostTestTask = { String name ->
-                def lower = name.toLowerCase()
-                if (lower.contains("ios") || lower.contains("macos") || lower.contains("mingw")) {
-                    return false
-                }
-                return true
-            }
-
             def count = 0
             root.allprojects.toList().sort { it.path }.each { candidate ->
                 try {
                     def tasks = []
-                    try {
-                        candidate.tasks.withType(Test).each { task ->
-                            if (isHostTestTask(task.name) && !tasks.contains(task.name)) {
-                                tasks << task.name
-                            }
+                    candidate.tasks.withType(Test).each { task ->
+                        if (!tasks.contains(task.name)) {
+                            tasks << task.name
                         }
-                    } catch (Throwable ignored) {
                     }
                     if (tasks.isEmpty()) {
                         return

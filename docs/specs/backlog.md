@@ -9,7 +9,8 @@ scope lives in [roadmap.md](roadmap.md); feature details live in
 ## Deferred features
 
 - **Broader test support** — the first Tests version runs each module's host
-  JVM Gradle test tasks as suites. Test framework labels (JUnit 4, JUnit 5,
+  JVM Gradle test tasks as suites. Kotlin/JS, Wasm and Kotlin/Native platform
+  test tasks are not included. Test framework labels (JUnit 4, JUnit 5,
   kotlin.test) detected from imports, collapsing Android debug/release variant
   tasks, instrumented and platform UI tests, Compose UI tests, screenshot
   tests, benchmarks, running an individual test method, filtering by test name,

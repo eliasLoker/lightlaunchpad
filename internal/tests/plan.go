@@ -15,12 +15,14 @@ func PlanSuite(suite Suite) Plan {
 }
 
 func PlanTask(discovery Discovery, task string) Plan {
+	return PlanSuites(task, discovery.Suites())
+}
+
+func PlanSuites(task string, suites []Suite) Plan {
 	plan := Plan{Task: task}
-	for _, module := range discovery.Modules {
-		for _, suite := range module.Suites {
-			if suite.Key.Task == task {
-				plan.Suites = append(plan.Suites, suite.clone())
-			}
+	for _, suite := range suites {
+		if suite.Key.Task == task {
+			plan.Suites = append(plan.Suites, suite.clone())
 		}
 	}
 	return plan

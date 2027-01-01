@@ -321,7 +321,7 @@ func (m *Model) pressTestsRun(all bool) tea.Cmd {
 	}
 	var plan tests.Plan
 	if all {
-		plan = tests.PlanTask(m.testState.discovery, m.testState.activeTask)
+		plan = tests.PlanSuites(m.testState.activeTask, m.testsSuites(m.testState.activeTask))
 	} else if suite, ok := m.selectedTestsSuite(m.testState.activeTask); ok {
 		plan = tests.PlanSuite(suite)
 	}

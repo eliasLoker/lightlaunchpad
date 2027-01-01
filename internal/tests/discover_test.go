@@ -67,16 +67,19 @@ func TestEmbeddedDiscoverScriptMatchesProtocol(t *testing.T) {
 		`"llpDiscoverTests"`,
 		"org.gradle.api.tasks.testing.Test",
 		"withType(Test)",
-		"isHostTestTask",
 		"tasks: tasks",
+		"error: message",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("discover script is missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{"connected", "AndroidTest", "UiTest", "device"} {
+	for _, unwanted := range []string{
+		"connected", "AndroidTest", "UiTest", "device",
+		"ios", "macos", "mingw", "toLowerCase", "ignored",
+	} {
 		if strings.Contains(script, unwanted) {
-			t.Errorf("discover script should not filter task names by %q", unwanted)
+			t.Errorf("discover script should not filter or swallow errors with %q", unwanted)
 		}
 	}
 }

@@ -47,6 +47,20 @@ func TestPlanTaskKeepsModuleOrderAndFiltersTask(t *testing.T) {
 	}
 }
 
+func TestPlanSuitesKeepsGivenSuiteOrder(t *testing.T) {
+	plan := PlanSuites("jvmTest", []Suite{
+		suite(t, ":second", "jvmTest"),
+		suite(t, ":first", "integrationTest"),
+		suite(t, ":third", "jvmTest"),
+	})
+	if plan.Task != "jvmTest" || len(plan.Suites) != 2 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if plan.Suites[0].Key.Module != ":second" || plan.Suites[1].Key.Module != ":third" {
+		t.Fatalf("suite order = %+v", plan.Suites)
+	}
+}
+
 func TestPlanTaskEmptyForMissingTask(t *testing.T) {
 	discovery, err := NewDiscovery([]Module{
 		{Path: ":data", Suites: []Suite{suite(t, ":data", "jvmTest")}},

@@ -104,10 +104,14 @@ A new framed screen with the familiar header, body, Output and footer:
 - Discovery runs after Sync and can be refreshed with `R` on the Tests screen
   to pick up newly added tests or tasks. Adding a test does not require a new
   Sync.
-- The Gradle init script reports every host JVM `Test` task per module. Native
-  iOS/macOS/Windows platform tasks are skipped by name; device and instrumented
-  tasks are not `Test` tasks and are not reported. Android variant tasks may
-  produce separate suites; collapsing variants is out of scope.
+- The Gradle init script reports every Gradle `Test` task per module. Gradle
+  `Test` tasks are host JVM tests; Kotlin/JS, Wasm and Kotlin/Native test tasks
+  are not `Test` tasks and are not reported. No task-name heuristic is applied,
+  so a custom JVM `Test` task keeps its name; device and instrumented tasks are
+  not `Test` tasks and are not reported. Android variant tasks may produce
+  separate suites; collapsing variants is out of scope.
+- Inspection errors are reported per module and do not hide suites from other
+  modules.
 - No source scanning and no class classification are performed for discovery.
   A module with no host test tasks is omitted.
 - A test task that currently has no tests still appears as a suite after
@@ -117,8 +121,8 @@ A new framed screen with the familiar header, body, Output and footer:
 
 - New domain package `internal/tests`, free of UI imports: suite model keyed by
   `(module, task)`, discovery results, run planning and result parsing.
-- Gradle init script discovery reports host test tasks per module; no class
-  list and no source scanning.
+- Gradle init script discovery reports every `Test` task per module; no class
+  list, no source scanning and no task-name filtering.
 - Runs reuse the shared `runner` and task pipeline: streaming, process-group
   cancellation, Output lifecycle. Running a suite runs the Gradle task path
   without `--tests` filtering.
@@ -158,6 +162,7 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 | 1.2 | Done | Change Gradle discovery to report all host JVM test tasks per module and drop source scanning used for class classification |
 | 1.3 | Done | Update discovery parser, `R` rescan, per-module errors and modules without tasks |
 | 1.4 | Done | Add unit tests for task discovery parsing, suite normalization and classification removal |
+| 1.5 | Done | Report every Gradle `Test` task without task-name filtering and report inspection errors per module |
 
 ### Runs and results
 
@@ -168,6 +173,7 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 | 2.3 | Done | Parse per-suite outcome, passed and failed counts and duration; keep session state keyed by `(module, task)` and the last-run aggregate per tab |
 | 2.4 | Done | Keep preconditions, blockers, discovery states and completion sounds for test runs |
 | 2.5 | Done | Update unit tests for run planning, result parsing, cancellation and failures |
+| 2.6 | Done | Plan all-suite runs in the module order shown on the Tests page |
 
 ### Tests screen
 
@@ -184,9 +190,10 @@ Status is one of `Ready`, `In progress`, `Blocked` or `Done`.
 
 | ID | Status | Task |
 |----|--------|------|
-| 4.1 | Ready | Verify manually in CommandsBox: `jvmTest` tab lists modules, focused and all-suite runs work, logs and cancellation work, project files stay untouched |
+| 4.1 | Ready | Verify manually across project configurations (Android-only with unit test variants, mixed Compose Multiplatform with iOS targets, desktop/JVM, custom `Test` task names, project without tests): suites and tabs list discovered modules, focused and all-suite runs work and follow list order, logs and cancellation work, project files stay untouched |
 | 4.2 | Done | Update [common.md](common.md), [roadmap.md](roadmap.md), [backlog.md](backlog.md), the README and this spec, including removing the old type convention |
 | 4.3 | Done | Run `go test ./...`, `go vet ./...` and `gofmt -l .` |
+| 4.4 | Done | Verify real-project discovery across Android, mixed Compose Multiplatform, custom-name and no-test projects: non-JVM targets are omitted, custom `Test` tasks are reported, modules without tests produce no suites |
 
 ## Acceptance
 
